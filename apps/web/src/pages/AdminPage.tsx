@@ -387,7 +387,7 @@ export function AdminPage() {
             <button className="btn secondary" disabled={userPage * 20 >= userTotal} onClick={() => setUserPage(userPage + 1)}>Next</button>
           </div>
           {userActionNotice && <div className="notice">{userActionNotice}</div>}
-          {userActionError && <div className="error">{userActionError}</div>}
+          {userActionError && !deleteConfirmOpen && <div className="error">{userActionError}</div>}
           {selectedUser && (
             <div className="card" style={{ marginTop: 12 }}>
               <h3>{selectedUser.name}</h3>
@@ -439,6 +439,7 @@ export function AdminPage() {
                 >
                   <h3>Permanently delete this account?</h3>
                   <p>This permanently deletes {selectedUser.name} ({selectedUser.email}) and related jobs, messages, Dating, and Marketplace records. This cannot be undone.</p>
+                  {userActionError && <div className="error">{userActionError}</div>}
                   <label className="field">Type DELETE to confirm<input value={deleteConfirmation} onChange={(e) => setDeleteConfirmation(e.target.value)} autoComplete="off" required /></label>
                   <div className="row">
                     <button className="btn danger" type="submit" disabled={deletingUser}>{deletingUser ? "Deleting…" : "Permanently delete account"}</button>
