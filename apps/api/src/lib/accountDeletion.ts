@@ -4,6 +4,8 @@ import { prisma } from "../db.js";
 import { HttpError } from "./http.js";
 import { getStripe } from "./stripe.js";
 import { removeDatingData } from "./dating.js";
+import { removePhotoFile } from "./photos.js";
+import { deleteStoredPhoto } from "./storage.js";
 
 export const DELETED_EMAIL_DOMAIN = "deleted.bunny.invalid";
 export const ACCOUNT_DELETE_CONFIRMATION = "DELETE";
@@ -164,6 +166,118 @@ export async function deleteUserAccount(user: User) {
     await anonymizeUser(user);
     return { mode: "anonymized" as const };
   }
+
+  await prisma.user.delete({ where: { id: user.id } });
+  return { mode: "deleted" as const };
+}
+
+async function deleteStoredFiles(paths: string[]) {
+  for (const filePath of paths) {
+    await deleteStoredPhoto(filePath);
+  }
+}
+
+export async function permanentlyDeleteUserAccount(user: User) {
+  if (user.isAdmin) {
+    throw new HttpError(403, "Owner and admin accounts cannot be deleted", "ACCOUNT_DELETE_BLOCKED");
+  }
+
+  await cancelStripeMembership(user);
+
+  const jobPhotos = await prisma.jobPhoto.findMany({
+    where: {
+      OR: [{ uploadedById: user.id }, { job: { posterId: user.id } }],
+    },
+    select: { filePath: true },
+  });
+  for (const photo of jobPhotos) {
+    await removePhotoFile(photo.filePath);
+  }
+  await prisma.jobPhoto.deleteMany({
+    where: {
+      OR: [{ uploadedById: user.id }, { job: { posterId: user.id } }],
+    },
+  });
+
+  const marketplacePhotos = await prisma.marketplaceListingPhoto.findMany({
+    where: {
+      OR: [{ uploadedById: user.id }, { listing: { sellerId: user.id } }],
+    },
+    select: { filePath: true },
+  });
+  await deleteStoredFiles(marketplacePhotos.map((photo) => photo.filePath));
+
+  await removeDatingData(user.id);
+
+  await prisma.review.deleteMany({
+    where: { OR: [{ reviewerId: user.id }, { revieweeId: user.id }] },
+  });
+  await prisma.message.deleteMany({ where: { senderId: user.id } });
+  await prisma.offer.deleteMany({ where: { helperId: user.id } });
+  await prisma.jobPayment.deleteMany({
+    where: { OR: [{ hirerId: user.id }, { workerId: user.id }] },
+  });
+  await prisma.dispute.deleteMany({ where: { hirerId: user.id } });
+
+  const postedJobIds = (
+    await prisma.job.findMany({
+      where: { posterId: user.id },
+      select: { id: true },
+    })
+  ).map((job) => job.id);
+  if (postedJobIds.length) {
+    await prisma.review.deleteMany({ where: { jobId: { in: postedJobIds } } });
+    await prisma.message.deleteMany({ where: { jobId: { in: postedJobIds } } });
+    await prisma.offer.deleteMany({ where: { jobId: { in: postedJobIds } } });
+    await prisma.jobPayment.deleteMany({ where: { jobId: { in: postedJobIds } } });
+    await prisma.dispute.deleteMany({ where: { jobId: { in: postedJobIds } } });
+    await prisma.jobPhoto.deleteMany({ where: { jobId: { in: postedJobIds } } });
+    await prisma.job.deleteMany({ where: { id: { in: postedJobIds } } });
+  }
+
+  await prisma.job.updateMany({
+    where: {
+      hiredHelperId: user.id,
+      status: { notIn: ["completed", "cancelled", "no_show"] },
+    },
+    data: { hiredHelperId: null, status: "cancelled", cancelledBy: "admin" },
+  });
+  await prisma.job.updateMany({
+    where: { hiredHelperId: user.id },
+    data: { hiredHelperId: null },
+  });
+
+  await prisma.marketplaceMessage.deleteMany({
+    where: { OR: [{ senderId: user.id }, { recipientId: user.id }] },
+  });
+  await prisma.marketplaceOffer.deleteMany({ where: { buyerId: user.id } });
+  await prisma.marketplaceSave.deleteMany({ where: { userId: user.id } });
+  await prisma.marketplaceReport.deleteMany({ where: { reporterId: user.id } });
+  await prisma.marketplaceListingPhoto.deleteMany({
+    where: { OR: [{ uploadedById: user.id }, { listing: { sellerId: user.id } }] },
+  });
+  await prisma.marketplaceListing.deleteMany({ where: { sellerId: user.id } });
+
+  await prisma.favorite.deleteMany({
+    where: { OR: [{ hirerId: user.id }, { helperId: user.id }] },
+  });
+  await prisma.hireInterest.deleteMany({
+    where: { OR: [{ hirerId: user.id }, { helperId: user.id }] },
+  });
+  await prisma.helperService.deleteMany({ where: { userId: user.id } });
+  await prisma.savedPaymentMethod.deleteMany({ where: { userId: user.id } });
+  await prisma.membershipPayment.deleteMany({ where: { userId: user.id } });
+  await prisma.authToken.deleteMany({ where: { userId: user.id } });
+  await prisma.datingAction.deleteMany({
+    where: { OR: [{ fromUserId: user.id }, { toUserId: user.id }] },
+  });
+  await prisma.datingReport.deleteMany({
+    where: { OR: [{ reporterId: user.id }, { reportedId: user.id }] },
+  });
+  await prisma.datingBlock.deleteMany({
+    where: { OR: [{ blockerId: user.id }, { blockedId: user.id }] },
+  });
+  await prisma.datingProfile.deleteMany({ where: { userId: user.id } });
 
   await prisma.user.delete({ where: { id: user.id } });
   return { mode: "deleted" as const };

@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { AuthImage, PhotoLightbox } from "../components/AuthImage";
 import { CountrySelect } from "../components/CountrySelect";
+import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 import { AdminDatingPanel } from "./AdminDatingPanel";
 import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
 
@@ -104,6 +105,7 @@ type BookingDetail = BookingRow & {
   photos: Array<{ id: string; url: string; kind: string }>;
   dispute: { reason: string; details: string; status: string; resolutionNote?: string } | null;
   messages: Array<{ id: string; body: string; createdAt: string; sender: { name: string } }>;
+  offers?: Array<{ id: string; message: string; status: string; proposedAmount: number | null; helperName: string }>;
 };
 
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -129,6 +131,14 @@ export function AdminPage() {
   const [userPage, setUserPage] = useState(1);
   const [userQuery, setUserQuery] = useState({ q: "", country: "", membership: "", suspended: "", role: "" });
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletingUser, setDeletingUser] = useState(false);
+  const [userActionError, setUserActionError] = useState("");
+  const [userActionNotice, setUserActionNotice] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<null | { title: string; warning: string; run: () => Promise<void> }>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [bookingQuery, setBookingQuery] = useState({ q: "", status: "" });
   const [booking, setBooking] = useState<BookingDetail | null>(null);
@@ -205,7 +215,7 @@ export function AdminPage() {
         const data = await api<{ users: AdminUser[]; total: number }>(`/api/admin/users?${params}`);
         setUsers(data.users);
         setUserTotal(data.total);
-        setSelectedUser((current) => (current ? data.users.find((item) => item.id === current.id) || current : current));
+        setSelectedUser((current) => (current ? data.users.find((item) => item.id === current.id) || null : current));
       }
       if (next === "bookings") {
         const params = new URLSearchParams({ page: "1", pageSize: "30", ...bookingQuery });
@@ -300,6 +310,28 @@ export function AdminPage() {
           ))}
         </div>
         {error && <div className="error">{error}</div>}
+        {actionNotice && <div className="notice">{actionNotice}</div>}
+        {pendingDelete && (
+          <AdminConfirmDelete
+            title={pendingDelete.title}
+            warning={pendingDelete.warning}
+            busy={deleteBusy}
+            onCancel={() => setPendingDelete(null)}
+            onConfirm={async () => {
+              setDeleteBusy(true);
+              setError("");
+              try {
+                await pendingDelete.run();
+                setPendingDelete(null);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not delete this item");
+                throw err;
+              } finally {
+                setDeleteBusy(false);
+              }
+            }}
+          />
+        )}
       </div>
 
       {tab === "overview" && overview && (
@@ -366,7 +398,7 @@ export function AdminPage() {
             <tbody>
               {users.map((item) => (
                 <tr key={item.id}>
-                  <td><button className="linkish" onClick={() => setSelectedUser(item)}>{item.name}</button><div className="muted">{item.email}</div></td>
+                  <td><button className="linkish" onClick={() => { setSelectedUser(item); setDeleteConfirmOpen(false); setDeleteConfirmation(""); setUserActionError(""); }}>{item.name}</button><div className="muted">{item.email}</div></td>
                   <td>{item.city}, {item.country}</td>
                   <td>{item.membershipStatus}{item.membershipExpiresAt ? ` · ${new Date(item.membershipExpiresAt).toLocaleDateString()}` : ""}</td>
                   <td>{item.reliabilityPercent}% · {item.completedJobsCount} jobs · {item.helperCancelCount} cancels · {item.noShowCount} no-shows</td>
@@ -381,6 +413,8 @@ export function AdminPage() {
             <span className="muted">Page {userPage} · {userTotal} users</span>
             <button className="btn secondary" disabled={userPage * 20 >= userTotal} onClick={() => setUserPage(userPage + 1)}>Next</button>
           </div>
+          {userActionNotice && <div className="notice">{userActionNotice}</div>}
+          {userActionError && !deleteConfirmOpen && <div className="error">{userActionError}</div>}
           {selectedUser && (
             <div className="card" style={{ marginTop: 12 }}>
               <h3>{selectedUser.name}</h3>
@@ -398,7 +432,48 @@ export function AdminPage() {
                   <button className="btn danger" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/suspend`, { method: "POST", body: JSON.stringify({ reason: "Suspended by owner" }) }); await loadTab("users"); }}>Suspend Account</button>
                 )}
                 <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !selectedUser.isAdmin }) }); await loadTab("users"); }}>Toggle Admin Role</button>
+                {!selectedUser.isAdmin && selectedUser.id !== user.id && (
+                  <button className="btn danger" type="button" onClick={() => { setDeleteConfirmOpen(true); setDeleteConfirmation(""); setUserActionError(""); setUserActionNotice(""); }}>Delete account</button>
+                )}
               </div>
+              {deleteConfirmOpen && !selectedUser.isAdmin && selectedUser.id !== user.id && (
+                <form
+                  className="card danger-zone"
+                  style={{ marginTop: 12 }}
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setUserActionError("");
+                    setUserActionNotice("");
+                    if (deleteConfirmation !== "DELETE") {
+                      setUserActionError("Type DELETE to confirm permanent account deletion");
+                      return;
+                    }
+                    setDeletingUser(true);
+                    try {
+                      await api(`/api/admin/users/${selectedUser.id}`, { method: "DELETE" });
+                      const deletedName = selectedUser.name;
+                      setSelectedUser(null);
+                      setDeleteConfirmOpen(false);
+                      setDeleteConfirmation("");
+                      setUserActionNotice(`${deletedName}'s account was permanently deleted.`);
+                      await loadTab("users");
+                    } catch (err) {
+                      setUserActionError(err instanceof Error ? err.message : "Could not delete account");
+                    } finally {
+                      setDeletingUser(false);
+                    }
+                  }}
+                >
+                  <h3>Permanently delete this account?</h3>
+                  <p>This permanently deletes {selectedUser.name} ({selectedUser.email}) and related jobs, messages, Dating, and Marketplace records. This cannot be undone.</p>
+                  {userActionError && <div className="error">{userActionError}</div>}
+                  <label className="field">Type DELETE to confirm<input value={deleteConfirmation} onChange={(e) => setDeleteConfirmation(e.target.value)} autoComplete="off" required /></label>
+                  <div className="row">
+                    <button className="btn danger" type="submit" disabled={deletingUser}>{deletingUser ? "Deleting…" : "Permanently delete account"}</button>
+                    <button className="btn secondary" type="button" disabled={deletingUser} onClick={() => { setDeleteConfirmOpen(false); setDeleteConfirmation(""); }}>Cancel</button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
         </div>
@@ -406,7 +481,7 @@ export function AdminPage() {
 
       {tab === "bookings" && (
         <div className="card">
-          <h2>All Bookings, Payments & Messages</h2>
+          <h2>All Jobs, Bookings, Payments & Messages</h2>
           <form className="filters" onSubmit={(e) => { e.preventDefault(); void loadTab("bookings"); }}>
             <input placeholder="Search hirer, helper, or title" value={bookingQuery.q} onChange={(e) => setBookingQuery({ ...bookingQuery, q: e.target.value })} />
             <select value={bookingQuery.status} onChange={(e) => setBookingQuery({ ...bookingQuery, status: e.target.value })}>
@@ -447,18 +522,57 @@ export function AdminPage() {
                 </div>
               )}
               {booking.dispute && <p className="notice">Dispute {booking.dispute.status}: {booking.dispute.reason.replaceAll("_", " ")}. {booking.dispute.details}</p>}
+              <h3>Offers</h3>
+              {(booking.offers || []).length === 0 && <p className="muted">No offers yet.</p>}
+              {(booking.offers || []).map((offer) => (
+                <div key={offer.id} className="spread" style={{ marginBottom: 8 }}>
+                  <span>{offer.helperName}: {offer.message} · {offer.status}</span>
+                  <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                    title: "Permanently delete this offer?",
+                    warning: `This permanently deletes ${offer.helperName}'s offer on ${booking.title}.`,
+                    run: async () => {
+                      await api(`/api/admin/offers/${offer.id}`, { method: "DELETE" });
+                      const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}`);
+                      setBooking(data.booking);
+                      setActionNotice("Offer permanently deleted.");
+                    },
+                  })}>Delete offer</button>
+                </div>
+              ))}
               <h3>Messages</h3>
               {booking.messages.length === 0 && <p className="muted">No messages yet.</p>}
               {booking.messages.map((message) => (
-                <p key={message.id}><strong>{message.sender.name}:</strong> {message.body}</p>
+                <div key={message.id} className="spread" style={{ marginBottom: 8 }}>
+                  <p><strong>{message.sender.name}:</strong> {message.body}</p>
+                  <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                    title: "Permanently delete this message?",
+                    warning: `This permanently deletes ${message.sender.name}'s message on ${booking.title}.`,
+                    run: async () => {
+                      await api(`/api/admin/messages/${message.id}`, { method: "DELETE" });
+                      const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}`);
+                      setBooking(data.booking);
+                      setActionNotice("Message permanently deleted.");
+                    },
+                  })}>Delete message</button>
+                </div>
               ))}
               <div className="row">
                 <button className="btn secondary" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/freeze`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Freeze Payment</button>
                 <button className="btn" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/release`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Force-Release Payment to Helper</button>
                 <button className="btn danger" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/refund`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Full Refund</button>
                 <input placeholder="Partial refund amount" value={partial} onChange={(e) => setPartial(e.target.value)} />
-                <button className="btn secondary" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/partial-refund`, { method: "POST", body: JSON.stringify({ refundAmount: Number(partial) }) }); setBooking(data.booking); await loadTab("bookings"); }}>Partial Refund</button>
+                <button className="btn secondary" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/partial-refund`, { method: "POST" , body: JSON.stringify({ refundAmount: Number(partial) }) }); setBooking(data.booking); await loadTab("bookings"); }}>Partial Refund</button>
                 <button className="btn danger" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/cancel`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Cancel Booking</button>
+                <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                  title: "Permanently delete this job?",
+                  warning: `This permanently deletes ${booking.title} and its offers, messages, reviews, photos, payment, and dispute records.`,
+                  run: async () => {
+                    await api(`/api/admin/jobs/${booking.id}`, { method: "DELETE" });
+                    setBooking(null);
+                    setActionNotice(`${booking.title} was permanently deleted.`);
+                    await loadTab("bookings");
+                  },
+                })}>Delete job</button>
               </div>
             </div>
           )}
@@ -508,6 +622,15 @@ export function AdminPage() {
                     await loadTab("photos");
                   }}>{photo.legalHold ? "Release Legal Hold" : "Enable Legal Hold"}</button>
                   <button className="btn danger" disabled={photo.hiddenFromUsers} onClick={async () => { await api(`/api/admin/photos/${photo.id}`, { method: "DELETE" }); await loadTab("photos"); }}>{photo.hiddenFromUsers ? "Hidden from users" : "Hide from users"}</button>
+                  <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                    title: "Permanently delete this photo?",
+                    warning: `This permanently deletes the ${photo.kindLabel.toLowerCase()} uploaded by ${photo.uploadedBy.name} for ${photo.job.title}.`,
+                    run: async () => {
+                      await api(`/api/admin/photos/${photo.id}/permanent`, { method: "DELETE" });
+                      setActionNotice("Photo permanently deleted.");
+                      await loadTab("photos");
+                    },
+                  })}>Permanently delete photo</button>
                   <button className="btn secondary" onClick={async () => {
                     const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${photo.jobId}`);
                     setBooking(data.booking);
@@ -557,6 +680,15 @@ export function AdminPage() {
               ) : (
                 <p className="muted">Resolved: {dispute.resolution.replaceAll("_", " ")}{dispute.resolutionNote ? ` · ${dispute.resolutionNote}` : ""}</p>
               )}
+              <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                title: "Permanently delete this dispute?",
+                warning: `This permanently deletes the dispute on ${dispute.jobTitle}.`,
+                run: async () => {
+                  await api(`/api/admin/disputes/${dispute.id}`, { method: "DELETE" });
+                  setActionNotice("Dispute permanently deleted.");
+                  await loadTab("disputes");
+                },
+              })}>Delete dispute</button>
             </div>
           ))}
         </div>
@@ -576,7 +708,15 @@ export function AdminPage() {
             {requests.map((item) => (
               <div key={item.id} className="spread" style={{ marginBottom: 8 }}>
                 <span>{item.title} · {item.hirerName} · {item.status}</span>
-                <button className="btn danger" onClick={async () => { await api(`/api/admin/moderation/custom-requests/${item.id}`, { method: "DELETE" }); await loadTab("moderation"); }}>Remove</button>
+                <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                  title: "Permanently delete this job request?",
+                  warning: `This permanently deletes ${item.title} and its related offers, messages, reviews, and photos.`,
+                  run: async () => {
+                    await api(`/api/admin/moderation/custom-requests/${item.id}`, { method: "DELETE" });
+                    setActionNotice(`${item.title} was permanently deleted.`);
+                    await loadTab("moderation");
+                  },
+                })}>Delete</button>
               </div>
             ))}
           </div>
@@ -585,7 +725,15 @@ export function AdminPage() {
             {services.map((item) => (
               <div key={item.id} className="spread" style={{ marginBottom: 8 }}>
                 <span>{item.title} · {item.helperName}</span>
-                <button className="btn danger" onClick={async () => { await api(`/api/admin/moderation/custom-services/${item.id}`, { method: "DELETE" }); await loadTab("moderation"); }}>Remove</button>
+                <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                  title: "Permanently delete this service?",
+                  warning: `This permanently deletes ${item.title} by ${item.helperName}.`,
+                  run: async () => {
+                    await api(`/api/admin/moderation/custom-services/${item.id}`, { method: "DELETE" });
+                    setActionNotice(`${item.title} was permanently deleted.`);
+                    await loadTab("moderation");
+                  },
+                })}>Delete</button>
               </div>
             ))}
           </div>
@@ -594,7 +742,15 @@ export function AdminPage() {
             {reviews.map((item) => (
               <div key={item.id} className="spread" style={{ marginBottom: 8 }}>
                 <span>{item.rating}★ · {item.reviewerName} → {item.revieweeName} · {item.comment || item.jobTitle}</span>
-                <button className="btn danger" onClick={async () => { await api(`/api/admin/moderation/reviews/${item.id}`, { method: "DELETE" }); await loadTab("moderation"); }}>Remove</button>
+                <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                  title: "Permanently delete this review?",
+                  warning: `This permanently deletes the review from ${item.reviewerName} to ${item.revieweeName}.`,
+                  run: async () => {
+                    await api(`/api/admin/moderation/reviews/${item.id}`, { method: "DELETE" });
+                    setActionNotice("Review permanently deleted.");
+                    await loadTab("moderation");
+                  },
+                })}>Delete</button>
               </div>
             ))}
           </div>
@@ -675,6 +831,15 @@ export function AdminPage() {
                 <button className="btn secondary" onClick={async () => { await api(`/api/admin/categories/${category.id}`, { method: "PATCH", body: JSON.stringify({ active: !category.active }) }); await loadTab("settings"); }}>
                   {category.active ? "Hide" : "Show"}
                 </button>
+                <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                  title: "Permanently delete this category?",
+                  warning: `This permanently deletes the ${category.name} category.`,
+                  run: async () => {
+                    await api(`/api/admin/categories/${category.id}`, { method: "DELETE" });
+                    setActionNotice(`${category.name} was permanently deleted.`);
+                    await loadTab("settings");
+                  },
+                })}>Delete</button>
               </div>
             ))}
           </div>
@@ -762,7 +927,15 @@ export function AdminPage() {
                     </span>
                     <div className="row">
                       {!bank.isPrimary && <button className="btn secondary" onClick={async () => { await api(`/api/admin/owner-banks/${bank.id}/primary`, { method: "POST" }); await loadTab("settings"); }}>Set as Primary</button>}
-                      <button className="btn danger" onClick={async () => { await api(`/api/admin/owner-banks/${bank.id}`, { method: "DELETE" }); await loadTab("settings"); }}>Remove</button>
+                      <button className="btn danger" type="button" onClick={() => setPendingDelete({
+                        title: "Permanently delete this owner bank?",
+                        warning: `This permanently removes ${bank.bankName} •••• ${bank.last4}.`,
+                        run: async () => {
+                          await api(`/api/admin/owner-banks/${bank.id}`, { method: "DELETE" });
+                          setActionNotice("Owner bank permanently deleted.");
+                          await loadTab("settings");
+                        },
+                      })}>Delete</button>
                     </div>
                   </div>
                 ))}
