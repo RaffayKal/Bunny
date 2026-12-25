@@ -129,6 +129,11 @@ export function AdminPage() {
   const [userPage, setUserPage] = useState(1);
   const [userQuery, setUserQuery] = useState({ q: "", country: "", membership: "", suspended: "", role: "" });
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletingUser, setDeletingUser] = useState(false);
+  const [userActionError, setUserActionError] = useState("");
+  const [userActionNotice, setUserActionNotice] = useState("");
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [bookingQuery, setBookingQuery] = useState({ q: "", status: "" });
   const [booking, setBooking] = useState<BookingDetail | null>(null);
@@ -205,7 +210,7 @@ export function AdminPage() {
         const data = await api<{ users: AdminUser[]; total: number }>(`/api/admin/users?${params}`);
         setUsers(data.users);
         setUserTotal(data.total);
-        setSelectedUser((current) => (current ? data.users.find((item) => item.id === current.id) || current : current));
+        setSelectedUser((current) => (current ? data.users.find((item) => item.id === current.id) || null : current));
       }
       if (next === "bookings") {
         const params = new URLSearchParams({ page: "1", pageSize: "30", ...bookingQuery });
@@ -366,7 +371,7 @@ export function AdminPage() {
             <tbody>
               {users.map((item) => (
                 <tr key={item.id}>
-                  <td><button className="linkish" onClick={() => setSelectedUser(item)}>{item.name}</button><div className="muted">{item.email}</div></td>
+                  <td><button className="linkish" onClick={() => { setSelectedUser(item); setDeleteConfirmOpen(false); setDeleteConfirmation(""); setUserActionError(""); }}>{item.name}</button><div className="muted">{item.email}</div></td>
                   <td>{item.city}, {item.country}</td>
                   <td>{item.membershipStatus}{item.membershipExpiresAt ? ` · ${new Date(item.membershipExpiresAt).toLocaleDateString()}` : ""}</td>
                   <td>{item.reliabilityPercent}% · {item.completedJobsCount} jobs · {item.helperCancelCount} cancels · {item.noShowCount} no-shows</td>
@@ -381,6 +386,8 @@ export function AdminPage() {
             <span className="muted">Page {userPage} · {userTotal} users</span>
             <button className="btn secondary" disabled={userPage * 20 >= userTotal} onClick={() => setUserPage(userPage + 1)}>Next</button>
           </div>
+          {userActionNotice && <div className="notice">{userActionNotice}</div>}
+          {userActionError && <div className="error">{userActionError}</div>}
           {selectedUser && (
             <div className="card" style={{ marginTop: 12 }}>
               <h3>{selectedUser.name}</h3>
@@ -398,7 +405,47 @@ export function AdminPage() {
                   <button className="btn danger" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/suspend`, { method: "POST", body: JSON.stringify({ reason: "Suspended by owner" }) }); await loadTab("users"); }}>Suspend Account</button>
                 )}
                 <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !selectedUser.isAdmin }) }); await loadTab("users"); }}>Toggle Admin Role</button>
+                {!selectedUser.isAdmin && selectedUser.id !== user.id && (
+                  <button className="btn danger" type="button" onClick={() => { setDeleteConfirmOpen(true); setDeleteConfirmation(""); setUserActionError(""); setUserActionNotice(""); }}>Delete account</button>
+                )}
               </div>
+              {deleteConfirmOpen && !selectedUser.isAdmin && selectedUser.id !== user.id && (
+                <form
+                  className="card danger-zone"
+                  style={{ marginTop: 12 }}
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setUserActionError("");
+                    setUserActionNotice("");
+                    if (deleteConfirmation !== "DELETE") {
+                      setUserActionError("Type DELETE to confirm permanent account deletion");
+                      return;
+                    }
+                    setDeletingUser(true);
+                    try {
+                      await api(`/api/admin/users/${selectedUser.id}`, { method: "DELETE" });
+                      const deletedName = selectedUser.name;
+                      setSelectedUser(null);
+                      setDeleteConfirmOpen(false);
+                      setDeleteConfirmation("");
+                      setUserActionNotice(`${deletedName}'s account was permanently deleted.`);
+                      await loadTab("users");
+                    } catch (err) {
+                      setUserActionError(err instanceof Error ? err.message : "Could not delete account");
+                    } finally {
+                      setDeletingUser(false);
+                    }
+                  }}
+                >
+                  <h3>Permanently delete this account?</h3>
+                  <p>This permanently deletes {selectedUser.name} ({selectedUser.email}) and related jobs, messages, Dating, and Marketplace records. This cannot be undone.</p>
+                  <label className="field">Type DELETE to confirm<input value={deleteConfirmation} onChange={(e) => setDeleteConfirmation(e.target.value)} autoComplete="off" required /></label>
+                  <div className="row">
+                    <button className="btn danger" type="submit" disabled={deletingUser}>{deletingUser ? "Deleting…" : "Permanently delete account"}</button>
+                    <button className="btn secondary" type="button" disabled={deletingUser} onClick={() => { setDeleteConfirmOpen(false); setDeleteConfirmation(""); }}>Cancel</button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
         </div>

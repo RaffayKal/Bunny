@@ -28,6 +28,10 @@ export function AdminScreen() {
   const [overview, setOverview] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [userQuery, setUserQuery] = useState("");
+  const [deleteTargetId, setDeleteTargetId] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletingUser, setDeletingUser] = useState(false);
+  const [userNotice, setUserNotice] = useState("");
   const [bookings, setBookings] = useState<any[]>([]);
   const [bookingQuery, setBookingQuery] = useState("");
   const [booking, setBooking] = useState<any>(null);
@@ -168,6 +172,7 @@ export function AdminScreen() {
         <>
           <TextInput style={ui.input} placeholder="Search name, email, or city" value={userQuery} onChangeText={setUserQuery} />
           <Pressable style={ui.btn} onPress={() => void load()}><Text style={ui.btnText}>Search</Text></Pressable>
+          {userNotice ? <Text>{userNotice}</Text> : null}
           {users.map((item) => (
             <View key={item.id} style={ui.card}>
               <Text style={ui.h2}>{item.name}</Text>
@@ -180,6 +185,47 @@ export function AdminScreen() {
               <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/users/${item.id}/background-checked`, { method: "POST", body: JSON.stringify({ backgroundChecked: !item.backgroundCheckedBadge }) }); await load(); }}><Text style={ui.btnSecondaryText}>Toggle Background Checked Badge</Text></Pressable>
               <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/users/${item.id}/${item.suspended ? "unsuspend" : "suspend"}`, { method: "POST", body: JSON.stringify({ reason: "Suspended by owner" }) }); await load(); }}><Text style={ui.btnSecondaryText}>{item.suspended ? "Unsuspend Account" : "Suspend Account"}</Text></Pressable>
               <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/users/${item.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !item.isAdmin }) }); await load(); }}><Text style={ui.btnSecondaryText}>Toggle Admin Role</Text></Pressable>
+              {!item.isAdmin && item.id !== user?.id ? (
+                deleteTargetId === item.id ? (
+                  <View style={ui.card}>
+                    <Text style={ui.h2}>Permanently delete this account?</Text>
+                    <Text>This permanently deletes {item.name} ({item.email}) and related jobs, messages, Dating, and Marketplace records. This cannot be undone.</Text>
+                    <TextInput style={ui.input} placeholder="Type DELETE to confirm" value={deleteConfirmation} onChangeText={setDeleteConfirmation} autoCapitalize="characters" autoCorrect={false} />
+                    <Pressable
+                      style={ui.btn}
+                      disabled={deletingUser}
+                      onPress={async () => {
+                        if (deleteConfirmation !== "DELETE") {
+                          setError("Type DELETE to confirm permanent account deletion");
+                          return;
+                        }
+                        setDeletingUser(true);
+                        setError("");
+                        try {
+                          await api(`/api/admin/users/${item.id}`, { method: "DELETE" });
+                          setDeleteTargetId("");
+                          setDeleteConfirmation("");
+                          setUserNotice(`${item.name}'s account was permanently deleted.`);
+                          await load();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Could not delete account");
+                        } finally {
+                          setDeletingUser(false);
+                        }
+                      }}
+                    >
+                      <Text style={ui.btnText}>{deletingUser ? "Deleting…" : "Permanently delete account"}</Text>
+                    </Pressable>
+                    <Pressable style={ui.btnSecondary} disabled={deletingUser} onPress={() => { setDeleteTargetId(""); setDeleteConfirmation(""); }}>
+                      <Text style={ui.btnSecondaryText}>Cancel</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable style={ui.btnSecondary} onPress={() => { setDeleteTargetId(item.id); setDeleteConfirmation(""); setUserNotice(""); setError(""); }}>
+                    <Text style={ui.btnSecondaryText}>Delete account</Text>
+                  </Pressable>
+                )
+              ) : null}
             </View>
           ))}
         </>

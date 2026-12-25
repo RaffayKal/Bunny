@@ -34,6 +34,7 @@ import {
 import { isMembershipActive, reliabilityStats } from "../lib/users.js";
 import { requireAdmin, requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { communityOverviewCounts } from "../lib/adminCommunity.js";
+import { permanentlyDeleteUserAccount } from "../lib/accountDeletion.js";
 import { registerAdminCommunityRoutes } from "./adminCommunity.js";
 
 export const adminRouter = Router();
@@ -330,6 +331,31 @@ adminRouter.get(
     const user = await prisma.user.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!user) throw new HttpError(404, "User not found");
     res.json({ user: await serializeAdminUser(user.id) });
+  }),
+);
+
+adminRouter.delete(
+  "/users/:id",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    const user = await prisma.user.findUnique({ where: { id: routeParam(req.params.id) } });
+    if (!user) throw new HttpError(404, "User not found");
+    if (user.id === admin.id) {
+      throw new HttpError(400, "You cannot delete your own owner account", "ACCOUNT_DELETE_BLOCKED");
+    }
+    if (user.isAdmin) {
+      throw new HttpError(403, "Owner and admin accounts cannot be deleted", "ACCOUNT_DELETE_BLOCKED");
+    }
+    const email = user.email;
+    await permanentlyDeleteUserAccount(user);
+    await writeAuditLog({
+      actorId: admin.id,
+      action: "delete_user",
+      targetType: "user",
+      targetId: user.id,
+      details: `Permanently deleted account ${email}`,
+    });
+    res.json({ ok: true, deleted: true });
   }),
 );
 
