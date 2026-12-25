@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import type { SessionUser } from "@bunny/shared";
+import type { SavedPaymentMethod, SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
@@ -11,6 +11,7 @@ export function SettingsPage() {
   const offerPrompt = params.get("offer") === "1";
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
+  const [methods, setMethods] = useState<SavedPaymentMethod[]>([]);
   const [form, setForm] = useState({
     name: "",
     city: "",
@@ -26,6 +27,9 @@ export function SettingsPage() {
       bio: user.bio || "",
       availability: user.availability || "",
     });
+    void api<{ methods: SavedPaymentMethod[] }>("/api/payments/methods")
+      .then((data) => setMethods(data.methods))
+      .catch(() => setMethods([]));
   }, [user]);
 
   if (loading) return <p>Loading settings…</p>;
@@ -137,6 +141,59 @@ export function SettingsPage() {
           <span>Email notifications</span>
         </label>
         <p className="muted">Dismissed alerts stay gone after reload. Use Dismiss all in the notification center to clear the current list.</p>
+      </section>
+
+      <section className="card">
+        <h2>Payment and payout methods</h2>
+        <p className="muted">You can remove saved cards, bank accounts, and payout methods anytime. Membership is not required to delete them.</p>
+        {methods.length === 0 ? <p className="muted">No saved payment methods.</p> : null}
+        {methods.map((method) => (
+          <div key={method.id} className="spread" style={{ marginBottom: 8 }}>
+            <span>{method.bankName || method.brand} · •••• {method.last4}</span>
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={async () => {
+                setError("");
+                try {
+                  await api(`/api/payments/methods/${method.id}`, { method: "DELETE" });
+                  setMethods((current) => current.filter((item) => item.id !== method.id));
+                  setSaved("Payment method removed");
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not remove that payment method");
+                }
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+        {(user.payoutAccountStatus !== "none" || user.payoutBankName || user.payoutBankNickname) ? (
+          <div className="spread">
+            <span>
+              Payout method: {user.payoutBankName || user.payoutBankNickname || user.payoutAccountStatus}
+              {user.payoutLast4 ? ` · •••• ${user.payoutLast4}` : ""}
+            </span>
+            <button
+              className="btn danger"
+              type="button"
+              onClick={async () => {
+                setError("");
+                try {
+                  const data = await api<{ user: SessionUser }>("/api/payments/payouts", { method: "DELETE" });
+                  setUser(data.user);
+                  setSaved("Payout method removed");
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not remove that payout method");
+                }
+              }}
+            >
+              Delete payout method
+            </button>
+          </div>
+        ) : (
+          <p className="muted">No payout method linked.</p>
+        )}
       </section>
 
       <section className="card">

@@ -36,6 +36,7 @@ export function WalletScreen({ navigation }: { navigation: any }) {
   const [payoutBankName, setPayoutBankName] = useState("");
   const [payoutAccountType, setPayoutAccountType] = useState<"checking" | "savings">("checking");
   const [payoutLast4, setPayoutLast4] = useState("");
+  const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -67,15 +68,35 @@ export function WalletScreen({ navigation }: { navigation: any }) {
   return (
     <ScrollView contentContainerStyle={ui.page}>
       <Text style={ui.title}>Wallet</Text>
+      {error ? <Text style={ui.error}>{error}</Text> : null}
       <Text style={ui.h2}>Payment methods</Text>
       {methods.map((method) => (
-        <Text key={method.id}>{methodLabel(method)}</Text>
+        <Pressable
+          key={method.id}
+          style={ui.btnSecondary}
+          onPress={async () => {
+            setError("");
+            try {
+              await api(`/api/payments/methods/${method.id}`, { method: "DELETE" });
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not remove that payment method");
+            }
+          }}
+        >
+          <Text style={ui.btnSecondaryText}>Remove {methodLabel(method)}</Text>
+        </Pressable>
       ))}
       <Pressable
         style={ui.btn}
         onPress={async () => {
-          await api("/api/payments/methods/demo", { method: "POST", body: JSON.stringify({ type: "card" }) });
-          await load();
+          setError("");
+          try {
+            await api("/api/payments/methods/demo", { method: "POST", body: JSON.stringify({ type: "card" }) });
+            await load();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not add a demo card");
+          }
         }}
       >
         <Text style={ui.btnText}>Add demo card</Text>
@@ -84,8 +105,13 @@ export function WalletScreen({ navigation }: { navigation: any }) {
         <Pressable
           style={ui.btnSecondary}
           onPress={async () => {
-            await api("/api/payments/methods/demo", { method: "POST", body: JSON.stringify({ type: "cashapp" }) });
-            await load();
+            setError("");
+            try {
+              await api("/api/payments/methods/demo", { method: "POST", body: JSON.stringify({ type: "cashapp" }) });
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not add Cash App Pay");
+            }
           }}
         >
           <Text style={ui.btnSecondaryText}>Add demo Cash App Pay</Text>
@@ -145,6 +171,7 @@ export function WalletScreen({ navigation }: { navigation: any }) {
       ) : null}
 
       <Text style={ui.h2}>Payouts</Text>
+      <Text style={ui.muted}>Any signed-in helper can link a payout account. Membership is still required to message, offer, or hire.</Text>
       <Text>Status: {earnings?.payoutAccountStatus}</Text>
       {earnings?.payoutBankName ? (
         <Text>
@@ -154,6 +181,23 @@ export function WalletScreen({ navigation }: { navigation: any }) {
           {earnings.payoutRail ? ` · ${bankRailLabel(earnings.payoutRail)}` : ""}
           {earnings.payoutCountry ? ` · ${earnings.payoutCountry}` : ""}
         </Text>
+      ) : null}
+      {(user.payoutAccountStatus !== "none" || user.payoutBankName || earnings?.payoutBankName) ? (
+        <Pressable
+          style={ui.btnSecondary}
+          onPress={async () => {
+            setError("");
+            try {
+              const data = await api<{ user: SessionUser }>("/api/payments/payouts", { method: "DELETE" });
+              setUser(data.user);
+              await load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not remove that payout method");
+            }
+          }}
+        >
+          <Text style={ui.btnSecondaryText}>Remove payout method</Text>
+        </Pressable>
       ) : null}
       <Text style={ui.h2}>Link Bank Account for Payouts</Text>
       <CountryPicker value={payoutCountry} onChange={setPayoutCountry} />
@@ -178,19 +222,24 @@ export function WalletScreen({ navigation }: { navigation: any }) {
       <Pressable
         style={ui.btn}
         onPress={async () => {
-          const data = await api<{ user: SessionUser }>("/api/payments/payouts/demo/bank", {
-            method: "POST",
-            body: JSON.stringify({
-              bankName: payoutBankName,
-              accountType: payoutAccountType,
-              last4: payoutLast4,
-              country: payoutCountry,
-              rail: bankRailForCountry(payoutCountry),
-              cashtag,
-            }),
-          });
-          setUser(data.user);
-          await load();
+          setError("");
+          try {
+            const data = await api<{ user: SessionUser }>("/api/payments/payouts/demo/bank", {
+              method: "POST",
+              body: JSON.stringify({
+                bankName: payoutBankName,
+                accountType: payoutAccountType,
+                last4: payoutLast4,
+                country: payoutCountry,
+                rail: bankRailForCountry(payoutCountry),
+                cashtag,
+              }),
+            });
+            setUser(data.user);
+            await load();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not link payout bank");
+          }
         }}
       >
         <Text style={ui.btnText}>Link Bank Account for Payouts</Text>
@@ -199,8 +248,14 @@ export function WalletScreen({ navigation }: { navigation: any }) {
         <Pressable
           style={ui.btnSecondary}
           onPress={async () => {
-            const data = await api<{ url: string }>("/api/payments/payouts/connect", { method: "POST" });
-            if (data.url) await Linking.openURL(data.url);
+            setError("");
+            try {
+              const data = await api<{ url: string }>("/api/payments/payouts/connect", { method: "POST" });
+              if (!data.url) throw new Error("Stripe Connect did not return an onboarding link");
+              await Linking.openURL(data.url);
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not start Stripe Connect payout setup");
+            }
           }}
         >
           <Text style={ui.btnSecondaryText}>Connect Stripe Express</Text>

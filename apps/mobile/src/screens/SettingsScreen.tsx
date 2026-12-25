@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
-import type { SessionUser } from "@bunny/shared";
+import type { SavedPaymentMethod, SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ui } from "./ui";
@@ -10,6 +10,14 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
   const [availability, setAvailability] = useState(user?.availability || "");
+  const [methods, setMethods] = useState<SavedPaymentMethod[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    void api<{ methods: SavedPaymentMethod[] }>("/api/payments/methods")
+      .then((data) => setMethods(data.methods))
+      .catch(() => setMethods([]));
+  }, [user?.id]);
 
   if (!user) {
     return (
@@ -55,6 +63,43 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
       <Pressable style={ui.btnSecondary} onPress={() => void patch({ notifyEmail: !user.notifyEmail }, "Email notification setting saved")}>
         <Text style={ui.btnSecondaryText}>{user.notifyEmail ? "Email notifications on" : "Email notifications off"}</Text>
       </Pressable>
+      <Text style={ui.h2}>Payment and payout methods</Text>
+      <Text style={ui.muted}>You can remove saved cards, bank accounts, and payout methods anytime.</Text>
+      {methods.map((method) => (
+        <Pressable
+          key={method.id}
+          style={ui.btnSecondary}
+          onPress={async () => {
+            try {
+              await api(`/api/payments/methods/${method.id}`, { method: "DELETE" });
+              setMethods((current) => current.filter((item) => item.id !== method.id));
+              setSaved("Payment method removed");
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not remove that payment method");
+            }
+          }}
+        >
+          <Text style={ui.btnSecondaryText}>Remove {method.bankName || method.brand} •••• {method.last4}</Text>
+        </Pressable>
+      ))}
+      {(user.payoutAccountStatus !== "none" || user.payoutBankName || user.payoutBankNickname) ? (
+        <Pressable
+          style={ui.btnSecondary}
+          onPress={async () => {
+            try {
+              const data = await api<{ user: SessionUser }>("/api/payments/payouts", { method: "DELETE" });
+              setUser(data.user);
+              setSaved("Payout method removed");
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not remove that payout method");
+            }
+          }}
+        >
+          <Text style={ui.btnSecondaryText}>Delete payout method</Text>
+        </Pressable>
+      ) : (
+        <Text style={ui.muted}>No payout method linked.</Text>
+      )}
       <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Profile")}>
         <Text style={ui.btnSecondaryText}>Open full profile</Text>
       </Pressable>

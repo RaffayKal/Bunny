@@ -91,6 +91,10 @@ describe("Bunny product flows", () => {
             "offer-help@example.com",
             "settings-helper@example.com",
             "settings-hirer@example.com",
+            "payout-free@example.com",
+            "payout-stripe@example.com",
+            "delete-methods@example.com",
+            "delete-payout-free@example.com",
           ],
         },
       },
@@ -320,6 +324,124 @@ describe("Bunny product flows", () => {
       .set("Authorization", `Bearer ${helper.token}`);
     expect(accepted.status).toBe(200);
     expect(accepted.body.job.status).toBe("hired");
+  });
+
+  it("lets a non-member link a payout method while keeping hirer payments and messaging gated", async () => {
+    const helper = await signup("payout-free@example.com", "Payout Free");
+    const payout = await request(app)
+      .post("/api/payments/payouts/demo/bank")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ bankName: "Ally", accountType: "checking", last4: "2468" });
+    expect(payout.status).toBe(200);
+    expect(payout.body.user.payoutLast4).toBe("2468");
+    expect(payout.body.user.membershipStatus).not.toBe("active");
+
+    const connect = await request(app)
+      .post("/api/payments/payouts/connect")
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(connect.status).toBe(400);
+    expect(connect.body.error).toMatch(/Stripe Connect is not configured/);
+    expect(connect.body.code).not.toBe("MEMBERSHIP_REQUIRED");
+
+    const refresh = await request(app)
+      .post("/api/payments/payouts/connect/refresh")
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(refresh.status).toBe(200);
+    expect(refresh.body.user.id).toBe(helper.user.id);
+
+    const blockedMethod = await request(app)
+      .post("/api/payments/methods/demo")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ type: "card" });
+    expect(blockedMethod.status).toBe(402);
+    expect(blockedMethod.body.code).toBe("MEMBERSHIP_REQUIRED");
+
+    const removedPayout = await request(app)
+      .delete("/api/payments/payouts")
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(removedPayout.status).toBe(200);
+    expect(removedPayout.body.user.payoutAccountStatus).toBe("none");
+    expect(removedPayout.body.user.payoutLast4).toBe("");
+    expect(removedPayout.body.user.payoutBankName).toBe("");
+  });
+
+  it("lets a signed-in user delete saved payment methods and payout banks without membership", async () => {
+    const member = await signup("delete-methods@example.com", "Delete Methods");
+    await activate(member.token);
+    const card = await request(app)
+      .post("/api/payments/methods/demo")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({ type: "card" });
+    expect(card.status).toBe(201);
+    const bank = await request(app)
+      .post("/api/payments/methods/demo/bank")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({ bankName: "Chase", accountType: "checking", last4: "4321" });
+    expect(bank.status).toBe(201);
+
+    const deletedCard = await request(app)
+      .delete(`/api/payments/methods/${card.body.method.id}`)
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(deletedCard.status).toBe(200);
+    const deletedBank = await request(app)
+      .delete(`/api/payments/methods/${bank.body.method.id}`)
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(deletedBank.status).toBe(200);
+    const listed = await request(app).get("/api/payments/methods").set("Authorization", `Bearer ${member.token}`);
+    expect(listed.body.methods.some((item: { id: string }) => item.id === card.body.method.id)).toBe(false);
+    expect(listed.body.methods.some((item: { id: string }) => item.id === bank.body.method.id)).toBe(false);
+    for (const method of listed.body.methods as Array<{ id: string }>) {
+      const removed = await request(app)
+        .delete(`/api/payments/methods/${method.id}`)
+        .set("Authorization", `Bearer ${member.token}`);
+      expect(removed.status).toBe(200);
+    }
+    const emptied = await request(app).get("/api/payments/methods").set("Authorization", `Bearer ${member.token}`);
+    expect(emptied.body.methods).toEqual([]);
+
+    const free = await signup("delete-payout-free@example.com", "Delete Payout Free");
+    await request(app)
+      .post("/api/payments/payouts/demo/bank")
+      .set("Authorization", `Bearer ${free.token}`)
+      .send({ bankName: "Ally", accountType: "savings", last4: "9988" });
+    const disconnected = await request(app)
+      .delete("/api/payments/payouts/connect")
+      .set("Authorization", `Bearer ${free.token}`);
+    expect(disconnected.status).toBe(200);
+    expect(disconnected.body.user.payoutAccountStatus).toBe("none");
+    expect(disconnected.body.user.payoutLast4).toBe("");
+  });
+
+  it("returns a readable Stripe Connect error instead of a 500", async () => {
+    const { setStripeForTests } = await import("../src/lib/stripe.ts");
+    const helper = await signup("payout-stripe@example.com", "Payout Stripe");
+    setStripeForTests({
+      accounts: {
+        create: async () => {
+          throw Object.assign(new Error("You can only create new accounts if you've signed up for Connect"), {
+            type: "StripeInvalidRequestError",
+          });
+        },
+        retrieve: async () => {
+          throw new Error("No such account");
+        },
+        listExternalAccounts: async () => ({ data: [] }),
+      },
+      accountLinks: {
+        create: async () => ({ url: "https://connect.stripe.test/setup" }),
+      },
+    } as never);
+    try {
+      const connect = await request(app)
+        .post("/api/payments/payouts/connect")
+        .set("Authorization", `Bearer ${helper.token}`);
+      expect(connect.status).toBe(400);
+      expect(connect.body.error).toMatch(/Stripe Connect is not enabled/);
+      expect(connect.body.code).toBe("STRIPE_CONNECT_UNAVAILABLE");
+      expect(JSON.stringify(connect.body)).not.toMatch(/Something went wrong/);
+    } finally {
+      setStripeForTests(undefined);
+    }
   });
 
   it("stores advertising and partnership inquiries", async () => {
