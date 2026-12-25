@@ -1,4 +1,4 @@
-import { CONTACT_INFO_BLOCKED_MESSAGE, DATING_CONTACT_INFO_BLOCKED_MESSAGE, containsContactInfo } from "@bunny/shared";
+import { CONTACT_INFO_BLOCKED_MESSAGE, DATING_CONTACT_INFO_BLOCKED_MESSAGE, containsContactInfo, containsDatingSpam } from "@bunny/shared";
 import { HttpError } from "./http.js";
 
 export function assertNoContactInfo(...values: Array<string | null | undefined>) {
@@ -8,7 +8,7 @@ export function assertNoContactInfo(...values: Array<string | null | undefined>)
 }
 
 export function assertNoDatingContactInfo(...values: Array<string | null | undefined>) {
-  if (containsContactInfo(...values)) {
+  if (containsDatingSpam(...values)) {
     throw new HttpError(400, DATING_CONTACT_INFO_BLOCKED_MESSAGE, "CONTACT_INFO_BLOCKED");
   }
 }

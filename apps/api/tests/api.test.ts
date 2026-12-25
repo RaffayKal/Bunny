@@ -1383,6 +1383,19 @@ describe("Bunny API", () => {
     expect(findContactInfo("see bunnydate.com").blocked).toBe(true);
     expect(findContactInfo("s n a p c h a t bunny").blocked).toBe(true);
     expect(findContactInfo("Coffee, hiking, and Sunday markets").blocked).toBe(false);
+    const { findPromoSpam, datingContactInfoError: datingPromoError } = await import("@bunny/shared");
+    expect(findPromoSpam("use code SAVE20").blocked).toBe(true);
+    expect(findPromoSpam("promo code BUNNY").blocked).toBe(true);
+    expect(findPromoSpam("referral discount for friends").blocked).toBe(true);
+    expect(findPromoSpam("visit my site for more").blocked).toBe(true);
+    expect(findPromoSpam("check out my store").blocked).toBe(true);
+    expect(findPromoSpam("check out my channel").blocked).toBe(true);
+    expect(findPromoSpam("link in bio").blocked).toBe(true);
+    expect(findPromoSpam("subscribe to my page").blocked).toBe(true);
+    expect(findPromoSpam("follow my page").blocked).toBe(true);
+    expect(findPromoSpam("affiliate marketing promo").blocked).toBe(true);
+    expect(findPromoSpam("Coffee, hiking, and Sunday markets").blocked).toBe(false);
+    expect(datingPromoError("use code SAVE20")).toMatch(/promotional spam/);
 
     const hirer = await signup("filter-hirer@example.com", "Filter Hirer", { city: "Towson", postalCode: "21228" });
     const helper = await signup("filter-helper@example.com", "Filter Helper", { city: "Towson", postalCode: "21228" });
@@ -2175,5 +2188,67 @@ describe("Bunny API", () => {
       .send({ introNote: "Add my snap bunnydate" });
     expect(blockedHandleNote.status).toBe(400);
     expect(blockedHandleNote.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPromoBio = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Use code SAVE20 and visit my site for more.",
+        age: 28,
+        interests: ["Coffee"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Coffee.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedPromoBio.status).toBe(400);
+    expect(blockedPromoBio.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPromoPrompt = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+        age: 28,
+        interests: ["Coffee"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Link in bio, subscribe to my channel.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedPromoPrompt.status).toBe(400);
+    expect(blockedPromoPrompt.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPromoInterests = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+        age: 28,
+        interests: ["Coffee", "promo code"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Coffee.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedPromoInterests.status).toBe(400);
+    expect(blockedPromoInterests.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedUserBio = await request(app)
+      .patch("/api/users/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ bio: "Check out my store and follow my page." });
+    expect(blockedUserBio.status).toBe(400);
+    expect(blockedUserBio.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPromoNote = await request(app)
+      .post(`/api/dating/${target.user.id}/interested`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ introNote: "Use my referral code BUNNY" });
+    expect(blockedPromoNote.status).toBe(400);
+    expect(blockedPromoNote.body.code).toBe("CONTACT_INFO_BLOCKED");
   });
 });

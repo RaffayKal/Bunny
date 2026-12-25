@@ -13,7 +13,7 @@ import { prisma, runDbBatch } from "../db.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { toHelperListing } from "../lib/helpers.js";
 import { listPlatformCategories } from "../lib/settings.js";
-import { assertNoContactInfo } from "../lib/contactFilter.js";
+import { assertNoContactInfo, assertNoDatingContactInfo } from "../lib/contactFilter.js";
 import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
 import { toPublicUser, toSessionUser } from "../lib/users.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
@@ -39,6 +39,7 @@ usersRouter.patch(
       })
       .parse(req.body);
     assertNoContactInfo(body.name, body.bio, body.serviceExperience);
+    assertNoDatingContactInfo(body.bio);
     assertNoProhibitedServices(body.bio, body.serviceExperience);
     const user = await prisma.user.update({
       where: { id: (req as AuthedRequest).user.id },

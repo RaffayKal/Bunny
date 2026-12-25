@@ -76,7 +76,7 @@ datingRouter.put(
     const user = (req as AuthedRequest).user;
     const body = profileSchema.parse(req.body);
     const interests = Array.isArray(body.interests) ? body.interests.join(" ") : body.interests;
-    assertNoDatingContactInfo(user.name, body.bio, interests, body.lookingFor, body.promptQuestion, body.promptAnswer);
+    assertNoDatingContactInfo(user.name, user.bio, body.bio, interests, body.lookingFor, body.promptQuestion, body.promptAnswer);
     assertNoProhibitedServices(body.bio, interests, body.lookingFor, body.promptQuestion, body.promptAnswer);
     res.json({ profile: await upsertDatingProfile(user, body) });
   }),

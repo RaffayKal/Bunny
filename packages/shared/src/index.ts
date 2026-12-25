@@ -24,7 +24,9 @@ export {
   contactInfoError,
   datingContactInfoError,
   containsContactInfo,
+  containsDatingSpam,
   findContactInfo,
+  findPromoSpam,
 } from "./contactFilter.js";
 
 export {
