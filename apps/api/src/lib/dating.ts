@@ -87,6 +87,38 @@ export async function isDatingBlocked(viewerId: string, otherId: string) {
   return Boolean(block);
 }
 
+export async function blockedDatingUserIds(viewerId?: string | null) {
+  return blockedUserIds(viewerId);
+}
+
+function orderedDatingPair(a: string, b: string) {
+  return a < b ? { userAId: a, userBId: b } : { userAId: b, userBId: a };
+}
+
+export async function areDatingMatched(userId: string, otherId: string) {
+  const [mine, theirs] = await Promise.all([
+    prisma.datingAction.findUnique({
+      where: { fromUserId_toUserId: { fromUserId: userId, toUserId: otherId } },
+    }),
+    prisma.datingAction.findUnique({
+      where: { fromUserId_toUserId: { fromUserId: otherId, toUserId: userId } },
+    }),
+  ]);
+  return mine?.action === "interested" && theirs?.action === "interested";
+}
+
+export async function ensureDatingMatch(userId: string, otherId: string) {
+  if (userId === otherId) throw new HttpError(400, "You cannot open a chat with yourself");
+  if (await isDatingBlocked(userId, otherId)) throw new HttpError(404, "Dating match not found");
+  if (!(await areDatingMatched(userId, otherId))) throw new HttpError(404, "Dating match not found");
+  const pair = orderedDatingPair(userId, otherId);
+  return prisma.datingMatch.upsert({
+    where: { userAId_userBId: pair },
+    update: {},
+    create: pair,
+  });
+}
+
 export async function serializeDatingProfile(
   profile: {
     id: string;
@@ -400,34 +432,44 @@ export async function recordDatingAction(
     where: { fromUserId_toUserId: { fromUserId: toUserId, toUserId: fromUser.id } },
   });
   const matched = action === "interested" && reverse?.action === "interested";
+  if (matched) await ensureDatingMatch(fromUser.id, toUserId);
   if (action === "interested" && previous?.action !== "interested") {
     const icebreaker = note ? `Intro note: ${note}` : "";
-    await notifyUsers(
-      [target.user.email],
-      matched ? "You have a Dating match on Bunny" : "Someone is interested in your Dating profile",
-      [
-        matched
-          ? `${fromUser.name} is also interested in connecting on Bunny Dating.`
-          : `${fromUser.name} is interested in your Dating profile.`,
-        icebreaker,
-        "Open Bunny Dating to view the profile. Seeing who liked you is free.",
-        "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and connect.",
-        "This alert does not include phone numbers, email addresses, or other contact details.",
-      ].filter(Boolean).join("\n"),
-    );
-    if (matched) {
+    if (target.user.notifyEmail !== false) {
+      await notifyUsers(
+        [target.user.email],
+        matched ? "You have a Dating match on Bunny" : "Someone is interested in your Dating profile",
+        [
+          matched
+            ? `${fromUser.name} is also interested in connecting on Bunny Dating.`
+            : `${fromUser.name} is interested in your Dating profile.`,
+          icebreaker,
+          "Open Bunny Dating to view the profile. Seeing who liked you is free.",
+          matched
+            ? "Open the private chat for this match. Sending messages uses a Bunny membership ($0.99 USD/month + applicable taxes)."
+            : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to send messages in a private match chat.",
+          "This alert does not include phone numbers, email addresses, or other contact details.",
+        ].filter(Boolean).join("\n"),
+      );
+    }
+    if (matched && fromUser.notifyEmail !== false) {
       await notifyUsers(
         [fromUser.email],
         "You have a Dating match on Bunny",
         [
           `${target.user.name} is also interested in connecting on Bunny Dating.`,
           reverse?.introNote ? `Their intro note: ${reverse.introNote}` : "",
-          "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and connect.",
+          "Open the private chat for this match. Sending messages uses a Bunny membership ($0.99 USD/month + applicable taxes).",
         ].filter(Boolean).join("\n"),
       );
     }
   }
-  return { action: saved.action, matched, introNote: saved.introNote || null };
+  return {
+    action: saved.action,
+    matched,
+    introNote: saved.introNote || null,
+    chatUserId: matched ? toUserId : null,
+  };
 }
 
 export async function rewindLastDatingPass(user: User) {
@@ -495,9 +537,14 @@ export async function listDatingLikes(userId: string) {
     },
     orderBy: { updatedAt: "desc" },
   });
+  const outgoing = await prisma.datingAction.findMany({
+    where: { fromUserId: userId, action: "interested" },
+    select: { toUserId: true },
+  });
+  const matchedIds = new Set(outgoing.map((item) => item.toUserId));
   const profiles = [];
   for (const like of likes) {
-    if (hidden.has(like.fromUserId) || like.fromUser.suspended) continue;
+    if (hidden.has(like.fromUserId) || like.fromUser.suspended || matchedIds.has(like.fromUserId)) continue;
     if (like.fromUser.datingProfile?.active) {
       profiles.push(await serializeDatingProfile(like.fromUser.datingProfile, userId, like.introNote || null));
     } else {
@@ -562,4 +609,13 @@ export async function removeDatingData(userId: string) {
   await prisma.datingAction.deleteMany({ where: { OR: [{ fromUserId: userId }, { toUserId: userId }] } });
   await prisma.datingReport.deleteMany({ where: { OR: [{ reporterId: userId }, { reportedId: userId }] } });
   await prisma.datingBlock.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
+  const matches = await prisma.datingMatch.findMany({
+    where: { OR: [{ userAId: userId }, { userBId: userId }] },
+    select: { id: true },
+  });
+  if (matches.length) {
+    await prisma.datingMessage.deleteMany({ where: { matchId: { in: matches.map((item) => item.id) } } });
+    await prisma.datingMatch.deleteMany({ where: { id: { in: matches.map((item) => item.id) } } });
+  }
+  await prisma.datingMessage.deleteMany({ where: { senderId: userId } });
 }

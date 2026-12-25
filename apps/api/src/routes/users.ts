@@ -61,6 +61,33 @@ usersRouter.patch(
 );
 
 usersRouter.patch(
+  "/me/settings",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        offerServices: z.boolean().optional(),
+        notifyEmail: z.boolean().optional(),
+        notifyInApp: z.boolean().optional(),
+        availability: z.string().max(160).optional(),
+        availableToday: z.boolean().optional(),
+      })
+      .parse(req.body ?? {});
+    const user = await prisma.user.update({
+      where: { id: (req as AuthedRequest).user.id },
+      data: {
+        offerServices: body.offerServices,
+        notifyEmail: body.notifyEmail,
+        notifyInApp: body.notifyInApp,
+        availability: body.availability?.trim(),
+        availableToday: body.availableToday,
+      },
+    });
+    res.json({ user: await toSessionUser(user) });
+  }),
+);
+
+usersRouter.patch(
   "/me/services",
   requireAuth,
   asyncHandler(async (req, res) => {

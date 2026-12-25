@@ -8,7 +8,7 @@ import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/Availab
 
 export function MyJobsPage() {
   const { user } = useAuth();
-  const { items: alerts } = useAvailabilityAlerts();
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
 
   useEffect(() => {
@@ -28,7 +28,12 @@ export function MyJobsPage() {
   return (
     <div>
       <h1>My bookings</h1>
-      <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} />
+      <AvailabilityAlerts
+        items={alerts.filter((item) => item.type !== "dating_interest" && item.type !== "dating_match")}
+        membershipActive={user.membershipActive}
+        onDismiss={(id) => void dismiss(id)}
+        onDismissAll={() => void dismissAll()}
+      />
       <div className="grid jobs">
         {jobs.map((job) => (
           <div key={job.id} className="stack">

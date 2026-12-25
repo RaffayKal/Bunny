@@ -48,6 +48,7 @@ export function HelperPage() {
   const [category, setCategory] = useState<CategorySummary | undefined>();
   const [catalog, setCatalog] = useState<CategorySummary[]>([]);
   const serviceId = params.get("service") || "";
+  const datingCategory = (params.get("category") || "").toLowerCase() === "dating";
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [favorited, setFavorited] = useState(false);
@@ -143,6 +144,16 @@ export function HelperPage() {
       ? parsedAmount
       : 0
     : lockedAmount;
+
+  if (datingCategory) {
+    return (
+      <div className="card">
+        <h1>Dating matches use a private chat</h1>
+        <p className="muted">Dating is not a job booking. Open Dating to like profiles and chat with matches.</p>
+        <Link className="btn" to="/dating">Open Dating</Link>
+      </div>
+    );
+  }
 
   if (!helper) return <p>Loading helper…</p>;
 

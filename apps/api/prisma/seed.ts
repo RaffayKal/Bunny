@@ -119,6 +119,10 @@ async function main() {
   await prisma.message.deleteMany();
   await prisma.jobPhoto.deleteMany();
   await prisma.dispute.deleteMany();
+  await prisma.datingMessage.deleteMany();
+  await prisma.datingMatch.deleteMany();
+  await prisma.notificationDismissal.deleteMany();
+  await prisma.partnerInquiry.deleteMany();
   await prisma.datingReport.deleteMany();
   await prisma.datingBlock.deleteMany();
   await prisma.datingAction.deleteMany();

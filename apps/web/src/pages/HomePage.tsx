@@ -24,7 +24,7 @@ function readCategoryCache(q: string, country: string, city: string) {
 
 export function HomePage() {
   const { user } = useAuth();
-  const { items: alerts } = useAvailabilityAlerts();
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
@@ -103,7 +103,7 @@ export function HomePage() {
 
   return (
     <div className="stack">
-      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} /> : null}
+      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} /> : null}
       <section className="hero">
         <div>
           <p className="badge gold">Worldwide helpers, {priceMoWithTax}</p>
@@ -125,7 +125,7 @@ export function HomePage() {
         <div className="hero-card">
           <h3>How Bunny works</h3>
           <p>1. Choose a category, including Dating, and filter by country or city.</p>
-          <p>2. Book a helper or like a Dating profile. Messaging uses membership.</p>
+          <p>2. Book a helper, or like a Dating profile and open a private match chat. Messaging uses membership.</p>
           <p>3. For jobs, the helper checks in with a PIN, uploads proof, then you sign off to release payout.</p>
         </div>
       </section>

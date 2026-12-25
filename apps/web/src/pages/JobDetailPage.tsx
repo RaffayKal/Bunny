@@ -148,12 +148,20 @@ export function JobDetailPage() {
             <Link to="/membership">Activate membership</Link>
           </p>
         )}
+        {isHelper && job.status === "pending_acceptance" && !user?.offerServices && (
+          <p className="notice">
+            Turn on Offer Services to accept this job.{" "}
+            <Link to="/settings?offer=1">Open Account Settings</Link>
+          </p>
+        )}
         {isHelper && job.status === "pending_acceptance" && (
           <div className="row">
-            {user?.membershipActive ? (
+            {user?.membershipActive && user.offerServices ? (
               <button className="btn" onClick={() => guarded(async () => { await api(`/api/jobs/${job.id}/accept`, { method: "POST" }); })}>
                 Accept booking
               </button>
+            ) : user?.membershipActive ? (
+              <Link className="btn" to="/settings?offer=1">Turn on Offer Services to accept</Link>
             ) : (
               <Link className="btn" to="/membership">Activate membership to accept</Link>
             )}

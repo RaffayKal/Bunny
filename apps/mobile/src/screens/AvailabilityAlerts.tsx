@@ -7,7 +7,7 @@ import { ui } from "./ui";
 
 export type AvailabilityNotice = {
   id: string;
-  type: "offer" | "booking_request" | "hire_interest" | "dating_interest";
+  type: "offer" | "booking_request" | "hire_interest" | "dating_interest" | "dating_match";
   title: string;
   body: string;
   href: string;
@@ -28,7 +28,19 @@ export function useAvailabilityAlerts() {
     const data = await api<{ count: number; items: AvailabilityNotice[] }>("/api/notifications");
     setCount(data.count);
     setItems(data.items);
-  }, [user?.id, user?.membershipActive]);
+  }, [user?.id, user?.membershipActive, user?.notifyInApp]);
+
+  const dismiss = useCallback(async (id: string) => {
+    await api("/api/notifications/dismiss", { method: "POST", body: JSON.stringify({ id }) });
+    setItems((current) => current.filter((item) => item.id !== id));
+    setCount((current) => Math.max(0, current - 1));
+  }, []);
+
+  const dismissAll = useCallback(async () => {
+    await api("/api/notifications/dismiss-all", { method: "POST" });
+    setItems([]);
+    setCount(0);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -39,21 +51,30 @@ export function useAvailabilityAlerts() {
     }, [refresh]),
   );
 
-  return { count, items, refresh };
+  return { count, items, refresh, dismiss, dismissAll };
 }
 
 export function AvailabilityAlerts({
   items,
   membershipActive,
   navigation,
+  onDismiss,
+  onDismissAll,
 }: {
   items: AvailabilityNotice[];
   membershipActive: boolean;
   navigation: { navigate: (name: string, params?: Record<string, string>) => void };
+  onDismiss?: (id: string) => void;
+  onDismissAll?: () => void;
 }) {
   if (items.length === 0) return null;
   return (
     <View style={{ gap: 12 }}>
+      {onDismissAll ? (
+        <Pressable style={ui.btnSecondary} onPress={onDismissAll}>
+          <Text style={ui.btnSecondaryText}>Dismiss all</Text>
+        </Pressable>
+      ) : null}
       {items.map((item) => (
         <View key={item.id} style={[ui.card, { backgroundColor: "#fff1f6", borderColor: "#f9a8d4", borderWidth: 2 }]}>
           <Text style={ui.h2}>{item.title}</Text>
@@ -66,6 +87,12 @@ export function AvailabilityAlerts({
                 navigation.navigate("CustomRequestDetail", { id: item.href.split("/").pop() || "" });
               } else if (item.href.startsWith("/jobs/")) {
                 navigation.navigate("JobDetail", { id: item.href.split("/").pop() || "" });
+              } else if (item.href.startsWith("/dating/chat/")) {
+                navigation.navigate("DatingChat", { userId: item.href.split("/").pop() || "" });
+              } else if (item.href.startsWith("/dating")) {
+                navigation.navigate("Dating");
+              } else if (item.href.startsWith("/settings")) {
+                navigation.navigate("Settings");
               } else {
                 navigation.navigate("Profile");
               }
@@ -73,7 +100,12 @@ export function AvailabilityAlerts({
           >
             <Text style={ui.btnSecondaryText}>View details</Text>
           </Pressable>
-          {!membershipActive ? (
+          {onDismiss ? (
+            <Pressable style={ui.btnSecondary} onPress={() => onDismiss(item.id)}>
+              <Text style={ui.btnSecondaryText}>Dismiss</Text>
+            </Pressable>
+          ) : null}
+          {!membershipActive && item.type !== "dating_interest" && item.type !== "dating_match" ? (
             <Pressable style={ui.btn} onPress={() => navigation.navigate("Member")}>
               <Text style={ui.btnText}>{item.cta}</Text>
             </Pressable>

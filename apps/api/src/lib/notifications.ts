@@ -1,12 +1,31 @@
 import { prisma } from "../db.js";
+import { blockedDatingUserIds } from "./dating.js";
 import { isMembershipActive } from "./users.js";
+
+export type NotificationItem = {
+  id: string;
+  type: "offer" | "booking_request" | "hire_interest" | "dating_interest" | "dating_match";
+  title: string;
+  body: string;
+  href: string;
+  cta: string;
+  requestId?: string;
+  jobId?: string;
+  interestId?: string;
+  helperId?: string;
+};
 
 export async function listNotifications(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) return { count: 0, membershipActive: false, items: [] };
+  if (!user) return { count: 0, membershipActive: false, items: [] as NotificationItem[] };
 
   const membershipActive = isMembershipActive(user);
-  const [openRequests, pendingBookings, hireInterests, datingLikes] = await Promise.all([
+  if (!user.notifyInApp) {
+    return { count: 0, membershipActive, items: [] as NotificationItem[] };
+  }
+
+  const hiddenDating = await blockedDatingUserIds(userId);
+  const [openRequests, pendingBookings, hireInterests, datingLikes, datingMatches, dismissals] = await Promise.all([
     prisma.job.findMany({
       where: { posterId: userId, isCustomRequest: true, status: "open", offers: { some: { status: "pending" } } },
       include: {
@@ -15,12 +34,12 @@ export async function listNotifications(userId: string) {
       orderBy: { updatedAt: "desc" },
     }),
     prisma.job.findMany({
-      where: { hiredHelperId: userId, status: "pending_acceptance" },
+      where: { hiredHelperId: userId, status: "pending_acceptance", NOT: { category: "Dating" } },
       include: { poster: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.hireInterest.findMany({
-      where: { helperId: userId, status: "pending" },
+      where: { helperId: userId, status: "pending", NOT: { category: "Dating" } },
       include: { hirer: true },
       orderBy: { updatedAt: "desc" },
     }),
@@ -29,9 +48,30 @@ export async function listNotifications(userId: string) {
       include: { fromUser: true },
       orderBy: { updatedAt: "desc" },
     }),
+    prisma.datingMatch.findMany({
+      where: { OR: [{ userAId: userId }, { userBId: userId }] },
+      include: {
+        userA: true,
+        userB: true,
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.notificationDismissal.findMany({
+      where: { userId },
+      select: { notificationId: true },
+    }),
   ]);
 
-  const items = [
+  const dismissed = new Set(dismissals.map((item) => item.notificationId));
+  const mutualLikeIds = new Set<string>();
+  for (const like of datingLikes) {
+    const reverse = await prisma.datingAction.findUnique({
+      where: { fromUserId_toUserId: { fromUserId: userId, toUserId: like.fromUserId } },
+    });
+    if (reverse?.action === "interested") mutualLikeIds.add(like.fromUserId);
+  }
+
+  const items: NotificationItem[] = [
     ...openRequests.map((job) => ({
       id: `offer:${job.id}`,
       type: "offer" as const,
@@ -59,26 +99,71 @@ export async function listNotifications(userId: string) {
       type: "hire_interest" as const,
       title: "An employer is interested in hiring you",
       body: `${interest.hirer.name} is interested in ${interest.category}${interest.city ? ` in ${interest.city}` : ""}.`,
-      href: "/profile",
+      href: "/settings",
       interestId: interest.id,
       helperId: interest.helperId,
       cta: membershipActive
         ? "A hirer wants to hire you. Ask them to complete booking after you both have membership if needed."
         : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and accept the job",
     })),
-    ...datingLikes.map((like) => ({
-      id: `dating:${like.id}`,
-      type: "dating_interest" as const,
-      title: "Someone is interested in your Dating profile",
-      body: like.introNote
-        ? `${like.fromUser.name} liked your Dating profile and left an intro note. Seeing who liked you is free.`
-        : `${like.fromUser.name} liked your Dating profile. Seeing who liked you is free.`,
-      href: "/dating",
-      cta: membershipActive
-        ? "View Dating"
-        : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and connect",
-    })),
-  ];
+    ...datingLikes
+      .filter((like) => !hiddenDating.has(like.fromUserId) && !like.fromUser.suspended && !mutualLikeIds.has(like.fromUserId))
+      .map((like) => ({
+        id: `dating:${like.id}`,
+        type: "dating_interest" as const,
+        title: "Someone is interested in your Dating profile",
+        body: like.introNote
+          ? `${like.fromUser.name} liked your Dating profile and left an intro note. Seeing who liked you is free.`
+          : `${like.fromUser.name} liked your Dating profile. Seeing who liked you is free.`,
+        href: "/dating",
+        cta: "View Dating",
+      })),
+    ...datingMatches
+      .filter((match) => {
+        const other = match.userAId === userId ? match.userB : match.userA;
+        return !hiddenDating.has(other.id) && !other.suspended;
+      })
+      .map((match) => {
+        const other = match.userAId === userId ? match.userB : match.userA;
+        return {
+          id: `dating-match:${match.id}`,
+          type: "dating_match" as const,
+          title: "You have a Dating match",
+          body: `You and ${other.name} liked each other. Open your private chat.`,
+          href: `/dating/chat/${other.id}`,
+          cta: membershipActive
+            ? "Open Private Chat"
+            : "Open Private Chat. Sending messages uses a Bunny membership ($0.99 USD/month + applicable taxes).",
+        };
+      }),
+  ].filter((item) => !dismissed.has(item.id));
 
   return { count: items.length, membershipActive, items };
+}
+
+export async function dismissNotification(userId: string, notificationId: string) {
+  const id = notificationId.trim();
+  if (!id) return { ok: true };
+  await prisma.notificationDismissal.upsert({
+    where: { userId_notificationId: { userId, notificationId: id } },
+    update: {},
+    create: { userId, notificationId: id },
+  });
+  return { ok: true };
+}
+
+export async function dismissAllNotifications(userId: string) {
+  const current = await listNotifications(userId);
+  if (current.items.length) {
+    await prisma.$transaction(
+      current.items.map((item) =>
+        prisma.notificationDismissal.upsert({
+          where: { userId_notificationId: { userId, notificationId: item.id } },
+          update: {},
+          create: { userId, notificationId: item.id },
+        }),
+      ),
+    );
+  }
+  return { ok: true, dismissed: current.items.length };
 }

@@ -133,6 +133,7 @@ h1, h2, h3 { font-family: Fraunces, serif; margin: 0 0 0.4em; }
   width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: white;
 }
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 18px 0; }
+.filters input, .filters select { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: white; }
 .county-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .county-chips button {
   border: 1px solid var(--line); background: white; color: var(--pink-dark); border-radius: 999px;
@@ -223,7 +224,8 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
   cursor: pointer; font-weight: 700; white-space: nowrap;
 }
 .dating-tabs button.active, .dating-view-toggle button.active { background: white; color: var(--pink-dark); box-shadow: 0 4px 12px rgba(225, 29, 116, 0.08); }
-.dating-filters { display: flex; flex: 1; gap: 6px; align-items: center; min-width: 240px; }
+.dating-filters { display: flex; flex: 1 1 280px; gap: 6px; align-items: center; min-width: 0; flex-wrap: wrap; }
+.dating-filter-btn { flex: 0 0 auto; }
 .dating-filters input, .dating-filters .country-select-button, .dating-filter-btn, .dating-profile-btn {
   height: 38px; border-radius: 999px; border: 1px solid #f3d4e4; background: white; color: var(--ink);
   padding: 0 12px; white-space: nowrap;
@@ -387,9 +389,55 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
 .marketplace-thumbs button.active { border-color: var(--pink); }
 .marketplace-thumbs img { width: 84px; height: 84px; border-radius: 10px; }
 
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+.menu-toggle { display: none; border: 1px solid var(--line); background: white; color: var(--pink-dark); border-radius: 999px; padding: 8px 12px; font-weight: 700; cursor: pointer; }
+.bottom-tabs { display: none; }
+.notification-center { position: relative; }
+.notification-bell {
+  border: 1px solid var(--line); background: white; color: var(--pink-dark); border-radius: 999px;
+  padding: 8px 12px; font-weight: 700; cursor: pointer; display: inline-flex; gap: 6px; align-items: center;
+}
+.notification-sheet {
+  position: absolute; right: 0; top: calc(100% + 8px); width: min(380px, 92vw); max-height: 70vh; overflow: auto;
+  background: white; border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: var(--shadow); z-index: 30;
+}
+.match-modal {
+  position: fixed; inset: 0; background: rgba(24, 24, 27, 0.45); z-index: 50;
+  display: grid; place-items: end center; padding: 18px;
+}
+.match-sheet { width: min(440px, 100%); display: grid; gap: 10px; animation: sheet-up 0.28s ease; }
+.dating-deck-card.swipe-like { transform: translateX(120%) rotate(12deg); opacity: 0; transition: transform 0.28s ease, opacity 0.28s ease; }
+.dating-deck-card.swipe-pass { transform: translateX(-120%) rotate(-12deg); opacity: 0; transition: transform 0.28s ease, opacity 0.28s ease; }
+.dating-feedback {
+  position: absolute; top: 18px; z-index: 3; border: 3px solid white; border-radius: 12px;
+  padding: 6px 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; background: rgba(255,255,255,0.9);
+}
+.dating-feedback.like { right: 18px; color: #047857; }
+.dating-feedback.pass { left: 18px; color: #9f1239; }
+.dating-chat-room { display: grid; gap: 12px; }
+.dating-chat-log { max-height: 420px; }
+.mode-switch { display: flex; gap: 6px; padding: 4px; background: white; border: 1px solid var(--line); border-radius: 999px; width: fit-content; }
+.mode-switch button { border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+.mode-switch button.active { background: var(--pink); color: white; }
+.toggle-row { display: flex; gap: 10px; align-items: center; margin: 10px 0; font-weight: 600; }
+.settings-page .card, .partners-page .card { border-radius: 22px; }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
 @media (max-width: 860px) {
   .hero, .filters { grid-template-columns: 1fr; }
-  .topbar { align-items: flex-start; flex-direction: column; }
+  .topbar { align-items: center; flex-direction: row; flex-wrap: wrap; }
+  .menu-toggle { display: inline-flex; }
+  .nav { display: none; width: 100%; }
+  .nav.open { display: flex; }
+  .bottom-tabs {
+    display: grid; grid-template-columns: repeat(5, 1fr); position: sticky; bottom: 0; z-index: 45;
+    background: rgba(255,255,255,0.96); border-top: 1px solid var(--line); padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+    backdrop-filter: blur(12px);
+  }
+  .bottom-tabs a { text-align: center; color: var(--muted); font-weight: 700; font-size: 0.82rem; padding: 8px 4px; border-radius: 12px; }
+  .bottom-tabs a.active { color: var(--pink-dark); background: #fdf2f8; }
+  .shell.has-tabbar .page, .shell.has-tabbar .footer { padding-bottom: 84px; }
+  .assistant-fab { bottom: 92px; z-index: 35; }
   .dating-toolbar { border-radius: 24px; padding: 6px; display: grid; grid-template-columns: 1fr auto; }
   .dating-tabs { grid-column: 1 / -1; }
   .dating-filters { grid-column: 1 / -1; width: 100%; flex-wrap: wrap; }
@@ -414,7 +462,7 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
     min-height: 44px;
     min-width: 44px;
     right: 12px;
-    bottom: 12px;
+    bottom: 92px;
     width: 48px;
     height: 48px;
     padding: 0;

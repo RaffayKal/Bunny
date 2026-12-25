@@ -7,7 +7,7 @@ import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { assertNoRawBankNumbers, demoBankToken, normalizeCashtag } from "../lib/ids.js";
 import { serializePaymentMethod } from "../lib/methods.js";
 import { releaseHeldPaymentsForWorker, serializeJobPayment } from "../lib/payments.js";
-import { getStripe } from "../lib/stripe.js";
+import { getStripe, stripeConnectError } from "../lib/stripe.js";
 import { toSessionUser } from "../lib/users.js";
 import { requireAuth, requireMember, type AuthedRequest } from "../middleware/auth.js";
 
@@ -181,6 +181,14 @@ paymentsRouter.delete(
     if (!method || method.userId !== (req as AuthedRequest).user.id) {
       throw new HttpError(404, "Payment method not found");
     }
+    const stripe = getStripe();
+    if (stripe && method.stripePaymentMethodId && !method.isDemo && !method.stripePaymentMethodId.startsWith("demo_")) {
+      try {
+        await stripe.paymentMethods.detach(method.stripePaymentMethodId);
+      } catch {
+        // Local removal still succeeds if Stripe is unavailable or the method is already detached.
+      }
+    }
     await prisma.savedPaymentMethod.delete({ where: { id: method.id } });
     res.json({ ok: true });
   }),
@@ -239,7 +247,6 @@ paymentsRouter.get(
 paymentsRouter.post(
   "/payouts/demo",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     if (stripeEnabled() && !env.demoMembership) {
       throw new HttpError(403, "Demo payout accounts are disabled");
@@ -278,7 +285,6 @@ paymentsRouter.post(
 paymentsRouter.post(
   "/payouts/demo/bank",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     if (stripeEnabled() && !env.demoMembership) {
       throw new HttpError(403, "Demo payout accounts are disabled");
@@ -323,33 +329,38 @@ paymentsRouter.post(
 paymentsRouter.post(
   "/payouts/connect",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     const stripe = getStripe();
     if (!stripe) throw new HttpError(400, "Stripe Connect is not configured");
     const user = (req as AuthedRequest).user;
-    let accountId = user.stripeConnectAccountId;
-    if (!accountId) {
-      const account = await stripe.accounts.create({
-        type: "express",
-        country: (user.country || env.stripeConnectCountry || "US").toUpperCase(),
-        email: user.email,
-        capabilities: { transfers: { requested: true } },
-        metadata: { userId: user.id },
+    try {
+      let accountId = user.stripeConnectAccountId;
+      if (!accountId) {
+        const account = await stripe.accounts.create({
+          type: "express",
+          country: (user.country || env.stripeConnectCountry || "US").toUpperCase(),
+          email: user.email,
+          capabilities: { transfers: { requested: true } },
+          metadata: { userId: user.id },
+        });
+        accountId = account.id;
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { stripeConnectAccountId: accountId, payoutAccountStatus: "pending" },
+        });
+      }
+      const link = await stripe.accountLinks.create({
+        account: accountId,
+        refresh_url: `${env.appUrl}/wallet?connect=refresh`,
+        return_url: `${env.appUrl}/wallet?connect=return`,
+        type: "account_onboarding",
       });
-      accountId = account.id;
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { stripeConnectAccountId: accountId, payoutAccountStatus: "pending" },
-      });
+      if (!link.url) throw new HttpError(502, "Stripe Connect did not return an onboarding link", "STRIPE_CONNECT_ERROR");
+      res.json({ url: link.url });
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw stripeConnectError(err);
     }
-    const link = await stripe.accountLinks.create({
-      account: accountId,
-      refresh_url: `${env.appUrl}/wallet?connect=refresh`,
-      return_url: `${env.appUrl}/wallet?connect=return`,
-      type: "account_onboarding",
-    });
-    res.json({ url: link.url });
   }),
 );
 
@@ -362,28 +373,77 @@ paymentsRouter.post(
     if (!stripe || !user.stripeConnectAccountId) {
       return res.json({ user: await toSessionUser(user) });
     }
-    const account = await stripe.accounts.retrieve(user.stripeConnectAccountId);
-    const active = Boolean(account.payouts_enabled || account.charges_enabled);
-    const external = await stripe.accounts.listExternalAccounts(user.stripeConnectAccountId, {
-      object: "bank_account",
-      limit: 1,
-    });
-    const bank = external.data[0] as { bank_name?: string; last4?: string; account_type?: string } | undefined;
-    const updated = await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        payoutAccountStatus: active ? "active" : "pending",
-        payoutBankName: bank?.bank_name || user.payoutBankName,
-        payoutLast4: bank?.last4 || user.payoutLast4,
-        payoutAccountType: bank?.account_type || user.payoutAccountType,
-        payoutCountry: user.country,
-        payoutRail: bankRailForCountry(user.country),
-        payoutBankNickname: bank?.bank_name
-          ? `${bank.bank_name}${bank.last4 ? ` •••• ${bank.last4}` : ""}`
-          : user.payoutBankNickname,
-      },
-    });
-    if (active) await releaseHeldPaymentsForWorker(user.id);
-    res.json({ user: await toSessionUser(updated) });
+    try {
+      const account = await stripe.accounts.retrieve(user.stripeConnectAccountId);
+      const active = Boolean(account.payouts_enabled || account.charges_enabled);
+      const external = await stripe.accounts.listExternalAccounts(user.stripeConnectAccountId, {
+        object: "bank_account",
+        limit: 1,
+      });
+      const bank = external.data[0] as { bank_name?: string; last4?: string; account_type?: string } | undefined;
+      const updated = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          payoutAccountStatus: active ? "active" : "pending",
+          payoutBankName: bank?.bank_name || user.payoutBankName,
+          payoutLast4: bank?.last4 || user.payoutLast4,
+          payoutAccountType: bank?.account_type || user.payoutAccountType,
+          payoutCountry: user.country,
+          payoutRail: bankRailForCountry(user.country),
+          payoutBankNickname: bank?.bank_name
+            ? `${bank.bank_name}${bank.last4 ? ` •••• ${bank.last4}` : ""}`
+            : user.payoutBankNickname,
+        },
+      });
+      if (active) await releaseHeldPaymentsForWorker(user.id);
+      res.json({ user: await toSessionUser(updated) });
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw stripeConnectError(err);
+    }
+  }),
+);
+
+async function clearPayoutAccount(userId: string) {
+  const current = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  const stripe = getStripe();
+  if (stripe && current.stripeConnectAccountId) {
+    try {
+      await stripe.accounts.del(current.stripeConnectAccountId);
+    } catch {
+      // Local disconnect still succeeds if Stripe cannot delete the connected account.
+    }
+  }
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      stripeConnectAccountId: null,
+      payoutAccountStatus: "none",
+      payoutCashtag: "",
+      payoutBankNickname: "",
+      payoutBankName: "",
+      payoutAccountType: "",
+      payoutLast4: "",
+      payoutCountry: "",
+      payoutRail: "",
+      payoutBankToken: "",
+    },
+  });
+  return toSessionUser(user);
+}
+
+paymentsRouter.delete(
+  "/payouts",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    res.json({ user: await clearPayoutAccount((req as AuthedRequest).user.id) });
+  }),
+);
+
+paymentsRouter.delete(
+  "/payouts/connect",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    res.json({ user: await clearPayoutAccount((req as AuthedRequest).user.id) });
   }),
 );

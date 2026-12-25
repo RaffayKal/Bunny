@@ -28,7 +28,7 @@ export const AI_PROVIDER_LABELS: Record<AiProviderId, string> = {
   gemini: "Gemini",
   groq: "Groq",
   openrouter: "OpenRouter",
-  grok: "Grok",
+  grok: "Bunny Assistant",
   smart: "Smart Helper",
 };
 

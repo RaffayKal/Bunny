@@ -45,6 +45,8 @@ export function WalletPage() {
   const [payoutAccountType, setPayoutAccountType] = useState<"checking" | "savings">("checking");
   const [payoutLast4, setPayoutLast4] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [connecting, setConnecting] = useState(false);
 
   async function load() {
     const methodData = await api<{ methods: SavedPaymentMethod[]; demoEnabled: boolean; stripeEnabled: boolean }>("/api/payments/methods");
@@ -60,6 +62,19 @@ export function WalletPage() {
   useEffect(() => {
     if (user) void load().catch((err) => setError(err.message));
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) return;
+    const connectState = params.get("connect");
+    if (connectState !== "return" && connectState !== "refresh") return;
+    void api<{ user: SessionUser }>("/api/payments/payouts/connect/refresh", { method: "POST" })
+      .then((data) => {
+        setUser(data.user);
+        setNotice(connectState === "return" ? "Stripe Connect payout setup updated." : "Continue Stripe Connect payout setup from Wallet.");
+        return load();
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not refresh Stripe Connect payout status"));
+  }, [user?.id, params]);
 
   if (!user) {
     return (
@@ -110,6 +125,7 @@ export function WalletPage() {
       setUser(data.user);
       setPayoutBankName("");
       setPayoutLast4("");
+      setNotice("Payout bank linked.");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not link payout bank");
@@ -126,6 +142,7 @@ export function WalletPage() {
         <p>Hirers can pay with a card or a linked local bank account. Helpers can receive payouts to a bank in their country. Job funds stay in Protected Payment, held until you approve after arrival PIN, completion proof, and hirer sign-off.</p>
         {returnTo ? <p><Link className="btn secondary" to={returnTo}>Return to your booking</Link></p> : null}
         {error && <div className="error">{error}</div>}
+        {notice && <div className="notice">{notice}</div>}
       </div>
 
       <div className="card">
@@ -134,18 +151,52 @@ export function WalletPage() {
         {methods.map((method) => (
           <div key={method.id} className="spread" style={{ marginBottom: 8 }}>
             <span>{methodLabel(method)} {method.isDemo ? "(demo)" : ""}</span>
-            <button className="btn secondary" onClick={async () => { await api(`/api/payments/methods/${method.id}`, { method: "DELETE" }); await load(); }}>
+            <button
+              className="btn secondary"
+              onClick={async () => {
+                setError("");
+                try {
+                  await api(`/api/payments/methods/${method.id}`, { method: "DELETE" });
+                  setNotice("Payment method removed.");
+                  await load();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not remove that payment method");
+                }
+              }}
+            >
               Remove
             </button>
           </div>
         ))}
         {demoEnabled && (
           <div className="row">
-            <button className="btn" onClick={async () => { await api("/api/payments/methods/demo", { method: "POST", body: JSON.stringify({ type: "card" }) }); await load(); }}>
+            <button
+              className="btn"
+              onClick={async () => {
+                setError("");
+                try {
+                  await api("/api/payments/methods/demo", { method: "POST", body: JSON.stringify({ type: "card" }) });
+                  await load();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not add a demo card");
+                }
+              }}
+            >
               Add demo card
             </button>
             {user.country === "US" && (
-              <button className="btn secondary" onClick={async () => { await api("/api/payments/methods/demo", { method: "POST", body: JSON.stringify({ type: "cashapp" }) }); await load(); }}>
+              <button
+                className="btn secondary"
+                onClick={async () => {
+                  setError("");
+                  try {
+                    await api("/api/payments/methods/demo", { method: "POST", body: JSON.stringify({ type: "cashapp" }) });
+                    await load();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not add Cash App Pay");
+                  }
+                }}
+              >
                 Add demo Cash App Pay
               </button>
             )}
@@ -199,6 +250,9 @@ export function WalletPage() {
 
       <div className="card">
         <h2>Payouts</h2>
+        {error && <div className="error">{error}</div>}
+        {notice && <div className="notice">{notice}</div>}
+        <p className="muted">Any signed-in helper can link a payout account. Membership is still required to message, offer, hire, or add a hirer payment method.</p>
         <p className="muted">Status: {earnings?.payoutAccountStatus || user.payoutAccountStatus}</p>
         {(earnings?.payoutBankName || user.payoutBankName) && (
           <p>
@@ -209,6 +263,26 @@ export function WalletPage() {
             {(earnings?.payoutCountry || user.payoutCountry) ? ` · ${earnings?.payoutCountry || user.payoutCountry}` : ""}
           </p>
         )}
+        {(user.payoutAccountStatus !== "none" || user.payoutBankName || user.payoutBankNickname) && (
+          <button
+            className="btn danger"
+            type="button"
+            onClick={async () => {
+              setError("");
+              try {
+                const data = await api<{ user: SessionUser }>("/api/payments/payouts", { method: "DELETE" });
+                setUser(data.user);
+                setNotice("Payout method removed.");
+                await load();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not remove that payout method");
+              }
+            }}
+          >
+            Remove payout method
+          </button>
+        )}
+        <div style={{ height: 12 }} />
         {demoEnabled && (
           <form onSubmit={linkPayoutBank}>
             <h3>Link Bank Account for Payouts</h3>
@@ -235,12 +309,22 @@ export function WalletPage() {
           <button
             className="btn secondary"
             style={{ marginTop: 10 }}
+            disabled={connecting}
             onClick={async () => {
-              const data = await api<{ url: string }>("/api/payments/payouts/connect", { method: "POST" });
-              if (data.url) window.location.href = data.url;
+              setError("");
+              setConnecting(true);
+              try {
+                const data = await api<{ url: string }>("/api/payments/payouts/connect", { method: "POST" });
+                if (!data.url) throw new Error("Stripe Connect did not return an onboarding link");
+                window.location.href = data.url;
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not start Stripe Connect payout setup");
+              } finally {
+                setConnecting(false);
+              }
             }}
           >
-            Connect Stripe Express payouts
+            {connecting ? "Opening Stripe Connect…" : "Connect Stripe Express payouts"}
           </button>
         )}
       </div>

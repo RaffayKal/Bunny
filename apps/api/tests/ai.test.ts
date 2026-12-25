@@ -208,7 +208,7 @@ describe("Bunny Assistant", () => {
       .send({ mode: "chat", prompt: "How does membership work?" });
     expect(res.status).toBe(200);
     expect(res.body.provider).toBe("grok");
-    expect(res.body.providerLabel).toBe("Grok");
+    expect(res.body.providerLabel).toBe("Bunny Assistant");
     expect(res.body.reply).toMatch(/membership unlocks messaging/i);
     expect(JSON.stringify(res.body)).not.toMatch(/xai-test-key|XAI_API_KEY/);
     expect(calls.some((url) => url.includes("openrouter.ai"))).toBe(true);

@@ -30,6 +30,7 @@ npx wrangler d1 migrations apply bunny-db --remote
 - `migrations/0005_dating.sql` — Dating profiles, SFW photos, likes/passes, intro notes, blocks, and safety reports
 - `migrations/0006_buy_sell_marketplace.sql` — Buy & Sell Marketplace listings, photos, saves, offers, reports, and messages
 - `migrations/0007_oauth_social_accounts.sql` — linked Google, X, Facebook, Reddit, and GitHub accounts plus short-lived OAuth state
+- `migrations/0008_dating_chat_notifications_partners.sql` — Dating private match chats, persisted notification dismissals, partner inquiries, and notification preferences
 
 ## 3. Worker API (`bunny-api`)
 

@@ -46,6 +46,7 @@ export {
   DATING_PHOTO_MIME_TYPES,
   DATING_PHOTO_GUIDELINES,
   DATING_MEMBERSHIP_NOTE,
+  DATING_CHAT_MEMBERSHIP_NOTE,
   DATING_INTRO_NOTE_MAX,
   DATING_INACTIVE_HIDE_DAYS,
   DATING_INTENT_TAGS,
@@ -55,6 +56,8 @@ export {
   type DatingIntentTag,
   type DatingPhotoDto,
   type DatingProfileDto,
+  type DatingMessageDto,
+  type DatingChatDto,
   type DatingReportStatus,
   type AdminDatingProfileDto,
   type AdminDatingReportDto,
@@ -378,6 +381,8 @@ export type SessionUser = PublicUser & {
   verifiedBadge: boolean;
   backgroundCheckedBadge: boolean;
   backgroundCheckStatus: string;
+  notifyEmail: boolean;
+  notifyInApp: boolean;
   services: HelperServiceDto[];
 };
 

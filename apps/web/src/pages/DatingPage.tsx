@@ -9,7 +9,7 @@ import {
   prohibitedServicesError,
   type DatingProfileDto,
 } from "@bunny/shared";
-import { api, ApiError } from "../lib/api";
+import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { DatingPhotoCarousel } from "../components/DatingPhotoCarousel";
@@ -38,6 +38,10 @@ export function DatingPage() {
   const [editing, setEditing] = useState(false);
   const [sfwConfirmed, setSfwConfirmed] = useState(false);
   const [introNote, setIntroNote] = useState("");
+  const [swipe, setSwipe] = useState<"like" | "pass" | "">("");
+  const [feedback, setFeedback] = useState("");
+  const [matchProfile, setMatchProfile] = useState<DatingProfileDto | null>(null);
+  const [busyAction, setBusyAction] = useState(false);
   const [form, setForm] = useState({
     bio: "",
     age: "25",
@@ -182,29 +186,39 @@ export function DatingPage() {
       return;
     }
     setError("");
+    setBusyAction(true);
+    setSwipe(action === "pass" ? "pass" : "like");
+    setFeedback(action === "pass" ? "Pass" : "Like");
     try {
-      const data = await api<{ matched: boolean }>(`/api/dating/${profile.userId}/${action}`, {
+      const data = await api<{ matched: boolean; chatUserId?: string | null }>(`/api/dating/${profile.userId}/${action}`, {
         method: "POST",
         body: JSON.stringify(action === "interested" ? { introNote: note } : {}),
       });
+      await new Promise((resolve) => window.setTimeout(resolve, 280));
       setNotice(
         action === "pass"
           ? "Passed. Press Z or Rewind to undo."
           : data.matched
-            ? "It's a match. Open Matches to see the intro note. Membership unlocks messaging."
+            ? "It's a match. Open the private chat."
             : "Liked. They can see who liked them for free.",
       );
       setIntroNote("");
       setNoteOpen(false);
       setProfiles((items) => items.filter((item) => item.userId !== profile.userId));
+      setLikes((items) => items.filter((item) => item.userId !== profile.userId));
       setDeckIndex(0);
       setExpanded(false);
       if (data.matched) {
         const matchData = await api<{ profiles: DatingProfileDto[] }>("/api/dating/matches");
         setMatches(matchData.profiles);
+        setMatchProfile(profile);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save that action");
+    } finally {
+      setSwipe("");
+      setFeedback("");
+      setBusyAction(false);
     }
   }
 
@@ -241,18 +255,12 @@ export function DatingPage() {
     setExpanded(false);
   }
 
-  async function connect(userId: string) {
+  function openChat(userId: string) {
     if (!user) {
       navigate("/login");
       return;
     }
-    try {
-      const data = await api<{ helperId: string }>(`/api/dating/${userId}/connect`, { method: "POST" });
-      navigate(`/helpers/${data.helperId}?category=dating`);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") navigate("/membership");
-      else setError(err instanceof Error ? err.message : "Could not connect");
-    }
+    navigate(`/dating/chat/${userId}`);
   }
 
   function toggleIntent(tag: string) {
@@ -302,6 +310,19 @@ export function DatingPage() {
       </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
+      {matchProfile ? (
+        <div className="match-modal" role="dialog" aria-label="It's a match">
+          <div className="match-sheet card">
+            <p className="badge">It's a match</p>
+            <h2>You and {matchProfile.name} liked each other</h2>
+            <p className="muted">Open a private chat for this match. Viewing is free. Sending messages uses membership.</p>
+            <div className="row">
+              <button className="btn" type="button" onClick={() => openChat(matchProfile.userId)}>Open Private Chat</button>
+              <button className="btn secondary" type="button" onClick={() => setMatchProfile(null)}>Keep browsing</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {editing && (
         <form className="card dating-editor" onSubmit={(e) => void saveProfile(e)}>
@@ -373,7 +394,8 @@ export function DatingPage() {
                     <DatingPhotoCarousel photos={profiles[1].photos} alt="" name={profiles[1].name} tall />
                   </article>
                 )}
-                <article className={`dating-deck-card ${expanded ? "open" : ""}`}>
+                <article className={`dating-deck-card ${expanded ? "open" : ""} ${swipe === "like" ? "swipe-like" : ""} ${swipe === "pass" ? "swipe-pass" : ""}`}>
+                  {feedback ? <div className={`dating-feedback ${swipe}`}>{feedback}</div> : null}
                   <div className="dating-card-media">
                     <DatingPhotoCarousel
                       photos={current.photos}
@@ -423,8 +445,8 @@ export function DatingPage() {
               )}
               <div className="dating-dock">
                 <button type="button" className="dating-dock-btn rewind" onClick={() => void rewind()} aria-label="Rewind last pass" title="Rewind last pass">↺</button>
-                <button type="button" className="dating-dock-btn pass" onClick={() => void act("pass")} aria-label="Pass" title="Pass">✕</button>
-                <button type="button" className="dating-dock-btn like" onClick={() => void act("interested")} aria-label="Like" title="Like">♥</button>
+                <button type="button" className="dating-dock-btn pass" disabled={busyAction} onClick={() => void act("pass")} aria-label="Pass" title="Pass">✕</button>
+                <button type="button" className="dating-dock-btn like" disabled={busyAction} onClick={() => void act("interested")} aria-label="Like" title="Like">♥</button>
                 <button type="button" className="dating-dock-btn note" onClick={() => setNoteOpen((value) => !value)} aria-label="Like with note" title="Like with a note">✎</button>
               </div>
               <p className="dating-hint">← Pass · → Like · Z Rewind</p>
@@ -476,7 +498,7 @@ export function DatingPage() {
       {tab === "matches" && (
         <section>
           <h2>Matches</h2>
-          <p className="muted">Mutual likes show up here with any intro note. Connect to message with membership.</p>
+          <p className="muted">Mutual likes open a private chat. Viewing the room is free. Sending messages uses membership.</p>
           <div className="dating-grid">
             {matches.map((profile) => (
               <article key={profile.id} className="dating-grid-card">
@@ -486,7 +508,7 @@ export function DatingPage() {
                   {profile.introNote ? <p><strong>Intro note:</strong> {profile.introNote}</p> : null}
                   <div className="row">
                     <Link className="btn secondary" to={`/dating/${profile.userId}`}>View profile</Link>
-                    <button className="btn" type="button" onClick={() => void connect(profile.userId)}>Connect</button>
+                    <button className="btn" type="button" onClick={() => openChat(profile.userId)}>Open Private Chat</button>
                   </div>
                 </div>
               </article>
@@ -590,29 +612,28 @@ export function DatingProfilePage({ userId }: { userId: string }) {
                 setError(blocked);
                 return;
               }
-              void api(`/api/dating/${profile.userId}/interested`, { method: "POST", body: JSON.stringify({ introNote }) }).then(() => navigate("/dating"));
+              void api<{ matched: boolean }>(`/api/dating/${profile.userId}/interested`, { method: "POST", body: JSON.stringify({ introNote }) })
+                .then((data) => navigate(data.matched ? `/dating/chat/${profile.userId}` : "/dating"));
             }}
           >
             Like
           </button>
           <button className="btn secondary" type="button" onClick={() => user ? void api(`/api/dating/${profile.userId}/pass`, { method: "POST" }).then(() => navigate("/dating")) : navigate("/login")}>Pass</button>
-          <button
-            className="btn secondary"
-            type="button"
-            onClick={() => {
-              if (!user) {
-                navigate("/login");
-                return;
-              }
-              void api(`/api/dating/${profile.userId}/connect`, { method: "POST" })
-                .then(() => navigate(`/helpers/${profile.userId}?category=dating`))
-                .catch((err) => {
-                  if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") navigate("/membership");
-                });
-            }}
-          >
-            Connect
-          </button>
+          {profile.matched ? (
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  navigate("/login");
+                  return;
+                }
+                navigate(`/dating/chat/${profile.userId}`);
+              }}
+            >
+              Open Private Chat
+            </button>
+          ) : null}
           <button
             className="btn danger"
             type="button"

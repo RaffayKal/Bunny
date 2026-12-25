@@ -20,6 +20,10 @@ import { CustomRequestDetailPage } from "./pages/CustomRequestDetailPage";
 import { FavoritesPage } from "./pages/FavoritesPage";
 import { JobBoardPage } from "./pages/JobBoardPage";
 import { DatingPage, DatingProfilePage } from "./pages/DatingPage";
+import { DatingChatPage } from "./pages/DatingChatPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { PartnersPage } from "./pages/PartnersPage";
+import { OfferHelpFormPage } from "./pages/OfferHelpFormPage";
 import { useParams } from "react-router-dom";
 import { MarketplacePage } from "./pages/MarketplacePage";
 import { MarketplaceSellPage } from "./pages/MarketplaceSellPage";
@@ -32,12 +36,17 @@ function DatingProfileRoute() {
   return <DatingProfilePage userId={userId || ""} />;
 }
 
+function DatingChatRoute() {
+  return <DatingChatPage />;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/dating" element={<DatingPage />} />
+        <Route path="/dating/chat/:userId" element={<DatingChatRoute />} />
         <Route path="/dating/:userId" element={<DatingProfileRoute />} />
         <Route path="/categories/dating" element={<DatingPage />} />
         <Route path="/categories/:slug" element={<CategoryPage />} />
@@ -53,6 +62,7 @@ export default function App() {
         <Route path="/marketplace/:id" element={<MarketplaceDetailPage />} />
         <Route path="/custom-requests" element={<CustomRequestsPage />} />
         <Route path="/custom-requests/new" element={<CustomRequestFormPage />} />
+        <Route path="/custom-requests/offer" element={<OfferHelpFormPage />} />
         <Route path="/custom-requests/:id/edit" element={<CustomRequestFormPage />} />
         <Route path="/custom-requests/:id" element={<CustomRequestDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
@@ -67,6 +77,8 @@ export default function App() {
         <Route path="/safety" element={<SafetyPage />} />
         <Route path="/membership" element={<MembershipPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/partners" element={<PartnersPage />} />
         <Route path="/people/:id" element={<PublicProfilePage />} />
         <Route path="/wallet" element={<WalletPage />} />
         <Route path="/admin" element={<AdminPage />} />

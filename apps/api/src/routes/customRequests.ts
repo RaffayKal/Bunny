@@ -15,6 +15,8 @@ import { assertNoContactInfo } from "../lib/contactFilter.js";
 import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
 import { resolveLiveCategory } from "../lib/settings.js";
 import { acceptOfferOnOpenJob, createOfferForOpenJob, markAvailableForOpenJob } from "../lib/offers.js";
+import { listCustomServices } from "../lib/helpers.js";
+import { toSessionUser } from "../lib/users.js";
 import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 
 export const customRequestsRouter = Router();
@@ -103,6 +105,78 @@ customRequestsRouter.get(
     });
     const viewerId = (req as AuthedRequest).user?.id;
     res.json({ requests: await Promise.all(jobs.map((job) => serializeJob(job, viewerId))) });
+  }),
+);
+
+customRequestsRouter.get(
+  "/help-offers",
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const country = typeof req.query.country === "string" ? req.query.country.toUpperCase() : "";
+    const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    res.json({ offers: await listCustomServices({ country, city, q: q || undefined }) });
+  }),
+);
+
+customRequestsRouter.post(
+  "/help-offers",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        title: z.string().min(3).max(80),
+        description: z.string().min(10).max(800),
+        rateType: z.enum(["flat", "hourly"]),
+        rateAmount: z.number().positive(),
+        currency: z.string().length(3).optional(),
+        categoryGroup: z.string().optional(),
+      })
+      .parse(req.body ?? {});
+    assertNoContactInfo(body.title, body.description);
+    assertNoProhibitedServices(body.title, body.description);
+    const count = await prisma.helperService.count({ where: { userId: user.id, isCustom: true } });
+    if (count >= 20) throw new HttpError(400, "You can list up to 20 help offers");
+    const currency = (body.currency || user.currency || currencyForCountry(user.country)).toUpperCase();
+    if (!(CURRENCIES as readonly string[]).includes(currency)) throw new HttpError(400, "Unknown currency");
+    const group = normalizeGroup(body.categoryGroup);
+    const service = await prisma.helperService.create({
+      data: {
+        userId: user.id,
+        category: CUSTOM_CATEGORY_NAME,
+        title: body.title.trim(),
+        description: body.description.trim(),
+        isCustom: true,
+        categoryGroup: group,
+        rateType: body.rateType,
+        rateAmount: body.rateAmount,
+        currency,
+        experience: body.description.trim(),
+      },
+    });
+    const customTitles = (
+      await prisma.helperService.findMany({ where: { userId: user.id, isCustom: true }, orderBy: { title: "asc" } })
+    ).map((item) => item.title);
+    const builtIn = (
+      await prisma.helperService.findMany({ where: { userId: user.id, isCustom: false } })
+    ).map((item) => item.category);
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: { offerServices: true, skills: JSON.stringify([...builtIn, ...customTitles]) },
+    });
+    res.status(201).json({
+      offer: {
+        id: service.id,
+        title: service.title,
+        description: service.description,
+        rateType: service.rateType,
+        rateAmount: service.rateAmount,
+        currency: service.currency,
+        categoryGroup: service.categoryGroup,
+      },
+      user: await toSessionUser(updated),
+    });
   }),
 );
 

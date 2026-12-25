@@ -171,6 +171,9 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
         <Text style={ui.btnText}>Save profile</Text>
       </Pressable>
 
+      <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Settings")}>
+        <Text style={ui.btnSecondaryText}>Account Settings</Text>
+      </Pressable>
       <Text style={ui.h2}>Offer Services</Text>
       <Text style={ui.muted}>Pick categories, set hourly or flat rates in {user.currency}, and describe your experience. {NO_MINIMUM_HOURS_NOTE}.</Text>
       {!user.membershipActive ? <Text style={ui.muted}>Listing services is free. An active membership is required to send offers or accept bookings.</Text> : null}
