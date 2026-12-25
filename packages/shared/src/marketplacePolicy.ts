@@ -1,5 +1,5 @@
 export const CUSTOM_JOB_POLICY_NOTE =
-  "Custom jobs and custom services may include strictly non-sexual social meetups, casual dating meetups, wedding or party plus-ones, event or activity companionship, and legitimate non-sexual massage, chair massage, recovery, or wellness. Massage helpers must follow local licensing rules where they apply.";
+  "Custom jobs and custom services may include strictly non-sexual dating meetups, coffee or dinner dates, social introductions, social meetups, wedding or party plus-ones, event or activity companionship, legitimate non-sexual massage, chair massage, recovery, or wellness, and licensed chiropractic care. Massage and chiropractic helpers must follow local licensing rules where they apply.";
 
 export const PROHIBITED_SERVICES_NOTE =
   "Adult, erotic, or sexual services and prostitution are prohibited in every Bunny category and custom job.";

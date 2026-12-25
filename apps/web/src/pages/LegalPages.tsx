@@ -18,7 +18,7 @@ export function TermsPage() {
       <h2>Disputes</h2>
       <p>A hirer can report an issue and freeze the Protected Payment. Bunny reviews photos, messages, and booking records, then releases payment, issues a partial refund, or refunds the hirer in full.</p>
       <h2>Allowed services</h2>
-      <p>Bunny lists everyday local help, including Massage & Wellness and Social & Event Companion. Massage & Wellness covers legitimate, non-sexual massage therapy, chair massage, recovery, and wellness services. Helpers must follow local licensing requirements where they apply. Social & Event Companion covers strictly non-sexual social meetups, casual dating meetups, wedding or party plus-ones, and event or activity companionship.</p>
+      <p>Bunny lists everyday local help, including Massage & Wellness, Chiropractor, Social & Event Companion, and Dating. Massage & Wellness covers legitimate, non-sexual massage therapy, chair massage, recovery, and wellness services. Chiropractor covers licensed chiropractic care and adjustments. Helpers must follow local licensing requirements where they apply. Social & Event Companion covers strictly non-sexual social meetups, wedding or party plus-ones, and event or activity companionship. Dating covers strictly non-sexual casual dating meetups, coffee or dinner dates, and social introductions.</p>
       <p>{CUSTOM_JOB_POLICY_NOTE}</p>
       <h2>Acceptable use</h2>
       <p>Do not use Bunny for illegal work, harassment, or fraud. {PROHIBITED_SERVICES_NOTE} This prohibition applies to every listed category, custom service, custom job request, booking, profile, and message. Bunny may suspend accounts that break these terms. Bunny is not a venue for adult businesses, erotic services, or prostitution, including activity restricted by payment processors.</p>
@@ -34,7 +34,7 @@ export function GuidelinesPage() {
       <p className="muted">Last updated December 25, 2026</p>
       <p>Bunny is a local-help marketplace for lawful, everyday jobs. These guidelines apply to category listings, custom services, custom job requests, bookings, profiles, and messages.</p>
       <h2>What you can post</h2>
-      <p>You may offer or request listed categories, including Massage & Wellness and Social & Event Companion. Custom jobs may also cover one-off lawful help that does not fit a listed category.</p>
+      <p>You may offer or request listed categories, including Massage & Wellness, Chiropractor, Social & Event Companion, and Dating. Custom jobs may also cover one-off lawful help that does not fit a listed category.</p>
       <p>{CUSTOM_JOB_POLICY_NOTE}</p>
       <h2>What is not allowed</h2>
       <p>{PROHIBITED_SERVICES_NOTE} Do not post, offer, request, or message about adult services, erotic services, sexual services, escort services of a sexual nature, or prostitution. Do not use a listed category or a custom job to disguise that activity.</p>
@@ -87,7 +87,7 @@ export function SafetyPage() {
       <p>Reporting an issue freezes the Protected Payment. Both sides can share photos and messages. The Bunny owner reviews the booking and can release payment, refund part of the amount, or refund the hirer in full.</p>
       <h2>Safety</h2>
       <p>Meet in appropriate places, keep communication in Bunny, and do not share full bank or card numbers in chat. Report unsafe behavior through a dispute or by contacting the owner.</p>
-      <p>{PROHIBITED_SERVICES_NOTE} Massage & Wellness and Social & Event Companion bookings must stay strictly non-sexual. Meet in appropriate places for wellness sessions and social events, and cancel or report a booking if the other person asks for prohibited services.</p>
+      <p>{PROHIBITED_SERVICES_NOTE} Massage & Wellness, Chiropractor, Social & Event Companion, and Dating bookings must stay strictly non-sexual. Meet in appropriate places for wellness, chiropractic, dating, and social bookings, and cancel or report a booking if the other person asks for prohibited services.</p>
       <p><Link to="/terms">Terms of Service</Link> · <Link to="/guidelines">Community Guidelines</Link> · <Link to="/privacy">Privacy Policy</Link></p>
     </article>
   );

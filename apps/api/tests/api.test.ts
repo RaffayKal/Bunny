@@ -83,9 +83,11 @@ describe("Bunny API", () => {
     expect(meta.status).toBe(200);
     expect(meta.body.countries.length).toBeGreaterThanOrEqual(240);
     expect(meta.body.currencies).toEqual(expect.arrayContaining(["USD", "NGN", "KES", "BRL", "PHP", "SAR", "PLN", "COP", "ARS"]));
-    expect(meta.body.categories.length).toBeGreaterThanOrEqual(39);
+    expect(meta.body.categories.length).toBeGreaterThanOrEqual(41);
     expect(meta.body.categories.some((item: { name: string }) => item.name === "Massage & Wellness")).toBe(true);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Chiropractor")).toBe(true);
     expect(meta.body.categories.some((item: { name: string }) => item.name === "Social & Event Companion")).toBe(true);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Dating")).toBe(true);
     expect(meta.body.categoryGroups.length).toBeGreaterThanOrEqual(6);
     expect(meta.body.membershipPrice).toBe(0.99);
     expect(meta.body.membershipPriceCents).toBe(99);
@@ -93,7 +95,7 @@ describe("Bunny API", () => {
 
     const categories = await request(app).get("/api/categories");
     expect(categories.status).toBe(200);
-    expect(categories.body.categories.length).toBeGreaterThanOrEqual(39);
+    expect(categories.body.categories.length).toBeGreaterThanOrEqual(41);
     expect(categories.body.categories[0].group).toBeTruthy();
 
     const jobs = await request(app).get("/api/jobs");
@@ -1860,15 +1862,29 @@ describe("Bunny API", () => {
     expect(accepted.body.job.status).toBe("hired");
   });
 
-  it("adds Massage & Wellness and Social & Event Companion to existing catalogs and allows non-sexual custom jobs", async () => {
+  it("adds Massage & Wellness, Chiropractor, Social & Event Companion, and Dating to existing catalogs and allows non-sexual custom jobs", async () => {
     await prisma.platformCategory.deleteMany({
-      where: { slug: { in: ["massage", "companion"] } },
+      where: { slug: { in: ["massage", "chiropractor", "companion", "dating"] } },
+    });
+    await prisma.platformCategory.create({
+      data: {
+        slug: "companion",
+        name: "Dating & Social Companion",
+        icon: "🥂",
+        group: "Events & Creative",
+        description: "Old combined companion label",
+        active: true,
+        sortOrder: 99,
+      },
     });
     const restored = await request(app).get("/api/meta");
     expect(restored.status).toBe(200);
     expect(restored.body.categories.some((item: { slug: string }) => item.slug === "massage")).toBe(true);
-    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "companion")).toBe(true);
-    expect(restored.body.categories.length).toBeGreaterThanOrEqual(39);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "chiropractor")).toBe(true);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "dating")).toBe(true);
+    expect(restored.body.categories.some((item: { name: string }) => item.name === "Social & Event Companion")).toBe(true);
+    expect(restored.body.categories.some((item: { name: string }) => item.name === "Dating & Social Companion")).toBe(false);
+    expect(restored.body.categories.length).toBeGreaterThanOrEqual(41);
 
     const helper = await signup("wellness-helper@example.com", "Wellness Helper");
     const listed = await request(app)
@@ -1879,7 +1895,9 @@ describe("Bunny API", () => {
         availability: "Weekends",
         services: [
           { category: "Massage & Wellness", rateType: "hourly", rateAmount: 70, experience: "Licensed non-sexual recovery massage." },
-          { category: "Social & Event Companion", rateType: "hourly", rateAmount: 40, experience: "Wedding plus-ones and casual social meetups." },
+          { category: "Chiropractor", rateType: "flat", rateAmount: 95, experience: "Licensed chiropractic adjustments." },
+          { category: "Social & Event Companion", rateType: "hourly", rateAmount: 40, experience: "Wedding plus-ones and strictly non-sexual social meetups." },
+          { category: "Dating", rateType: "hourly", rateAmount: 35, experience: "Casual coffee dates and social introductions." },
         ],
       });
     expect(listed.status).toBe(200);
@@ -1917,6 +1935,40 @@ describe("Bunny API", () => {
       });
     expect(companionJob.status).toBe(201);
     expect(companionJob.body.request.category).toBe("Social & Event Companion");
+
+    const datingJob = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Coffee date this Sunday",
+        description: "Looking for a strictly non-sexual dating companion for a casual coffee meetup.",
+        category: "Dating",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 40,
+      });
+    expect(datingJob.status).toBe(201);
+    expect(datingJob.body.request.category).toBe("Dating");
+    expect(datingJob.body.request.categoryGroup).toBe("Events & Creative");
+
+    const chiroJob = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Chiropractic adjustment this week",
+        description: "Need a licensed chiropractor for a non-sexual adjustment and mobility check.",
+        category: "Chiropractor",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 95,
+      });
+    expect(chiroJob.status).toBe(201);
+    expect(chiroJob.body.request.category).toBe("Chiropractor");
+    expect(chiroJob.body.request.categoryGroup).toBe("Care, Learning & Lifestyle");
 
     const board = await request(app).get("/api/jobs/board?category=Massage%20%26%20Wellness");
     expect(board.status).toBe(200);

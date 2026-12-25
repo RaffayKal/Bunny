@@ -79,7 +79,9 @@ export async function getPhotoRetentionDays() {
 }
 
 export async function ensurePlatformDefaults() {
-  const existing = await prisma.platformCategory.findMany({ select: { id: true, slug: true, sortOrder: true } });
+  const existing = await prisma.platformCategory.findMany({
+    select: { id: true, slug: true, name: true, icon: true, group: true, description: true, sortOrder: true },
+  });
   const bySlug = new Map(existing.map((row) => [row.slug, row]));
   const missing = JOB_CATEGORY_CATALOG.flatMap((category, index) =>
     bySlug.has(category.slug)
@@ -99,10 +101,34 @@ export async function ensurePlatformDefaults() {
   }
   for (const [index, category] of JOB_CATEGORY_CATALOG.entries()) {
     const row = bySlug.get(category.slug);
-    if (row && row.sortOrder !== index) {
-      await prisma.platformCategory.update({ where: { id: row.id }, data: { sortOrder: index } });
+    if (!row) continue;
+    if (
+      row.name !== category.name ||
+      row.icon !== category.icon ||
+      row.group !== category.group ||
+      row.description !== category.description ||
+      row.sortOrder !== index
+    ) {
+      await prisma.platformCategory.update({
+        where: { id: row.id },
+        data: {
+          name: category.name,
+          icon: category.icon,
+          group: category.group,
+          description: category.description,
+          sortOrder: index,
+        },
+      });
     }
   }
+  await prisma.helperService.updateMany({
+    where: { category: "Dating & Social Companion" },
+    data: { category: "Social & Event Companion", title: "Social & Event Companion" },
+  });
+  await prisma.job.updateMany({
+    where: { category: "Dating & Social Companion" },
+    data: { category: "Social & Event Companion" },
+  });
   const defaults: Array<[string, string]> = [
     [SETTING_KEYS.membershipPriceCents, String(env.membershipPriceCents)],
     [SETTING_KEYS.signOffWindowHours, "48"],

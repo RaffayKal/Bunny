@@ -8,7 +8,7 @@ Bunny is a worldwide local-help marketplace for hirers and workers. Compared wit
 - **Free to join and post** jobs or services for both hirers and workers, with free match notifications when a worker or employer is available
 - **$0.99/month (+ applicable tax)** membership to unlock user-to-user messaging, sending/accepting offers, and hiring
 - **Protected Payment** release with a 4-digit arrival PIN check-in, completion proof photos, hirer sign-off, and dispute freeze
-- **39 worldwide categories**, including Massage & Wellness and Social & Event Companion, a county-filterable Worker Job Board, optional Checkr background checks for workers, and in-app account deletion
+- **41 worldwide categories**, including Massage & Wellness, Chiropractor, Social & Event Companion, and Dating, a county-filterable Worker Job Board, optional Checkr background checks for workers, and in-app account deletion
 
 Legal pages: [Terms](https://playbunny.app/terms), [Community Guidelines](https://playbunny.app/guidelines), [Privacy](https://playbunny.app/privacy), and [Safety](https://playbunny.app/safety).
 
@@ -86,7 +86,7 @@ Scan the QR code with Expo Go, or press `i` / `a` for a simulator. On a physical
 
 ## How Bunny works
 
-Hirers browse 39 categories, compare nearby helpers, or post a custom job request. Categories include Massage & Wellness for legitimate, non-sexual massage therapy, chair massage, recovery, and wellness, and Social & Event Companion for strictly non-sexual social meetups, casual dating meetups, wedding or party plus-ones, and event companionship. Custom jobs may cover those same non-sexual requests. Adult, erotic, or sexual services and prostitution are prohibited in every category and custom job. Workers list services, browse the Job Board, and filter open jobs by county, country, city, and category.
+Hirers browse 41 categories, compare nearby helpers, or post a custom job request. Categories include Massage & Wellness for legitimate, non-sexual massage therapy, chair massage, recovery, and wellness, Chiropractor for licensed chiropractic care and adjustments, Social & Event Companion for strictly non-sexual social meetups, wedding or party plus-ones, and event companionship, and Dating for strictly non-sexual casual dating meetups, coffee or dinner dates, and social introductions. Custom jobs may cover those same non-sexual requests. Adult, erotic, or sexual services and prostitution are prohibited in every category and custom job. Workers list services, browse the Job Board, and filter open jobs by county, country, city, and category.
 
 Anyone can join and post for free. Free hirers and workers still get in-app and email match notifications when a helper is available or an employer wants to hire. Contact details stay hidden. Membership unlocks messaging, offers, and hiring.
 
