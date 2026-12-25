@@ -36,8 +36,11 @@ export const MARKETPLACE_FULFILLMENT_LABELS: Record<MarketplaceFulfillment, stri
   both: "Pickup or shipping",
 };
 
-export const MARKETPLACE_STATUSES = ["draft", "active", "pending", "sold"] as const;
+export const MARKETPLACE_STATUSES = ["draft", "active", "pending", "sold", "removed"] as const;
 export type MarketplaceStatus = (typeof MARKETPLACE_STATUSES)[number];
+
+export const MARKETPLACE_REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
+export type MarketplaceReportStatus = (typeof MARKETPLACE_REPORT_STATUSES)[number];
 
 export const MARKETPLACE_SORTS = ["newest", "price_asc", "price_desc"] as const;
 export type MarketplaceSort = (typeof MARKETPLACE_SORTS)[number];
@@ -164,4 +167,37 @@ export type MarketplaceMessageDto = {
   createdAt: string;
   sender: { id: string; name: string };
   recipient: { id: string; name: string };
+};
+
+export type AdminMarketplaceListingDto = {
+  id: string;
+  title: string;
+  description: string;
+  priceCents: number;
+  category: string;
+  condition: string;
+  country: string;
+  county: string;
+  city: string;
+  status: MarketplaceStatus | string;
+  photoCount: number;
+  reportCount: number;
+  openReportCount: number;
+  offerCount: number;
+  createdAt: string;
+  updatedAt: string;
+  seller: { id: string; name: string; email: string; city: string; country: string; suspended: boolean };
+  photos: MarketplacePhotoDto[];
+  coverPhoto: MarketplacePhotoDto | null;
+};
+
+export type AdminMarketplaceReportDto = {
+  id: string;
+  reason: string;
+  details: string;
+  status: MarketplaceReportStatus | string;
+  createdAt: string;
+  reporter: { id: string; name: string; email: string };
+  listing: { id: string; title: string; status: string; city: string; county: string };
+  seller: { id: string; name: string; email: string; suspended: boolean };
 };

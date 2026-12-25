@@ -33,10 +33,13 @@ import {
 } from "../lib/settings.js";
 import { isMembershipActive, reliabilityStats } from "../lib/users.js";
 import { requireAdmin, requireAuth, type AuthedRequest } from "../middleware/auth.js";
+import { communityOverviewCounts } from "../lib/adminCommunity.js";
+import { registerAdminCommunityRoutes } from "./adminCommunity.js";
 
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireAdmin);
+registerAdminCommunityRoutes(adminRouter);
 
 function pageParams(query: Record<string, unknown>) {
   const page = Math.max(1, Number(query.page) || 1);
@@ -193,6 +196,7 @@ adminRouter.get(
       recentMemberships,
       recentBookings,
       recentDisputes,
+      community,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.user.count({ where: { membershipStatus: "active" } }),
@@ -226,6 +230,7 @@ adminRouter.get(
         take: 8,
       }),
       prisma.dispute.findMany({ include: { job: true, hirer: true }, orderBy: { createdAt: "desc" }, take: 8 }),
+      communityOverviewCounts(),
     ]);
 
     const activity = [
@@ -278,6 +283,8 @@ adminRouter.get(
         releasedToHelpers: releasedPayments.reduce((sum, payment) => sum + (payment.amount - payment.refundedAmount), 0),
         refunded: refunded._sum.refundedAmount || 0,
         openDisputes,
+        dating: community.dating,
+        marketplace: community.marketplace,
         vault: await vaultSummary(),
       },
       activity,

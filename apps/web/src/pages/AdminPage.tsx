@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { currencyForCountry, formatMoney, paymentStatusLabel, type DisputeDto } from "@bunny/shared";
+import { currencyForCountry, formatMoney, paymentStatusLabel, type AdminDatingProfileDto, type AdminDatingReportDto, type AdminMarketplaceListingDto, type AdminMarketplaceReportDto, type DisputeDto } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { AuthImage, PhotoLightbox } from "../components/AuthImage";
 import { CountrySelect } from "../components/CountrySelect";
+import { AdminDatingPanel } from "./AdminDatingPanel";
+import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
 
-type Tab = "overview" | "users" | "bookings" | "photos" | "disputes" | "moderation" | "settings" | "audit";
+type Tab = "overview" | "users" | "bookings" | "photos" | "disputes" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
 
 type AdminPhoto = {
   id: string;
@@ -35,6 +37,20 @@ type Overview = {
     releasedToHelpers: number;
     refunded: number;
     openDisputes: number;
+    dating?: {
+      totalProfiles: number;
+      activeProfiles: number;
+      openReports: number;
+      mutualMatches: number;
+    };
+    marketplace?: {
+      activeListings: number;
+      pendingListings: number;
+      soldListings: number;
+      pendingOrSoldListings: number;
+      totalOffers: number;
+      openReports: number;
+    };
     vault?: {
       heldInVault: number;
       totalCollected: number;
@@ -97,6 +113,8 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "photos", label: "Photos" },
   { id: "disputes", label: "Disputes" },
   { id: "moderation", label: "Moderation" },
+  { id: "dating", label: "Dating" },
+  { id: "marketplace", label: "Marketplace" },
   { id: "settings", label: "Settings" },
   { id: "audit", label: "Audit Log" },
 ];
@@ -161,6 +179,14 @@ export function AdminPage() {
   } | null>(null);
   const [bankForm, setBankForm] = useState({ bankName: "", holderName: "", country: "US", currency: "USD", accountType: "checking", last4: "" });
   const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [datingProfiles, setDatingProfiles] = useState<AdminDatingProfileDto[]>([]);
+  const [datingReports, setDatingReports] = useState<AdminDatingReportDto[]>([]);
+  const [datingQuery, setDatingQuery] = useState({ q: "", city: "", county: "", active: "", minPhotos: "", minReports: "" });
+  const [datingReportStatus, setDatingReportStatus] = useState("open");
+  const [marketplaceListings, setMarketplaceListings] = useState<AdminMarketplaceListingDto[]>([]);
+  const [marketplaceReports, setMarketplaceReports] = useState<AdminMarketplaceReportDto[]>([]);
+  const [marketplaceQuery, setMarketplaceQuery] = useState({ q: "", category: "", city: "", county: "", status: "", minPrice: "", maxPrice: "", minPhotos: "", minReports: "" });
+  const [marketplaceReportStatus, setMarketplaceReportStatus] = useState("open");
 
   function ownerRailLabel(rail: string) {
     if (rail === "ach") return "ACH";
@@ -206,6 +232,26 @@ export function AdminPage() {
         setServices(customServices.services);
         setReviews(reviewData.reviews);
       }
+      if (next === "dating") {
+        const params = new URLSearchParams({ page: "1", pageSize: "40", ...datingQuery });
+        const reportParams = new URLSearchParams({ page: "1", pageSize: "40", status: datingReportStatus });
+        const [profileData, reportData] = await Promise.all([
+          api<{ profiles: AdminDatingProfileDto[] }>(`/api/admin/dating/profiles?${params}`),
+          api<{ reports: AdminDatingReportDto[] }>(`/api/admin/dating/reports?${reportParams}`),
+        ]);
+        setDatingProfiles(profileData.profiles);
+        setDatingReports(reportData.reports);
+      }
+      if (next === "marketplace") {
+        const params = new URLSearchParams({ page: "1", pageSize: "40", ...marketplaceQuery });
+        const reportParams = new URLSearchParams({ page: "1", pageSize: "40", status: marketplaceReportStatus });
+        const [listingData, reportData] = await Promise.all([
+          api<{ listings: AdminMarketplaceListingDto[] }>(`/api/admin/marketplace/listings?${params}`),
+          api<{ reports: AdminMarketplaceReportDto[] }>(`/api/admin/marketplace/reports?${reportParams}`),
+        ]);
+        setMarketplaceListings(listingData.listings);
+        setMarketplaceReports(reportData.reports);
+      }
       if (next === "settings") {
         const data = await api<{ settings: typeof settings; categories: typeof categories; ownerPayouts: typeof ownerPayouts }>("/api/admin/settings");
         setSettings(data.settings);
@@ -245,7 +291,7 @@ export function AdminPage() {
     <div className="stack">
       <div className="card">
         <h1>Owner Command Center</h1>
-        <p className="muted">Full visibility and control over members, bookings, disputes, moderation, and live platform settings.</p>
+        <p className="muted">Full visibility and control over members, bookings, Dating, Marketplace, disputes, moderation, and live platform settings.</p>
         <div className="admin-tabs">
           {TABS.map((item) => (
             <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>
@@ -270,6 +316,14 @@ export function AdminPage() {
             <div className="stat-card"><span className="muted">Held in Vault (Available)</span><strong>{formatMoney(overview.totals.vault?.heldInVault || 0, "USD", "en-US")}</strong></div>
             <div className="stat-card"><span className="muted">Total Collected</span><strong>{formatMoney(overview.totals.vault?.totalCollected || 0, "USD", "en-US")}</strong></div>
             <div className="stat-card"><span className="muted">Total Withdrawn to Bank</span><strong>{formatMoney(overview.totals.vault?.totalWithdrawnToBank || 0, "USD", "en-US")}</strong></div>
+            <div className="stat-card"><span className="muted">Dating profiles</span><strong>{overview.totals.dating?.totalProfiles || 0}</strong></div>
+            <div className="stat-card"><span className="muted">Active Dating profiles</span><strong>{overview.totals.dating?.activeProfiles || 0}</strong></div>
+            <div className="stat-card"><span className="muted">Open Dating reports</span><strong>{overview.totals.dating?.openReports || 0}</strong></div>
+            <div className="stat-card"><span className="muted">Mutual Dating matches</span><strong>{overview.totals.dating?.mutualMatches || 0}</strong></div>
+            <div className="stat-card"><span className="muted">Active Marketplace listings</span><strong>{overview.totals.marketplace?.activeListings || 0}</strong></div>
+            <div className="stat-card"><span className="muted">Pending / sold listings</span><strong>{overview.totals.marketplace?.pendingOrSoldListings || 0}</strong><span className="muted">{overview.totals.marketplace?.pendingListings || 0} pending · {overview.totals.marketplace?.soldListings || 0} sold</span></div>
+            <div className="stat-card"><span className="muted">Marketplace offers</span><strong>{overview.totals.marketplace?.totalOffers || 0}</strong></div>
+            <div className="stat-card"><span className="muted">Open Marketplace reports</span><strong>{overview.totals.marketplace?.openReports || 0}</strong></div>
           </div>
           <div className="card">
             <h2>Recent platform activity</h2>
@@ -545,6 +599,34 @@ export function AdminPage() {
             ))}
           </div>
         </div>
+      )}
+
+      {tab === "dating" && (
+        <AdminDatingPanel
+          profiles={datingProfiles}
+          reports={datingReports}
+          query={datingQuery}
+          reportStatus={datingReportStatus}
+          onQuery={setDatingQuery}
+          onReportStatus={setDatingReportStatus}
+          onReload={() => loadTab("dating")}
+          onError={setError}
+          onLightbox={(src, alt) => setLightbox({ src, alt })}
+        />
+      )}
+
+      {tab === "marketplace" && (
+        <AdminMarketplacePanel
+          listings={marketplaceListings}
+          reports={marketplaceReports}
+          query={marketplaceQuery}
+          reportStatus={marketplaceReportStatus}
+          onQuery={setMarketplaceQuery}
+          onReportStatus={setMarketplaceReportStatus}
+          onReload={() => loadTab("marketplace")}
+          onError={setError}
+          onLightbox={(src, alt) => setLightbox({ src, alt })}
+        />
       )}
 
       {tab === "settings" && !ownerPayouts && <div className="card"><p className="muted">Loading live settings…</p></div>}

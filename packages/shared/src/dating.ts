@@ -64,3 +64,38 @@ export type DatingProfileDto = {
   interestedInYou: boolean;
   introNote: string | null;
 };
+
+export const DATING_REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
+export type DatingReportStatus = (typeof DATING_REPORT_STATUSES)[number];
+
+export type AdminDatingProfileDto = {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  age: number | null;
+  bio: string;
+  country: string;
+  city: string;
+  county: string;
+  active: boolean;
+  hidden: boolean;
+  photoCount: number;
+  reportCount: number;
+  openReportCount: number;
+  suspended: boolean;
+  lastActiveAt: string;
+  createdAt: string;
+  photos: DatingPhotoDto[];
+};
+
+export type AdminDatingReportDto = {
+  id: string;
+  reason: string;
+  details: string;
+  status: DatingReportStatus | string;
+  createdAt: string;
+  reporter: { id: string; name: string; email: string };
+  reported: { id: string; name: string; email: string; suspended: boolean };
+  profile: { id: string; active: boolean; city: string; county: string } | null;
+};

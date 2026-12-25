@@ -165,6 +165,8 @@ h1, h2, h3 { font-family: Fraunces, serif; margin: 0 0 0.4em; }
 .stat-card { background: #fdf2f8; border-radius: 14px; padding: 12px; }
 .stat-card strong { display: block; font-size: 1.3rem; }
 .stat-card .muted { display: block; margin-top: 4px; font-size: 0.85rem; }
+.admin-moderation-card { margin-top: 12px; }
+.admin-moderation-card .gallery { margin-top: 10px; }
 .banner { padding: 10px 16px; background: #e11d74; color: white; text-align: center; font-weight: 700; }
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }

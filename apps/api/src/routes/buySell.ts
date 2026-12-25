@@ -8,6 +8,7 @@ import { prisma } from "../db.js";
 import {
   assertCanDeletePhoto,
   assertCanPublish,
+  assertListingEditable,
   assertListingOwner,
   ensureCoverPhoto,
   listingInclude,
@@ -44,7 +45,11 @@ buySellRouter.get(
     });
     if (!photo) throw new HttpError(404, "Photo not found");
     const user = (req as AuthedRequest).user;
-    if (photo.listing.status === "draft" && photo.listing.sellerId !== user?.id && !user?.isAdmin) {
+    if (
+      (photo.listing.status === "draft" || photo.listing.status === "removed") &&
+      photo.listing.sellerId !== user?.id &&
+      !user?.isAdmin
+    ) {
       throw new HttpError(404, "Photo not found");
     }
     const buffer = await readMarketplacePhoto(photo.filePath);
@@ -155,7 +160,7 @@ buySellRouter.get(
     });
     res.json({
       listings: saves
-        .filter((save) => save.listing.status !== "draft")
+        .filter((save) => save.listing.status !== "draft" && save.listing.status !== "removed")
         .map((save) => serializeMarketplaceListing(save.listing, user.id)),
     });
   }),
@@ -186,7 +191,11 @@ buySellRouter.get(
     const listing = await loadListing(routeParam(req.params.id));
     if (!listing) throw new HttpError(404, "Listing not found");
     const user = (req as AuthedRequest).user;
-    if (listing.status === "draft" && listing.sellerId !== user?.id && !user?.isAdmin) {
+    if (
+      (listing.status === "draft" || listing.status === "removed") &&
+      listing.sellerId !== user?.id &&
+      !user?.isAdmin
+    ) {
       throw new HttpError(404, "Listing not found");
     }
     res.json({ listing: serializeMarketplaceListing(listing, user?.id) });
@@ -201,6 +210,7 @@ buySellRouter.patch(
     const existing = await loadListing(routeParam(req.params.id));
     if (!existing) throw new HttpError(404, "Listing not found");
     assertListingOwner(existing, user.id);
+    assertListingEditable(existing);
     const body = asRecord(req.body);
     const input = parseListingInput(
       {
@@ -242,6 +252,7 @@ buySellRouter.post(
     const existing = await loadListing(routeParam(req.params.id));
     if (!existing) throw new HttpError(404, "Listing not found");
     assertListingOwner(existing, user.id);
+    assertListingEditable(existing);
     parseListingInput(existing);
     await assertCanPublish(existing.id);
     const listing = await prisma.marketplaceListing.update({
@@ -264,6 +275,7 @@ buySellRouter.delete(
     });
     if (!existing) throw new HttpError(404, "Listing not found");
     assertListingOwner(existing, user.id);
+    assertListingEditable(existing);
     for (const photo of existing.photos) {
       await removeMarketplacePhotoFile(photo.filePath);
     }
@@ -281,6 +293,7 @@ buySellRouter.post(
     const existing = await loadListing(routeParam(req.params.id));
     if (!existing) throw new HttpError(404, "Listing not found");
     assertListingOwner(existing, user.id);
+    assertListingEditable(existing);
     const files = uploadedFiles(req);
     const dataUrls = Array.isArray(req.body?.photos)
       ? (req.body.photos as unknown[]).filter((item): item is string => typeof item === "string")
@@ -312,6 +325,7 @@ buySellRouter.patch(
     const existing = await loadListing(routeParam(req.params.id));
     if (!existing) throw new HttpError(404, "Listing not found");
     assertListingOwner(existing, user.id);
+    assertListingEditable(existing);
     const photoIds = Array.isArray(req.body?.photoIds) ? req.body.photoIds.map(String) : [];
     if (photoIds.length !== existing.photos.length) throw new HttpError(400, "Send every photo id in the new order");
     const known = new Set(existing.photos.map((photo) => photo.id));
@@ -334,6 +348,7 @@ buySellRouter.post(
     const existing = await loadListing(routeParam(req.params.id));
     if (!existing) throw new HttpError(404, "Listing not found");
     assertListingOwner(existing, user.id);
+    assertListingEditable(existing);
     const photoId = routeParam(req.params.photoId);
     if (!existing.photos.some((photo) => photo.id === photoId)) throw new HttpError(404, "Photo not found");
     await prisma.marketplaceListingPhoto.updateMany({
@@ -357,6 +372,7 @@ buySellRouter.delete(
     const existing = await loadListing(routeParam(req.params.id));
     if (!existing) throw new HttpError(404, "Listing not found");
     assertListingOwner(existing, user.id);
+    assertListingEditable(existing);
     const photo = existing.photos.find((item) => item.id === routeParam(req.params.photoId));
     if (!photo) throw new HttpError(404, "Photo not found");
     await assertCanDeletePhoto(existing);
@@ -374,7 +390,7 @@ buySellRouter.post(
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const listing = await loadListing(routeParam(req.params.id));
-    if (!listing || listing.status === "draft") throw new HttpError(404, "Listing not found");
+    if (!listing || listing.status === "draft" || listing.status === "removed") throw new HttpError(404, "Listing not found");
     await prisma.marketplaceSave.upsert({
       where: { userId_listingId: { userId: user.id, listingId: listing.id } },
       update: {},
@@ -578,7 +594,7 @@ buySellRouter.post(
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const listing = await loadListing(routeParam(req.params.id));
-    if (!listing || listing.status === "draft") throw new HttpError(404, "Listing not found");
+    if (!listing || listing.status === "draft" || listing.status === "removed") throw new HttpError(404, "Listing not found");
     if (listing.sellerId === user.id) throw new HttpError(400, "You cannot report your own listing");
     const reason = typeof req.body?.reason === "string" ? req.body.reason : "other";
     if (!(MARKETPLACE_REPORT_REASONS as readonly string[]).includes(reason)) {
