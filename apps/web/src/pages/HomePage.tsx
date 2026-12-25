@@ -48,19 +48,24 @@ export function HomePage() {
         <div>
           <p className="badge gold">Worldwide helpers, {priceMoWithTax}</p>
           <p className="hero-free-posting" style={{ fontWeight: 700, fontSize: 18 }}>
-            Join and post jobs or services for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.
+            Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.
           </p>
-          <h1>Pick a category, then book a nearby helper.</h1>
+          <h1>Local jobs, helpers, and Dating.</h1>
           <p>
-            Browse every kind of local help, compare rates in local currency, and book in-app from anywhere.
+            Book nearby help for everyday jobs, or open Dating for strictly non-sexual coffee dates and social introductions.
+            Compare rates in local currency and keep everything in-app.
             Protected Payment: payment held until you approve after arrival PIN, proof photos, and hirer sign-off.
           </p>
+          <div className="row" style={{ marginTop: 16 }}>
+            <Link className="btn" to="/dating">Open Dating</Link>
+            <a className="btn secondary" href="#categories">Browse categories</a>
+          </div>
         </div>
         <div className="hero-card">
           <h3>How Bunny works</h3>
-          <p>1. Choose a category and filter by country or city.</p>
-          <p>2. Book a helper and authorize payment.</p>
-          <p>3. Helper checks in with a PIN, uploads proof, then you sign off to release payout.</p>
+          <p>1. Choose a category, including Dating, and filter by country or city.</p>
+          <p>2. Book a helper or like a Dating profile. Messaging uses membership.</p>
+          <p>3. For jobs, the helper checks in with a PIN, uploads proof, then you sign off to release payout.</p>
         </div>
       </section>
 
@@ -68,7 +73,7 @@ export function HomePage() {
         <div className="spread">
           <div>
             <h2>Custom job requests</h2>
-            <p className="muted">Need help that is not a listed category? Post a custom job for lawful, non-sexual help, including social meetups or wellness requests, or browse open requests and send an offer.</p>
+            <p className="muted">Need help that is not a listed category? Post a custom job for lawful, non-sexual help, including dating meetups, or browse open requests and send an offer.</p>
           </div>
           <div className="row">
             <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
@@ -115,6 +120,7 @@ export function HomePage() {
         </section>
       )}
 
+      <div id="categories" />
       {grouped.map((entry) => (
         <section key={entry.group} className="category-group">
           <h2>{entry.group}</h2>
@@ -123,7 +129,7 @@ export function HomePage() {
               <Link
                 key={category.slug}
                 className="card"
-                to={`/categories/${category.slug}?${new URLSearchParams({
+                to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${new URLSearchParams({
                   ...(country ? { country } : {}),
                   ...(city ? { city } : {}),
                 }).toString()}`}

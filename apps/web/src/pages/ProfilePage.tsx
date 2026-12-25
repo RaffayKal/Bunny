@@ -128,7 +128,7 @@ export function ProfilePage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const blocked = contactInfoError(form.bio, form.serviceExperience) || prohibitedServicesError(form.bio, form.serviceExperience);
+    const blocked = contactInfoError(form.name, form.bio, form.serviceExperience) || prohibitedServicesError(form.bio, form.serviceExperience);
     if (blocked) {
       setError(blocked);
       return;
@@ -350,7 +350,7 @@ export function ProfilePage() {
 
       <form className="card" onSubmit={saveCustomService}>
         <h2>Custom Services / Custom Jobs I Can Help With</h2>
-        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. Custom services may include strictly non-sexual social or dating meetups and legitimate non-sexual massage or wellness. {NO_MINIMUM_HOURS_NOTE}.</p>
+        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. Custom services may include strictly non-sexual dating meetups. {NO_MINIMUM_HOURS_NOTE}.</p>
         <p className="muted">{MARKETPLACE_POLICY_NOTE}</p>
         {!user.membershipActive && <p className="notice">Custom service listings are free. An active membership is required to send offers or accept bookings.</p>}
         {customServices.map((service) => (
@@ -521,6 +521,7 @@ export function ProfilePage() {
       <div className="card">
         <h2>Legal</h2>
         <div className="row">
+          <Link className="btn secondary" to="/dating">Dating profile</Link>
           <Link className="btn secondary" to="/terms">Terms of Service</Link>
           <Link className="btn secondary" to="/guidelines">Community Guidelines</Link>
           <Link className="btn secondary" to="/privacy">Privacy Policy</Link>

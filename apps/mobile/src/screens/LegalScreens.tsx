@@ -18,7 +18,7 @@ export function TermsScreen() {
       <Text style={ui.h2}>Disputes</Text>
       <Text>A hirer can freeze the Protected Payment. Bunny reviews the booking and can release payment, issue a partial refund, or refund the hirer in full.</Text>
       <Text style={ui.h2}>Allowed services</Text>
-      <Text>Massage & Wellness covers legitimate, non-sexual massage therapy, chair massage, recovery, and wellness, with local licensing where required. Chiropractor covers licensed chiropractic care and adjustments. Social & Event Companion covers strictly non-sexual social meetups, wedding or party plus-ones, and event companionship. Dating covers strictly non-sexual casual dating meetups, coffee or dinner dates, and social introductions.</Text>
+      <Text>Dating covers strictly non-sexual casual dating meetups, coffee or dinner dates, and social introductions. Dating photos must be safe for work, with no nudity or explicit content.</Text>
       <Text>{CUSTOM_JOB_POLICY_NOTE}</Text>
       <Text style={ui.h2}>Acceptable use</Text>
       <Text>Do not use Bunny for illegal work, harassment, or fraud. {PROHIBITED_SERVICES_NOTE} This applies to every category, custom service, custom job, booking, profile, and message.</Text>
@@ -36,6 +36,7 @@ export function GuidelinesScreen() {
       <Text style={ui.h2}>What is not allowed</Text>
       <Text>{PROHIBITED_SERVICES_NOTE} Do not use a listed category or a custom job to disguise adult, erotic, or sexual services.</Text>
       <Text>Do not use Bunny for illegal work, harassment, fraud, or sharing contact details or outside payment links before a booking is protected in the app.</Text>
+      <Text>Dating photos must be safe for work. Do not upload nudity, explicit content, or photos of anyone under 18.</Text>
     </ScrollView>
   );
 }
@@ -59,7 +60,7 @@ export function SafetyScreen() {
       <Text style={ui.title}>Payment Protection & Safety</Text>
       <Text>Protected Payment holds the job amount until the hirer approves. Helpers remain independent contractors.</Text>
       <Text>The helper checks in with the arrival PIN, uploads completion proof, and the hirer has 48 hours to sign off or report an issue. A no-show before check-in is refunded. Disputes freeze payment until the owner resolves them.</Text>
-      <Text>{PROHIBITED_SERVICES_NOTE} Massage, chiropractic, dating, and social companion bookings must stay strictly non-sexual.</Text>
+      <Text>{PROHIBITED_SERVICES_NOTE} Dating bookings and Dating photos must stay strictly non-sexual and safe for work.</Text>
     </ScrollView>
   );
 }

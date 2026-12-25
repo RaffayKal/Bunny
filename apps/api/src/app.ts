@@ -16,6 +16,7 @@ import { photosRouter } from "./routes/photos.js";
 import { verificationRouter } from "./routes/verification.js";
 import { notificationsRouter } from "./routes/notifications.js";
 import { aiRouter } from "./routes/ai.js";
+import { datingRouter } from "./routes/dating.js";
 import { errorHandler, HttpError } from "./lib/http.js";
 import { CATEGORY_GROUPS, COUNTRIES, CURRENCIES, formatMembershipPriceWithTax } from "@bunny/shared";
 import { getPublicSettings } from "./lib/settings.js";
@@ -104,6 +105,7 @@ export function createApp() {
   app.use("/api/photos", photosRouter);
   app.use("/api/verification", verificationRouter);
   app.use("/api/notifications", notificationsRouter);
+  app.use("/api/dating", datingRouter);
   app.use("/api/ai", aiRouter);
 
   app.use("/api", (_req, res) => {

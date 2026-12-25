@@ -145,11 +145,11 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
       <TextInput style={ui.input} value={city} onChangeText={setCity} placeholder="City" />
       <TextInput style={ui.input} value={postalCode} onChangeText={setPostalCode} placeholder="Postal code" />
       <TextInput style={ui.input} value={bio} onChangeText={setBio} placeholder="Bio" />
-      <ContactInfoWarning values={[bio, serviceExperience]} />
+      <ContactInfoWarning values={[name, bio, serviceExperience]} />
       <Pressable
         style={ui.btn}
         onPress={async () => {
-          const blocked = contactInfoError(bio, serviceExperience);
+          const blocked = contactInfoError(name, bio, serviceExperience);
           if (blocked) {
             setError(blocked);
             return;
@@ -291,7 +291,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
         <Text style={ui.btnText}>Save services</Text>
       </Pressable>
       <Text style={ui.h2}>Custom Services / Custom Jobs I Can Help With</Text>
-      <Text style={ui.muted}>Add a custom title, description, rate, currency, and optional category group. Custom services may include strictly non-sexual social or dating meetups and legitimate non-sexual massage or wellness. {NO_MINIMUM_HOURS_NOTE}.</Text>
+      <Text style={ui.muted}>Add a custom title, description, rate, currency, and optional category group. Custom services may include strictly non-sexual dating meetups. {NO_MINIMUM_HOURS_NOTE}.</Text>
       <Text style={ui.muted}>{MARKETPLACE_POLICY_NOTE}</Text>
       {!user.membershipActive ? <Text style={ui.muted}>Custom service listings are free. An active membership is required to send offers or accept bookings.</Text> : null}
       {customServices.map((service) => (

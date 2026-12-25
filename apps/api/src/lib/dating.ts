@@ -1,0 +1,527 @@
+import type { User } from "@prisma/client";
+import {
+  DATING_INACTIVE_HIDE_DAYS,
+  DATING_INTRO_NOTE_MAX,
+  DATING_PHOTO_LIMIT,
+  DATING_PHOTO_MAX_BYTES,
+  datingActivityLabel,
+  isDatingIntentTag,
+  type DatingProfileDto,
+} from "@bunny/shared";
+import { prisma } from "../db.js";
+import { parseJsonArray } from "./ids.js";
+import { HttpError } from "./http.js";
+import { deleteStoredPhoto, storePhotoObject } from "./storage.js";
+import { notifyUsers } from "./email.js";
+
+const DATA_URL = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i;
+
+export function sniffDatingImage(buffer: Buffer) {
+  if (buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+    return "image/png";
+  }
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.toString("ascii", 0, 4) === "RIFF" &&
+    buffer.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
+function normalizeInterests(value: unknown) {
+  const items = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+  return [...new Set(items.map((item) => String(item).trim()).filter(Boolean))].slice(0, 12);
+}
+
+function normalizeIntentTags(value: unknown) {
+  const items = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+  return [...new Set(items.map((item) => String(item).trim()).filter(isDatingIntentTag))];
+}
+
+function normalizeIntroNote(value: unknown) {
+  return String(value || "").trim().slice(0, DATING_INTRO_NOTE_MAX);
+}
+
+export async function touchDatingActivity(userId: string) {
+  await prisma.datingProfile.updateMany({
+    where: { userId },
+    data: { lastActiveAt: new Date() },
+  });
+}
+
+async function blockedUserIds(viewerId?: string | null) {
+  if (!viewerId) return new Set<string>();
+  const blocks = await prisma.datingBlock.findMany({
+    where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
+    select: { blockerId: true, blockedId: true },
+  });
+  const hidden = new Set<string>();
+  for (const block of blocks) {
+    hidden.add(block.blockerId === viewerId ? block.blockedId : block.blockerId);
+  }
+  return hidden;
+}
+
+export async function isDatingBlocked(viewerId: string, otherId: string) {
+  const block = await prisma.datingBlock.findFirst({
+    where: {
+      OR: [
+        { blockerId: viewerId, blockedId: otherId },
+        { blockerId: otherId, blockedId: viewerId },
+      ],
+    },
+  });
+  return Boolean(block);
+}
+
+export async function serializeDatingProfile(
+  profile: {
+    id: string;
+    userId: string;
+    bio: string;
+    age: number;
+    interests: string;
+    intentTags: string;
+    lookingFor: string;
+    promptQuestion: string;
+    promptAnswer: string;
+    country: string;
+    city: string;
+    county: string;
+    lastActiveAt: Date;
+    photos: Array<{ id: string; mimeType: string; isPrimary: boolean; sortOrder: number }>;
+    user: { name: string; verifiedBadge: boolean };
+  },
+  viewerId?: string | null,
+  introNote?: string | null,
+): Promise<DatingProfileDto> {
+  const photos = [...profile.photos].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder);
+  let viewerAction: "interested" | "pass" | null = null;
+  let matched = false;
+  let interestedInYou = false;
+  let note = introNote ?? null;
+  if (viewerId && viewerId !== profile.userId) {
+    const [mine, theirs] = await Promise.all([
+      prisma.datingAction.findUnique({
+        where: { fromUserId_toUserId: { fromUserId: viewerId, toUserId: profile.userId } },
+      }),
+      prisma.datingAction.findUnique({
+        where: { fromUserId_toUserId: { fromUserId: profile.userId, toUserId: viewerId } },
+      }),
+    ]);
+    viewerAction = mine?.action === "interested" || mine?.action === "pass" ? mine.action : null;
+    interestedInYou = theirs?.action === "interested";
+    matched = viewerAction === "interested" && interestedInYou;
+    if (!note) note = theirs?.introNote || mine?.introNote || null;
+  }
+  return {
+    id: profile.id,
+    userId: profile.userId,
+    name: profile.user.name,
+    age: profile.age >= 18 ? profile.age : null,
+    bio: profile.bio,
+    interests: parseJsonArray(profile.interests),
+    intentTags: parseJsonArray(profile.intentTags),
+    lookingFor: profile.lookingFor,
+    promptQuestion: profile.promptQuestion,
+    promptAnswer: profile.promptAnswer,
+    country: profile.country,
+    city: profile.city,
+    county: profile.county,
+    verifiedBadge: profile.user.verifiedBadge,
+    lastActiveAt: profile.lastActiveAt.toISOString(),
+    activityLabel: datingActivityLabel(profile.lastActiveAt),
+    photos: photos.map((photo) => ({
+      id: photo.id,
+      url: `/api/dating/photos/${photo.id}`,
+      mimeType: photo.mimeType,
+      isPrimary: photo.isPrimary,
+      sortOrder: photo.sortOrder,
+    })),
+    viewerAction,
+    matched,
+    interestedInYou,
+    introNote: note,
+  };
+}
+
+const profileInclude = {
+  user: { select: { name: true, verifiedBadge: true, suspended: true } },
+  photos: true,
+} as const;
+
+function locationScore(
+  profile: { country: string; city: string; county: string },
+  viewer?: { country: string; city: string; county: string } | null,
+) {
+  if (!viewer) return 0;
+  let score = 0;
+  if (viewer.county && profile.county && viewer.county.toLowerCase() === profile.county.toLowerCase()) score += 4;
+  if (viewer.city && profile.city && viewer.city.toLowerCase() === profile.city.toLowerCase()) score += 2;
+  if (viewer.country && profile.country && viewer.country.toLowerCase() === profile.country.toLowerCase()) score += 1;
+  return score;
+}
+
+export async function listDatingProfiles(opts: {
+  viewerId?: string | null;
+  country?: string;
+  city?: string;
+  county?: string;
+}) {
+  if (opts.viewerId) await touchDatingActivity(opts.viewerId);
+  const passed = opts.viewerId
+    ? await prisma.datingAction.findMany({
+        where: { fromUserId: opts.viewerId, action: "pass" },
+        select: { toUserId: true },
+      })
+    : [];
+  const hidden = new Set(passed.map((item) => item.toUserId));
+  if (opts.viewerId) hidden.add(opts.viewerId);
+  for (const id of await blockedUserIds(opts.viewerId)) hidden.add(id);
+  const freshAfter = new Date(Date.now() - DATING_INACTIVE_HIDE_DAYS * 24 * 60 * 60 * 1000);
+  const viewerProfile = opts.viewerId
+    ? await prisma.datingProfile.findUnique({ where: { userId: opts.viewerId } })
+    : null;
+  const profiles = await prisma.datingProfile.findMany({
+    where: {
+      active: true,
+      user: { suspended: false },
+      lastActiveAt: { gte: freshAfter },
+      country: opts.country || undefined,
+      city: opts.city ? { contains: opts.city } : undefined,
+      county: opts.county ? { contains: opts.county } : undefined,
+      userId: hidden.size ? { notIn: [...hidden] } : undefined,
+    },
+    include: profileInclude,
+  });
+  profiles.sort((a, b) => {
+    const locationDelta = locationScore(b, viewerProfile) - locationScore(a, viewerProfile);
+    if (locationDelta) return locationDelta;
+    return b.lastActiveAt.getTime() - a.lastActiveAt.getTime();
+  });
+  return Promise.all(profiles.map((profile) => serializeDatingProfile(profile, opts.viewerId)));
+}
+
+export async function getDatingProfileByUserId(userId: string, viewerId?: string | null) {
+  if (viewerId && viewerId !== userId && (await isDatingBlocked(viewerId, userId))) return null;
+  const profile = await prisma.datingProfile.findUnique({
+    where: { userId },
+    include: profileInclude,
+  });
+  if (!profile || !profile.active || profile.user.suspended) return null;
+  return serializeDatingProfile(profile, viewerId);
+}
+
+export async function upsertDatingProfile(
+  user: User,
+  body: {
+    bio?: string;
+    age?: number;
+    interests?: unknown;
+    intentTags?: unknown;
+    lookingFor?: string;
+    promptQuestion?: string;
+    promptAnswer?: string;
+    country?: string;
+    city?: string;
+    county?: string;
+    active?: boolean;
+  },
+) {
+  const age = Number(body.age);
+  if (!Number.isInteger(age) || age < 18 || age > 99) {
+    throw new HttpError(400, "Dating profiles must include an age of 18 or older");
+  }
+  const data = {
+    bio: (body.bio ?? user.bio ?? "").trim(),
+    age,
+    interests: JSON.stringify(normalizeInterests(body.interests)),
+    intentTags: JSON.stringify(normalizeIntentTags(body.intentTags)),
+    lookingFor: (body.lookingFor || "").trim(),
+    promptQuestion: (body.promptQuestion || "").trim(),
+    promptAnswer: (body.promptAnswer || "").trim(),
+    country: (body.country || user.country || "US").toUpperCase(),
+    city: (body.city || user.city || "").trim(),
+    county: (body.county || "").trim(),
+    active: body.active ?? true,
+    lastActiveAt: new Date(),
+  };
+  const profile = await prisma.datingProfile.upsert({
+    where: { userId: user.id },
+    update: data,
+    create: { userId: user.id, ...data },
+    include: profileInclude,
+  });
+  return serializeDatingProfile(profile, user.id);
+}
+
+export async function saveDatingPhoto(opts: {
+  user: User;
+  mimeType: string;
+  buffer: Buffer;
+  sfwConfirmed: boolean;
+}) {
+  if (!opts.sfwConfirmed) {
+    throw new HttpError(400, "Confirm that Dating photos are safe for work, with no nudity or explicit content");
+  }
+  const sniffed = sniffDatingImage(opts.buffer);
+  if (!sniffed) throw new HttpError(400, "Dating photos must be JPEG, PNG, or WebP images");
+  if (opts.buffer.length < 24) throw new HttpError(400, "Photo file is empty");
+  if (opts.buffer.length > DATING_PHOTO_MAX_BYTES) throw new HttpError(400, "Each photo must be under 4.5 MB");
+  const profile = await prisma.datingProfile.findUnique({
+    where: { userId: opts.user.id },
+    include: { photos: true },
+  });
+  if (!profile) throw new HttpError(400, "Create a Dating profile before uploading photos");
+  if (profile.photos.length >= DATING_PHOTO_LIMIT) {
+    throw new HttpError(400, "Dating profiles can include up to 6 photos");
+  }
+  const filePath = await storePhotoObject({
+    jobId: `dating-${profile.id}`,
+    mimeType: sniffed,
+    buffer: opts.buffer,
+  });
+  const photo = await prisma.datingPhoto.create({
+    data: {
+      profileId: profile.id,
+      mimeType: sniffed,
+      filePath,
+      sortOrder: profile.photos.length,
+      isPrimary: profile.photos.length === 0,
+    },
+  });
+  await touchDatingActivity(opts.user.id);
+  return photo;
+}
+
+export async function saveDatingDataUrl(user: User, dataUrl: string, sfwConfirmed: boolean) {
+  const match = DATA_URL.exec(dataUrl.trim());
+  if (!match) throw new HttpError(400, "Photos must be JPEG, PNG, or WebP data URLs");
+  const buffer = Buffer.from(match[2].replace(/\s/g, ""), "base64");
+  return saveDatingPhoto({ user, mimeType: match[1], buffer, sfwConfirmed });
+}
+
+export async function setPrimaryDatingPhoto(userId: string, photoId: string) {
+  const profile = await prisma.datingProfile.findUnique({ where: { userId }, include: { photos: true } });
+  if (!profile) throw new HttpError(404, "Dating profile not found");
+  const photo = profile.photos.find((item) => item.id === photoId);
+  if (!photo) throw new HttpError(404, "Photo not found");
+  await prisma.datingPhoto.updateMany({ where: { profileId: profile.id }, data: { isPrimary: false } });
+  await prisma.datingPhoto.update({ where: { id: photo.id }, data: { isPrimary: true } });
+}
+
+export async function deleteDatingPhoto(userId: string, photoId: string) {
+  const profile = await prisma.datingProfile.findUnique({ where: { userId }, include: { photos: true } });
+  if (!profile) throw new HttpError(404, "Dating profile not found");
+  const photo = profile.photos.find((item) => item.id === photoId);
+  if (!photo) throw new HttpError(404, "Photo not found");
+  await prisma.datingPhoto.delete({ where: { id: photo.id } });
+  await deleteStoredPhoto(photo.filePath);
+  if (photo.isPrimary) {
+    const next = await prisma.datingPhoto.findFirst({
+      where: { profileId: profile.id },
+      orderBy: { sortOrder: "asc" },
+    });
+    if (next) await prisma.datingPhoto.update({ where: { id: next.id }, data: { isPrimary: true } });
+  }
+}
+
+export async function recordDatingAction(
+  fromUser: User,
+  toUserId: string,
+  action: "interested" | "pass",
+  introNote = "",
+) {
+  if (fromUser.id === toUserId) throw new HttpError(400, "You cannot like or pass your own Dating profile");
+  if (await isDatingBlocked(fromUser.id, toUserId)) throw new HttpError(404, "Dating profile not found");
+  const target = await prisma.datingProfile.findUnique({
+    where: { userId: toUserId },
+    include: { user: true },
+  });
+  if (!target || !target.active || target.user.suspended) throw new HttpError(404, "Dating profile not found");
+  const note = action === "interested" ? normalizeIntroNote(introNote) : "";
+  const previous = await prisma.datingAction.findUnique({
+    where: { fromUserId_toUserId: { fromUserId: fromUser.id, toUserId } },
+  });
+  const saved = await prisma.datingAction.upsert({
+    where: { fromUserId_toUserId: { fromUserId: fromUser.id, toUserId } },
+    update: { action, introNote: note },
+    create: { fromUserId: fromUser.id, toUserId, action, introNote: note },
+  });
+  await touchDatingActivity(fromUser.id);
+  const reverse = await prisma.datingAction.findUnique({
+    where: { fromUserId_toUserId: { fromUserId: toUserId, toUserId: fromUser.id } },
+  });
+  const matched = action === "interested" && reverse?.action === "interested";
+  if (action === "interested" && previous?.action !== "interested") {
+    const icebreaker = note ? `Intro note: ${note}` : "";
+    await notifyUsers(
+      [target.user.email],
+      matched ? "You have a Dating match on Bunny" : "Someone is interested in your Dating profile",
+      [
+        matched
+          ? `${fromUser.name} is also interested in connecting on Bunny Dating.`
+          : `${fromUser.name} is interested in your Dating profile.`,
+        icebreaker,
+        "Open Bunny Dating to view the profile. Seeing who liked you is free.",
+        "Activate a Bunny membership ($0.99/mo + applicable tax) to message and connect.",
+        "This alert does not include phone numbers, email addresses, or other contact details.",
+      ].filter(Boolean).join("\n"),
+    );
+    if (matched) {
+      await notifyUsers(
+        [fromUser.email],
+        "You have a Dating match on Bunny",
+        [
+          `${target.user.name} is also interested in connecting on Bunny Dating.`,
+          reverse?.introNote ? `Their intro note: ${reverse.introNote}` : "",
+          "Activate a Bunny membership ($0.99/mo + applicable tax) to message and connect.",
+        ].filter(Boolean).join("\n"),
+      );
+    }
+  }
+  return { action: saved.action, matched, introNote: saved.introNote || null };
+}
+
+export async function rewindLastDatingPass(user: User) {
+  const lastPass = await prisma.datingAction.findFirst({
+    where: { fromUserId: user.id, action: "pass" },
+    orderBy: { updatedAt: "desc" },
+  });
+  if (!lastPass) throw new HttpError(400, "There is no recent pass to rewind");
+  await prisma.datingAction.delete({ where: { id: lastPass.id } });
+  await touchDatingActivity(user.id);
+  const profile = await getDatingProfileByUserId(lastPass.toUserId, user.id);
+  return { undoneUserId: lastPass.toUserId, profile };
+}
+
+export async function blockDatingProfile(blocker: User, blockedId: string) {
+  if (blocker.id === blockedId) throw new HttpError(400, "You cannot block your own Dating profile");
+  const target = await prisma.datingProfile.findUnique({ where: { userId: blockedId } });
+  if (!target) throw new HttpError(404, "Dating profile not found");
+  await prisma.datingBlock.upsert({
+    where: { blockerId_blockedId: { blockerId: blocker.id, blockedId } },
+    update: {},
+    create: { blockerId: blocker.id, blockedId },
+  });
+  await prisma.datingAction.upsert({
+    where: { fromUserId_toUserId: { fromUserId: blocker.id, toUserId: blockedId } },
+    update: { action: "pass", introNote: "" },
+    create: { fromUserId: blocker.id, toUserId: blockedId, action: "pass" },
+  });
+  return { blocked: true };
+}
+
+export async function reportDatingProfile(
+  reporter: User,
+  reportedId: string,
+  reason: string,
+  details: string,
+  block = false,
+) {
+  if (reporter.id === reportedId) throw new HttpError(400, "You cannot report your own Dating profile");
+  const target = await prisma.datingProfile.findUnique({ where: { userId: reportedId } });
+  if (!target) throw new HttpError(404, "Dating profile not found");
+  const report = await prisma.datingReport.create({
+    data: {
+      reporterId: reporter.id,
+      reportedId,
+      reason: reason.trim() || "safety",
+      details: details.trim(),
+    },
+  });
+  if (block) await blockDatingProfile(reporter, reportedId);
+  return report;
+}
+
+export async function listDatingLikes(userId: string) {
+  await touchDatingActivity(userId);
+  const hidden = await blockedUserIds(userId);
+  const likes = await prisma.datingAction.findMany({
+    where: { toUserId: userId, action: "interested" },
+    include: {
+      fromUser: {
+        include: {
+          datingProfile: { include: { user: { select: { name: true, verifiedBadge: true, suspended: true } }, photos: true } },
+        },
+      },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+  const profiles = [];
+  for (const like of likes) {
+    if (hidden.has(like.fromUserId)) continue;
+    if (like.fromUser.datingProfile?.active && !like.fromUser.suspended) {
+      profiles.push(await serializeDatingProfile(like.fromUser.datingProfile, userId, like.introNote || null));
+    }
+  }
+  return profiles;
+}
+
+export async function listDatingMatches(userId: string) {
+  await touchDatingActivity(userId);
+  const hidden = await blockedUserIds(userId);
+  const outgoing = await prisma.datingAction.findMany({
+    where: { fromUserId: userId, action: "interested" },
+    select: { toUserId: true, introNote: true },
+  });
+  const incoming = await prisma.datingAction.findMany({
+    where: {
+      toUserId: userId,
+      action: "interested",
+      fromUserId: { in: outgoing.map((item) => item.toUserId) },
+    },
+    include: {
+      fromUser: {
+        include: {
+          datingProfile: { include: { user: { select: { name: true, verifiedBadge: true, suspended: true } }, photos: true } },
+        },
+      },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+  const notes = new Map(outgoing.map((item) => [item.toUserId, item.introNote]));
+  const profiles = [];
+  for (const match of incoming) {
+    if (hidden.has(match.fromUserId)) continue;
+    if (match.fromUser.datingProfile?.active && !match.fromUser.suspended) {
+      profiles.push(
+        await serializeDatingProfile(
+          match.fromUser.datingProfile,
+          userId,
+          match.introNote || notes.get(match.fromUserId) || null,
+        ),
+      );
+    }
+  }
+  return profiles;
+}
+
+export async function removeDatingData(userId: string) {
+  const profile = await prisma.datingProfile.findUnique({
+    where: { userId },
+    include: { photos: true },
+  });
+  if (profile) {
+    for (const photo of profile.photos) {
+      await deleteStoredPhoto(photo.filePath);
+    }
+    await prisma.datingProfile.delete({ where: { id: profile.id } });
+  }
+  await prisma.datingAction.deleteMany({ where: { OR: [{ fromUserId: userId }, { toUserId: userId }] } });
+  await prisma.datingReport.deleteMany({ where: { OR: [{ reporterId: userId }, { reportedId: userId }] } });
+  await prisma.datingBlock.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
+}

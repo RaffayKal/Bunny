@@ -28,7 +28,15 @@ h1, h2, h3 { font-family: Fraunces, serif; margin: 0 0 0.4em; }
   padding: 16px 24px; border-bottom: 1px solid var(--line); background: rgba(255,255,255,0.94);
   position: sticky; top: 0; z-index: 10; backdrop-filter: blur(10px);
 }
+.brand-lockup { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: Fraunces, serif; font-size: 1.4rem; }
+.brand-tagline { color: var(--muted); font-weight: 700; font-size: 0.92rem; }
+.nav-dating {
+  background: var(--pink); color: white !important; border-radius: 999px;
+  padding: 8px 14px; font-weight: 700; line-height: 1;
+}
+.nav-dating.active, .nav-dating:hover { background: var(--pink-dark); color: white !important; }
+.nav-dating-text { font-weight: 700; }
 .brand-mark {
   width: 34px; height: 34px; border-radius: 10px; background: var(--pink); color: white;
   display: grid; place-items: center; font-weight: 700;
@@ -160,6 +168,68 @@ h1, h2, h3 { font-family: Fraunces, serif; margin: 0 0 0.4em; }
 .table th, .table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: pointer; font-weight: 700; padding: 0; }
 .hero-free-posting { font-weight: 700; font-size: 18px; }
+.page.dating-page { width: min(760px, calc(100% - 24px)); margin-top: 18px; }
+.dating-app { display: grid; gap: 14px; }
+.dating-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dating-kicker { margin: 0; color: var(--pink-dark); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.78rem; }
+.dating-note { margin: 0; }
+.dating-tabs, .dating-view-toggle {
+  display: flex; gap: 6px; padding: 4px; background: white; border: 1px solid var(--line); border-radius: 999px;
+}
+.dating-tabs button, .dating-view-toggle button {
+  flex: 1; border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 10px 12px; cursor: pointer; font-weight: 700;
+}
+.dating-tabs button.active, .dating-view-toggle button.active { background: #fdf2f8; color: var(--pink-dark); }
+.dating-filters { display: grid; grid-template-columns: 1fr 1fr 1fr auto auto; gap: 8px; align-items: center; }
+.dating-deck { display: grid; gap: 14px; justify-items: center; }
+.dating-deck-card, .dating-grid-card {
+  width: min(420px, 100%); background: white; border: 1px solid var(--line); border-radius: 28px; overflow: hidden; box-shadow: var(--shadow);
+}
+.dating-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.dating-grid-card { width: 100%; }
+.dating-grid-photo { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.dating-card-body { padding: 16px 18px 18px; display: grid; gap: 8px; }
+.dating-photo { position: relative; background: linear-gradient(180deg, #fff7fb, #fce7f3); min-height: 280px; touch-action: pan-y; user-select: none; }
+.dating-photo.tall { min-height: 520px; }
+.dating-photo img { width: 100%; height: 360px; object-fit: cover; display: block; }
+.dating-photo.tall img { height: 560px; }
+.dating-photo.empty { display: grid; place-items: center; color: var(--pink-dark); font-weight: 700; }
+.dating-photo-progress { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 4px; z-index: 2; }
+.dating-photo-progress span { flex: 1; height: 3px; border-radius: 999px; background: rgba(255,255,255,0.38); }
+.dating-photo-progress span.seen, .dating-photo-progress span.active { background: white; }
+.dating-photo-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); border: 0; width: 36px; height: 36px;
+  border-radius: 999px; background: rgba(255,255,255,0.78); color: var(--pink-dark); font-size: 1.4rem; cursor: pointer; backdrop-filter: blur(8px);
+}
+.dating-photo-nav.prev { left: 10px; }
+.dating-photo-nav.next { right: 10px; }
+.dating-frost {
+  position: absolute; left: 0; right: 0; bottom: 0; border: 0; text-align: left; cursor: pointer;
+  padding: 48px 18px 18px; color: white; background: linear-gradient(180deg, transparent, rgba(80, 16, 48, 0.72));
+  backdrop-filter: blur(10px);
+}
+.dating-deck-card { position: relative; }
+.dating-frost h2 { color: white; margin: 0; }
+.dating-frost p { margin: 6px 0; }
+.dating-frost-row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.dating-verified, .dating-intent {
+  display: inline-flex; border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 0.82rem;
+  background: rgba(255,255,255,0.9); color: var(--pink-dark);
+}
+.dating-fresh { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #d4d4d8; margin-right: 6px; }
+.dating-fresh.on { background: #22c55e; }
+.dating-expand-hint { display: block; margin-top: 6px; font-size: 0.82rem; opacity: 0.9; }
+.dating-details { padding: 16px 18px 18px; display: grid; gap: 8px; background: white; }
+.dating-dock { display: flex; gap: 12px; justify-content: center; }
+.dating-dock-btn {
+  width: 58px; height: 58px; border-radius: 999px; border: 1px solid var(--line); background: white;
+  color: var(--pink-dark); font-size: 1.4rem; cursor: pointer; box-shadow: var(--shadow);
+}
+.dating-dock-btn.like { background: var(--pink); color: white; border-color: var(--pink); }
+.dating-dock-btn.pass { color: #9f1239; }
+.dating-note-field { width: min(420px, 100%); }
+.dating-editor-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.dating-editor-photos img { width: 100%; height: 160px; object-fit: cover; border-radius: 12px; }
 .account-deleted-banner { margin: 12px auto 0; width: min(1120px, calc(100% - 32px)); }
 .assistant-fab {
   position: fixed; right: 18px; bottom: 18px; z-index: 30;
@@ -180,8 +250,10 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
 .table-wrap { overflow-x: auto; }
 .danger-zone { border-color: #f0c2bc; }
 @media (max-width: 860px) {
-  .hero, .filters { grid-template-columns: 1fr; }
+  .hero, .filters, .dating-filters { grid-template-columns: 1fr; }
   .topbar { align-items: flex-start; flex-direction: column; }
+  .dating-top { flex-direction: column; }
+  .nav-dating { display: inline-flex; }
 }
 @media (max-width: 640px) {
   input, select, textarea { font-size: 16px; }

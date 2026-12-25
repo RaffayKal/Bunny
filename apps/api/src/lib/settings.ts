@@ -121,13 +121,8 @@ export async function ensurePlatformDefaults() {
       });
     }
   }
-  await prisma.helperService.updateMany({
-    where: { category: "Dating & Social Companion" },
-    data: { category: "Social & Event Companion", title: "Social & Event Companion" },
-  });
-  await prisma.job.updateMany({
-    where: { category: "Dating & Social Companion" },
-    data: { category: "Social & Event Companion" },
+  await prisma.platformCategory.deleteMany({
+    where: { slug: { in: ["massage", "chiropractor", "companion"] } },
   });
   const defaults: Array<[string, string]> = [
     [SETTING_KEYS.membershipPriceCents, String(env.membershipPriceCents)],

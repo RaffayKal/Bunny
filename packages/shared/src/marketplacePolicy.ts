@@ -1,8 +1,11 @@
 export const CUSTOM_JOB_POLICY_NOTE =
-  "Custom jobs and custom services may include strictly non-sexual dating meetups, coffee or dinner dates, social introductions, social meetups, wedding or party plus-ones, event or activity companionship, legitimate non-sexual massage, chair massage, recovery, or wellness, and licensed chiropractic care. Massage and chiropractic helpers must follow local licensing rules where they apply.";
+  "Custom jobs and custom services may include strictly non-sexual dating meetups, coffee or dinner dates, and social introductions.";
 
 export const PROHIBITED_SERVICES_NOTE =
   "Adult, erotic, or sexual services and prostitution are prohibited in every Bunny category and custom job.";
+
+export const DATING_SFW_NOTE =
+  "Dating on Bunny is strictly non-sexual. Photos must be safe for work, with no nudity or explicit content.";
 
 export const MARKETPLACE_POLICY_NOTE = `${CUSTOM_JOB_POLICY_NOTE} ${PROHIBITED_SERVICES_NOTE}`;
 

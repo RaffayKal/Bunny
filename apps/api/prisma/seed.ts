@@ -111,6 +111,11 @@ async function main() {
   await prisma.message.deleteMany();
   await prisma.jobPhoto.deleteMany();
   await prisma.dispute.deleteMany();
+  await prisma.datingReport.deleteMany();
+  await prisma.datingBlock.deleteMany();
+  await prisma.datingAction.deleteMany();
+  await prisma.datingPhoto.deleteMany();
+  await prisma.datingProfile.deleteMany();
   await prisma.favorite.deleteMany();
   await prisma.jobPayment.deleteMany();
   await prisma.offer.deleteMany();
@@ -303,12 +308,10 @@ async function main() {
       { name: "Car Wash & Detailing", rateType: "flat", rateAmount: 55, experience: "Exterior wash and interior vacuum." },
       { name: "Grocery & Shopping Errands", rateType: "hourly", rateAmount: 28, experience: "Grocery and pharmacy runs." },
     ], "Capital One", "1212"),
-    helper("morgan@bunny.app", "Morgan Ellis", "US", "Austin", "78705", "Tutor, trainer, DJ, event helper, licensed non-sexual massage therapist, and chiropractor.", "Weeknights", "Study sessions, workouts, recovery massage, chiropractic adjustments, and small parties.", [
+    helper("morgan@bunny.app", "Morgan Ellis", "US", "Austin", "78705", "Tutor, trainer, DJ, and event helper.", "Weeknights", "Study sessions, workouts, and small parties.", [
       { name: "Tutoring & Homework Help", rateType: "hourly", rateAmount: 50, experience: "Math, writing, and test prep." },
       { name: "Event Setup & Staffing", rateType: "hourly", rateAmount: 30, experience: "Setup, serving, and cleanup." },
       { name: "Fitness & Personal Training", rateType: "hourly", rateAmount: 55, experience: "Strength and mobility sessions." },
-      { name: "Massage & Wellness", rateType: "hourly", rateAmount: 70, experience: "Licensed non-sexual chair and recovery massage." },
-      { name: "Chiropractor", rateType: "flat", rateAmount: 95, experience: "Licensed chiropractic adjustments and mobility checks." },
       { name: "Music / DJ & Entertainment", rateType: "flat", rateAmount: 180, experience: "Small parties and backyard sets." },
     ], "Wells Fargo", "5656"),
     helper("noah@bunny.app", "Noah Patel", "CA", "Toronto", "M5V 2B6", "Toronto tech helper, tutor, and courier around Queen West.", "Evenings", "Home office setup and downtown pickups.", [
@@ -449,9 +452,8 @@ async function main() {
       { name: "Tutoring & Homework Help", rateType: "hourly", rateAmount: 45, experience: "Primary school homework." },
       { name: "Fitness & Personal Training", rateType: "hourly", rateAmount: 60, experience: "Home workouts." },
     ], "OCBC", "7725"),
-    helper("amelia@bunny.app", "Amelia Grant", "AU", "Sydney", "2000", "Sydney helper for events, dating meetups, social companionship, pets, assistant tasks, and custom jobs.", "Weekends", "Harbour-side events, wedding plus-ones, casual dating meetups, and weekday errands.", [
+    helper("amelia@bunny.app", "Amelia Grant", "AU", "Sydney", "2000", "Sydney helper for events, dating meetups, pets, assistant tasks, and custom jobs.", "Weekends", "Harbour-side events, casual dating meetups, and weekday errands.", [
       { name: "Event Setup & Staffing", rateType: "hourly", rateAmount: 38, experience: "Setup and pack-down." },
-      { name: "Social & Event Companion", rateType: "hourly", rateAmount: 36, experience: "Wedding plus-ones, gallery nights, and strictly non-sexual social meetups." },
       { name: "Dating", rateType: "hourly", rateAmount: 34, experience: "Casual coffee or dinner dates and social introductions." },
       { name: "Pet Care & Dog Walking", rateType: "flat", rateAmount: 30, experience: "Park walks." },
       { name: "Virtual / Personal Assistant", rateType: "hourly", rateAmount: 36, experience: "Admin and waiting in line." },
@@ -904,54 +906,6 @@ async function main() {
     },
     {
       posterId: maya.id,
-      title: "Chair massage after a Saturday 10k",
-      description: "Need a licensed therapist for a 45-minute non-sexual chair massage and recovery stretch at home in Austin.",
-      category: "Massage & Wellness",
-      categoryGroup: "Care, Learning & Lifestyle",
-      country: "US",
-      city: "Austin",
-      county: "Travis County",
-      postalCode: "78704",
-      preferredDate: "2026-12-27",
-      preferredTime: "15:00",
-      budgetType: "flat",
-      budgetAmount: 80,
-      currency: "USD",
-    },
-    {
-      posterId: olivia.id,
-      title: "Wedding plus-one for a Saturday reception",
-      description: "Looking for a strictly non-sexual social companion to attend a friend's wedding reception in London as a plus-one.",
-      category: "Social & Event Companion",
-      categoryGroup: "Events & Creative",
-      country: "GB",
-      city: "London",
-      county: "Greater London",
-      postalCode: "SW1A 1AA",
-      preferredDate: "2026-12-28",
-      preferredTime: "17:00",
-      budgetType: "flat",
-      budgetAmount: 90,
-      currency: "GBP",
-    },
-    {
-      posterId: maya.id,
-      title: "Chiropractic adjustment for lower-back stiffness",
-      description: "Need a licensed chiropractor for a non-sexual adjustment and mobility check at a clinic or home visit in Austin.",
-      category: "Chiropractor",
-      categoryGroup: "Care, Learning & Lifestyle",
-      country: "US",
-      city: "Austin",
-      county: "Travis County",
-      postalCode: "78704",
-      preferredDate: "2026-12-29",
-      preferredTime: "10:00",
-      budgetType: "flat",
-      budgetAmount: 95,
-      currency: "USD",
-    },
-    {
-      posterId: maya.id,
       title: "Coffee date companion this Sunday",
       description: "Looking for a strictly non-sexual dating companion for a casual coffee meetup and conversation in Austin.",
       category: "Dating",
@@ -1036,6 +990,83 @@ async function main() {
       isPrimary: true,
     },
   });
+
+  const datingSeeds = [
+    {
+      email: "amelia@bunny.app",
+      age: 29,
+      bio: "Sydney local who likes harbour walks, live music, and easy Sunday coffee.",
+      interests: ["Coffee", "Live music", "Harbour walks"],
+      intentTags: ["Coffee / Casual Date", "Friends First"],
+      lookingFor: "Casual coffee or dinner dates and friendly social introductions.",
+      promptQuestion: "A perfect Sunday looks like",
+      promptAnswer: "A harbour walk, then coffee somewhere quiet.",
+      county: "City of Sydney",
+      colors: [[225, 29, 116], [236, 72, 153], [249, 168, 212]] as Array<[number, number, number]>,
+    },
+    {
+      email: "maya@bunny.app",
+      age: 31,
+      bio: "Austin homeowner who likes farmers markets, live music, and low-key first dates.",
+      interests: ["Farmers markets", "Tacos", "Live music"],
+      intentTags: ["Coffee / Casual Date", "Activity Date"],
+      lookingFor: "Casual dating meetups and coffee conversations.",
+      promptQuestion: "Ask me about",
+      promptAnswer: "The best breakfast taco within walking distance.",
+      county: "Travis County",
+      colors: [[190, 24, 93], [244, 114, 182], [253, 242, 248]] as Array<[number, number, number]>,
+    },
+    {
+      email: "lea@bunny.app",
+      age: 27,
+      bio: "Paris translator who likes galleries, bookshops, and evening walks.",
+      interests: ["Galleries", "Books", "Evening walks"],
+      intentTags: ["Long-Term Dating", "Friends First"],
+      lookingFor: "Social introductions and relaxed dinner dates.",
+      promptQuestion: "I geek out about",
+      promptAnswer: "Tiny bookshops and neighborhood galleries.",
+      county: "Paris",
+      colors: [[157, 23, 77], [251, 113, 133], [255, 241, 242]] as Array<[number, number, number]>,
+    },
+  ];
+  for (const item of datingSeeds) {
+    const person = [...createdHelpers, ...createdHirers].find((entry) => entry.email === item.email);
+    if (!person) continue;
+    const profile = await prisma.datingProfile.create({
+      data: {
+        userId: person.id,
+        bio: item.bio,
+        age: item.age,
+        interests: JSON.stringify(item.interests),
+        intentTags: JSON.stringify(item.intentTags),
+        lookingFor: item.lookingFor,
+        lastActiveAt: new Date(),
+        promptQuestion: item.promptQuestion,
+        promptAnswer: item.promptAnswer,
+        country: person.country,
+        city: person.city,
+        county: item.county,
+        active: true,
+      },
+    });
+    for (const [index, rgb] of item.colors.entries()) {
+      const filePath = await storePhotoObject({
+        jobId: `dating-${profile.id}`,
+        mimeType: "image/png",
+        buffer: solidPng(640, 800, rgb, 28),
+      });
+      await prisma.datingPhoto.create({
+        data: {
+          profileId: profile.id,
+          mimeType: "image/png",
+          filePath,
+          sortOrder: index,
+          isPrimary: index === 0,
+        },
+      });
+    }
+  }
+  await prisma.user.update({ where: { email: "amelia@bunny.app" }, data: { verifiedBadge: true } });
 
   await prisma.user.updateMany({ data: { emailVerified: true, emailVerifiedAt: new Date() } });
   await ensurePlatformDefaults();

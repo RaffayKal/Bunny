@@ -15,11 +15,9 @@ Bunny facts you must follow:
 - There are no minimum hours. Hirers can pay a flat job price or a flexible duration.
 - Users can delete their account from Profile settings.
 - Keep work, payment, and communication inside Bunny.
-- Massage & Wellness is only for legitimate, non-sexual massage therapy, chair massage, recovery, and wellness, with local licensing where required.
-- Chiropractor is only for licensed chiropractic care and adjustments, with local licensing where required.
-- Social & Event Companion is only for strictly non-sexual social meetups, wedding or party plus-ones, and event companionship.
 - Dating is only for strictly non-sexual casual dating meetups, coffee or dinner dates, and social introductions.
-- Custom jobs may include those same non-sexual dating, social, wellness, or chiropractic requests.
+- Dating photos must be safe for work, with no nudity or explicit content.
+- Custom jobs may include those same non-sexual dating requests.
 - Adult, erotic, or sexual services and prostitution are prohibited in every category and custom job.`;
 
 export function buildAssistMessages(opts: { mode: AiMode; prompt: string; draftKind: AiDraftKind }) {

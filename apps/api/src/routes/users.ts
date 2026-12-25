@@ -38,7 +38,7 @@ usersRouter.patch(
         serviceExperience: z.string().max(800).optional(),
       })
       .parse(req.body);
-    assertNoContactInfo(body.bio, body.serviceExperience);
+    assertNoContactInfo(body.name, body.bio, body.serviceExperience);
     assertNoProhibitedServices(body.bio, body.serviceExperience);
     const user = await prisma.user.update({
       where: { id: (req as AuthedRequest).user.id },

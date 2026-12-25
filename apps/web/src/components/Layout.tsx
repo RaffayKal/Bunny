@@ -37,14 +37,19 @@ export function Layout() {
     <div className="shell">
       {banner ? <div className="banner">{banner}</div> : null}
       <header className="topbar">
-        <NavLink to="/" className="brand">
-          <span className="brand-mark">B</span>
-          Bunny
-        </NavLink>
+        <div className="brand-lockup">
+          <NavLink to="/" className="brand">
+            <span className="brand-mark">B</span>
+            Bunny
+          </NavLink>
+          <span className="brand-tagline">Jobs & Dating</span>
+          <NavLink to="/dating" className="nav-dating">Dating</NavLink>
+        </div>
         <nav className="nav">
           <NavLink to="/">
             Categories{alertCount > 0 ? <span className="badge warn" style={{ marginLeft: 6 }}>{alertCount}</span> : null}
           </NavLink>
+          <NavLink to="/dating" className="nav-dating-text">Dating</NavLink>
           <NavLink to="/job-board">
             Job Board{jobAlertCount > 0 ? <span className="badge warn" style={{ marginLeft: 6 }}>{jobAlertCount}</span> : null}
           </NavLink>
@@ -84,11 +89,11 @@ export function Layout() {
         </nav>
       </header>
       {accountDeleted ? <div className="notice account-deleted-banner">Your Bunny account was deleted.</div> : null}
-      <main className="page">
+      <main className={location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? "page dating-page" : "page"}>
         <Outlet />
       </main>
       <footer className="footer">
-        Bunny · {priceUsdWithTax} membership · Local helpers for everyday jobs
+        Bunny · {priceUsdWithTax} membership · Local jobs, helpers, and Dating
         <div>
           <Link to="/terms">Terms</Link>
           <Link to="/guidelines">Guidelines</Link>

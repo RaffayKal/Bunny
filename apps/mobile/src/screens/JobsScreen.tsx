@@ -59,10 +59,13 @@ export function JobsScreen({ navigation }: { navigation: any }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: "#FFF5F8" }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <Text style={ui.title}>Categories</Text>
+      <Text style={ui.title}>Local jobs, helpers, and Dating</Text>
       {accountDeleted ? <Text style={ui.muted}>Your Bunny account was deleted.</Text> : null}
       {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
-      <Text style={{ fontWeight: "700" }}>Join and post jobs or services for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.</Text>
+      <Text style={{ fontWeight: "700" }}>Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.</Text>
+      <Pressable style={ui.btn} onPress={() => navigation.navigate("Dating")}>
+        <Text style={ui.btnText}>Open Dating</Text>
+      </Pressable>
       <Pressable style={ui.btn} onPress={() => navigation.navigate("Custom")}>
         <Text style={ui.btnText}>Custom Requests</Text>
       </Pressable>
@@ -104,7 +107,7 @@ export function JobsScreen({ navigation }: { navigation: any }) {
             <Pressable
               key={item.slug}
               style={ui.card}
-              onPress={() => navigation.navigate("Category", { slug: item.slug, country, city })}
+              onPress={() => navigation.navigate(item.slug === "dating" ? "Dating" : "Category", { slug: item.slug, country, city })}
             >
               <Text style={{ fontSize: 24 }}>{item.icon}</Text>
               <Text style={ui.h2}>{item.name}</Text>

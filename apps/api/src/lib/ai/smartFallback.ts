@@ -11,9 +11,6 @@ const PRICE_BY_SLUG: Record<string, number> = {
   grocery: 35,
   "pet-care": 30,
   tech: 65,
-  massage: 80,
-  chiropractor: 90,
-  companion: 45,
   dating: 40,
 };
 

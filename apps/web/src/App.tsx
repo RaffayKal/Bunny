@@ -18,12 +18,22 @@ import { CustomRequestFormPage } from "./pages/CustomRequestFormPage";
 import { CustomRequestDetailPage } from "./pages/CustomRequestDetailPage";
 import { FavoritesPage } from "./pages/FavoritesPage";
 import { JobBoardPage } from "./pages/JobBoardPage";
+import { DatingPage, DatingProfilePage } from "./pages/DatingPage";
+import { useParams } from "react-router-dom";
+
+function DatingProfileRoute() {
+  const { userId } = useParams();
+  return <DatingProfilePage userId={userId || ""} />;
+}
 
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/dating" element={<DatingPage />} />
+        <Route path="/dating/:userId" element={<DatingProfileRoute />} />
+        <Route path="/categories/dating" element={<DatingPage />} />
         <Route path="/categories/:slug" element={<CategoryPage />} />
         <Route path="/helpers/:id" element={<HelperPage />} />
         <Route path="/jobs/:id" element={<JobDetailPage />} />

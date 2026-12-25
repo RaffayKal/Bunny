@@ -24,6 +24,7 @@ import { CustomRequestDetailScreen } from "./src/screens/CustomRequestDetailScre
 import { PostCustomRequestScreen } from "./src/screens/PostCustomRequestScreen";
 import { FavoritesScreen } from "./src/screens/FavoritesScreen";
 import { JobBoardScreen } from "./src/screens/JobBoardScreen";
+import { DatingScreen } from "./src/screens/DatingScreen";
 import { useAvailabilityAlerts } from "./src/screens/AvailabilityAlerts";
 import { BunnyAssistant } from "./src/screens/BunnyAssistant";
 import { navigationRef } from "./src/lib/navigation";
@@ -44,7 +45,8 @@ function Tabs() {
         tabBarStyle: { backgroundColor: colors.card },
       }}
     >
-      <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
+      <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny · Jobs & Dating", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
+      <Tab.Screen name="DatingTab" component={DatingScreen} options={{ title: "Dating" }} />
       <Tab.Screen name="JobBoard" component={JobBoardScreen} options={{ title: "Job Board", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
       <Tab.Screen name="Custom" component={CustomRequestsScreen} options={{ title: "Custom Requests", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
       <Tab.Screen name="Member" component={MembershipScreen} options={{ title: "Membership" }} />
@@ -89,6 +91,7 @@ function Root() {
     <Stack.Navigator screenOptions={{ headerStyle: { backgroundColor: colors.paper } }}>
       <Stack.Screen name="Home" component={Tabs} options={{ headerShown: false }} />
       <Stack.Screen name="Category" component={CategoryScreen} options={{ title: "Helpers" }} />
+      <Stack.Screen name="Dating" component={DatingScreen} options={{ title: "Dating" }} />
       <Stack.Screen name="Helper" component={HelperScreen} options={{ title: "Book Helper" }} />
       <Stack.Screen name="JobDetail" component={JobDetailScreen} options={{ title: "Booking" }} />
       <Stack.Screen name="MyJobs" component={MyJobsScreen} options={{ title: "My bookings" }} />
