@@ -148,7 +148,7 @@ export function CustomRequestDetailPage() {
                     </button>
                   ) : (
                     <Link className="btn" to={withReturnTo("/membership", `/custom-requests/${request.id}`)}>
-                      Become a Bunny Member ($0.99/mo + taxes & legal fees) to hire this helper
+                      Activate membership ($0.99/mo + applicable tax) to message and hire this helper
                     </Link>
                   )}
                   <button
@@ -170,16 +170,36 @@ export function CustomRequestDetailPage() {
         <form className="card" onSubmit={(e) => void onOffer(e)}>
           <h2>Send an offer</h2>
           {!user && <p className="notice">Sign in as an active-member helper to offer. <Link to="/login">Sign in</Link></p>}
-          {user && !user.membershipActive && <p className="notice">An active membership is required. <Link to="/membership">See membership</Link></p>}
+          {user && !user.membershipActive && (
+            <div className="notice">
+              <p>You can tell the hirer you are available without a membership. Messaging and sending a custom offer require membership ($0.99/mo + applicable tax).</p>
+              <div className="row">
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => guarded(async () => {
+                    await api(`/api/custom-requests/${request.id}/available`, { method: "POST" });
+                  })}
+                >
+                  I'm available for this job
+                </button>
+                <Link className="btn secondary" to="/membership">See membership</Link>
+              </div>
+            </div>
+          )}
           {user && user.membershipActive && !user.offerServices && (
             <p className="notice">Turn on Offer Services in your profile before sending an offer. <Link to="/profile">Open profile</Link></p>
           )}
           {myOffer && <p className="notice">Your current offer: {myOffer.status} · {formatMoney(myOffer.proposedAmount || 0, request.currency)}</p>}
-          <label className="field">Short note<textarea required minLength={8} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
-          <ContactInfoWarning values={[message, rateNote]} />
-          <label className="field">Proposed rate<input type="number" min={1} step="0.01" required value={proposedAmount} onChange={(e) => setProposedAmount(Number(e.target.value))} /></label>
-          <label className="field">Rate note<input value={rateNote} onChange={(e) => setRateNote(e.target.value)} placeholder="Optional, e.g. includes travel" /></label>
-          <button className="btn" type="submit">{myOffer ? "Update offer" : "Send offer"}</button>
+          {user?.membershipActive ? (
+            <>
+              <label className="field">Short note<textarea required minLength={8} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+              <ContactInfoWarning values={[message, rateNote]} />
+              <label className="field">Proposed rate<input type="number" min={1} step="0.01" required value={proposedAmount} onChange={(e) => setProposedAmount(Number(e.target.value))} /></label>
+              <label className="field">Rate note<input value={rateNote} onChange={(e) => setRateNote(e.target.value)} placeholder="Optional, e.g. includes travel" /></label>
+              <button className="btn" type="submit">{myOffer ? "Update offer" : "Send offer"}</button>
+            </>
+          ) : null}
         </form>
       )}
     </div>

@@ -21,9 +21,9 @@
   },
   "vars": {
     "NODE_ENV": "production",
-    "APP_URL": "https://bunny-web-dgc.pages.dev",
-    "API_URL": "https://bunny-api.kaleemraffay.workers.dev",
-    "ALLOWED_ORIGINS": "https://bunny-web-dgc.pages.dev",
+    "APP_URL": "https://playbunny.app",
+    "API_URL": "https://api.playbunny.app",
+    "ALLOWED_ORIGINS": "https://playbunny.app,https://www.playbunny.app,https://bunny-web-dgc.pages.dev",
     "DEMO_MEMBERSHIP": "false",
     "ALLOW_DEMO_SEED": "false",
     "MEMBERSHIP_PRICE_CENTS": "99",
@@ -31,7 +31,9 @@
     "STRIPE_PRICE_ID": "price_1UqLYxRtVH6lDm1ardmAZLaA",
     "EMAIL_PROVIDER": "resend",
     "EMAIL_FROM": "Bunny <noreply@bunny.app>",
-    "R2_BUCKET_NAME": "bunny-uploads"
+    "R2_BUCKET_NAME": "bunny-uploads",
+    "BUNNY_AI_PROJECT_TYPE": "underground",
+    "BUNNY_AI_STEALTH": "true"
   },
   "d1_databases": [
     {
@@ -46,5 +48,8 @@
       "binding": "UPLOADS",
       "bucket_name": "bunny-uploads"
     }
-  ]
+  ],
+  "ai": {
+    "binding": "AI"
+  }
 }

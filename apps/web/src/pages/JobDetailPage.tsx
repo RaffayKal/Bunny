@@ -52,6 +52,7 @@ export function JobDetailPage() {
   const [issueFiles, setIssueFiles] = useState<FileList | null>(null);
 
   async function load() {
+    if (!user) return;
     const data = await api<{
       job: JobSummary;
       reviews: ReviewDto[];
@@ -64,7 +65,7 @@ export function JobDetailPage() {
     setPayment(data.payment);
     setPhotos(data.photos || []);
     setDispute(data.dispute);
-    if (user?.membershipActive) {
+    if (user.membershipActive) {
       try {
         const chatData = await api<{ messages: MessageDto[] }>(`/api/jobs/${id}/messages`);
         setMessages(chatData.messages);
@@ -75,10 +76,22 @@ export function JobDetailPage() {
   }
 
   useEffect(() => {
+    if (!user) {
+      setJob(null);
+      setError("Sign in to view this booking");
+      return;
+    }
     void load().catch((err) => setError(err.message));
   }, [id, user?.id]);
 
-  if (!job) return <p>{error || "Loading booking…"}</p>;
+  if (!job) {
+    return (
+      <div className="card">
+        <p>{error || "Loading booking…"}</p>
+        {!user ? <Link className="btn" to="/login">Sign in</Link> : null}
+      </div>
+    );
+  }
 
   const isPoster = user?.id === job.poster.id;
   const isHelper = user?.id === job.hiredHelper?.id;
@@ -129,11 +142,21 @@ export function JobDetailPage() {
           <div>$0 Bunny service fee — covered by your {priceMo} membership</div>
           <div className="muted">{NO_MINIMUM_HOURS_NOTE}</div>
         </div>
+        {isHelper && job.status === "pending_acceptance" && !user?.membershipActive && (
+          <p className="notice">
+            A hirer wants to hire you. Activate a {priceLabel} + applicable tax membership to message and accept this job.{" "}
+            <Link to="/membership">Activate membership</Link>
+          </p>
+        )}
         {isHelper && job.status === "pending_acceptance" && (
           <div className="row">
-            <button className="btn" onClick={() => guarded(async () => { await api(`/api/jobs/${job.id}/accept`, { method: "POST" }); })}>
-              Accept booking
-            </button>
+            {user?.membershipActive ? (
+              <button className="btn" onClick={() => guarded(async () => { await api(`/api/jobs/${job.id}/accept`, { method: "POST" }); })}>
+                Accept booking
+              </button>
+            ) : (
+              <Link className="btn" to="/membership">Activate membership to accept</Link>
+            )}
             <button className="btn danger" onClick={() => guarded(async () => { await api(`/api/jobs/${job.id}/decline`, { method: "POST" }); })}>
               Decline
             </button>
@@ -261,7 +284,7 @@ export function JobDetailPage() {
         <div className="card">
           <h2>Messages</h2>
           {!user.membershipActive ? (
-            <p className="notice">Messaging requires an active {priceLabel} membership. <Link to="/membership">Upgrade</Link></p>
+            <p className="notice">Activate a {priceLabel} + applicable tax membership to message other users. <Link to="/membership">Upgrade</Link></p>
           ) : (
             <>
               <div className="chat">

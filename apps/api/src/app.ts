@@ -14,6 +14,8 @@ import { webhooksRouter } from "./routes/webhooks.js";
 import { favoritesRouter } from "./routes/favorites.js";
 import { photosRouter } from "./routes/photos.js";
 import { verificationRouter } from "./routes/verification.js";
+import { notificationsRouter } from "./routes/notifications.js";
+import { aiRouter } from "./routes/ai.js";
 import { errorHandler, HttpError } from "./lib/http.js";
 import { CATEGORY_GROUPS, COUNTRIES, CURRENCIES, formatMembershipPriceWithTax } from "@bunny/shared";
 import { getPublicSettings } from "./lib/settings.js";
@@ -27,11 +29,17 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: "cross-origin" },
     }),
   );
+  app.use((_req, res, next) => {
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+    next();
+  });
   app.use(
     cors({
       origin(origin, callback) {
         if (
           !origin ||
+          origin === "https://playbunny.app" ||
+          origin === "https://www.playbunny.app" ||
           origin === "https://bunny-web-dgc.pages.dev" ||
           env.allowedOrigins.includes(origin) ||
           env.nodeEnv !== "production"
@@ -44,6 +52,20 @@ export function createApp() {
       credentials: true,
     }),
   );
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (
+      origin &&
+      (origin === "https://playbunny.app" ||
+        origin === "https://www.playbunny.app" ||
+        origin === "https://bunny-web-dgc.pages.dev" ||
+        env.allowedOrigins.includes(origin) ||
+        env.nodeEnv !== "production")
+    ) {
+      res.setHeader("Vary", "Origin");
+    }
+    next();
+  });
   app.use("/api/webhooks", express.raw({ type: "application/json" }), webhooksRouter);
   app.use(express.json({ limit: "8mb" }));
 
@@ -81,6 +103,12 @@ export function createApp() {
   app.use("/api/favorites", favoritesRouter);
   app.use("/api/photos", photosRouter);
   app.use("/api/verification", verificationRouter);
+  app.use("/api/notifications", notificationsRouter);
+  app.use("/api/ai", aiRouter);
+
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: "Not found" });
+  });
 
   app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (err instanceof ZodError) {

@@ -10,7 +10,8 @@ import { authRateLimit, passwordResetRateLimit, signupRateLimit } from "../lib/r
 import { getAllowNewSignups } from "../lib/settings.js";
 import { consumeAuthToken, issueAuthToken } from "../lib/tokens.js";
 import { toSessionUser } from "../lib/users.js";
-import { requireAuth, signToken, type AuthedRequest } from "../middleware/auth.js";
+import { requireAuth, requireAuthAllowSuspended, signToken, type AuthedRequest } from "../middleware/auth.js";
+import { ACCOUNT_DELETE_CONFIRMATION, deleteUserAccount } from "../lib/accountDeletion.js";
 
 export const authRouter = Router();
 
@@ -79,6 +80,9 @@ authRouter.post(
     const body = z.object({ email: z.string().email(), password: z.string().min(1) }).parse(req.body);
     const user = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
     if (!user || !(await bcrypt.compare(body.password, user.passwordHash))) {
+      throw new HttpError(401, "Email or password is incorrect");
+    }
+    if (user.email.endsWith("@deleted.bunny.invalid")) {
       throw new HttpError(401, "Email or password is incorrect");
     }
     if (user.suspended) {
@@ -176,5 +180,28 @@ authRouter.post(
       data: { passwordHash: await bcrypt.hash(body.password, 10) },
     });
     res.json({ ok: true });
+  }),
+);
+
+authRouter.post(
+  "/delete-account",
+  requireAuthAllowSuspended,
+  authRateLimit,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        password: z.string().min(1),
+        confirmation: z.string().optional(),
+      })
+      .parse(req.body);
+    if (body.confirmation !== ACCOUNT_DELETE_CONFIRMATION) {
+      throw new HttpError(400, "Type DELETE to confirm account deletion", "DELETE_CONFIRMATION_REQUIRED");
+    }
+    if (!(await bcrypt.compare(body.password, user.passwordHash))) {
+      throw new HttpError(401, "Email or password is incorrect");
+    }
+    const result = await deleteUserAccount(user);
+    res.json({ ok: true, deleted: true, mode: result.mode });
   }),
 );

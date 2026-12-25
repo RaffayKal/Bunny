@@ -52,6 +52,7 @@ describe("Bunny API", () => {
     await prisma.message.deleteMany();
     await prisma.jobPhoto.deleteMany();
     await prisma.dispute.deleteMany();
+    await prisma.hireInterest.deleteMany();
     await prisma.favorite.deleteMany();
     await prisma.jobPayment.deleteMany();
     await prisma.offer.deleteMany();
@@ -1593,5 +1594,267 @@ describe("Bunny API", () => {
       });
     expect(hourlyNoHours.status).toBe(201);
     expect(hourlyNoHours.body.request.hours).toBeNull();
+  });
+
+  it("deletes a clean account and blocks unsafe or unconfirmed deletions", async () => {
+    const clean = await signup("delete-clean@example.com", "Delete Clean");
+    const wrongPassword = await request(app)
+      .post("/api/auth/delete-account")
+      .set("Authorization", `Bearer ${clean.token}`)
+      .send({ password: "wrong-password", confirmation: "DELETE" });
+    expect([400, 401]).toContain(wrongPassword.status);
+
+    const missingConfirm = await request(app)
+      .post("/api/auth/delete-account")
+      .set("Authorization", `Bearer ${clean.token}`)
+      .send({ password: "password123" });
+    expect(missingConfirm.status).toBe(400);
+
+    const admin = await signup("delete-admin@example.com", "Delete Admin");
+    await prisma.user.update({ where: { id: admin.user.id }, data: { isAdmin: true } });
+    const adminDelete = await request(app)
+      .post("/api/auth/delete-account")
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ password: "password123", confirmation: "DELETE" });
+    expect(adminDelete.status).toBe(409);
+
+    const hirer = await signup("delete-hirer@example.com", "Delete Hirer");
+    const helper = await signup("delete-helper@example.com", "Delete Helper");
+    await activate(hirer.token);
+    await activate(helper.token);
+    await request(app)
+      .patch("/api/users/me/services")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        offerServices: true,
+        services: [{ category: "Handyman & Repairs", rateType: "flat", rateAmount: 40 }],
+      });
+    await request(app)
+      .post("/api/payments/methods/demo")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({ type: "card" });
+    await request(app)
+      .post("/api/payments/payouts/demo")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ bankNickname: "Demo" });
+    const booking = await request(app)
+      .post("/api/bookings")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        helperId: helper.user.id,
+        category: "Handyman & Repairs",
+        description: "Need a shelf hung in the hallway this afternoon.",
+        city: "Austin",
+        postalCode: "78704",
+        agreedAmount: 40,
+      });
+    expect(booking.status).toBe(201);
+
+    const activeJobDelete = await request(app)
+      .post("/api/auth/delete-account")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({ password: "password123", confirmation: "DELETE" });
+    expect(activeJobDelete.status).toBe(409);
+
+    await prisma.job.update({ where: { id: booking.body.job.id }, data: { status: "disputed" } });
+    await prisma.dispute.create({
+      data: {
+        jobId: booking.body.job.id,
+        hirerId: hirer.user.id,
+        reason: "incomplete_work",
+        details: "The shelf is still not level.",
+        status: "open",
+      },
+    });
+    const disputeDelete = await request(app)
+      .post("/api/auth/delete-account")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ password: "password123", confirmation: "DELETE" });
+    expect(disputeDelete.status).toBe(409);
+
+    const deleted = await request(app)
+      .post("/api/auth/delete-account")
+      .set("Authorization", `Bearer ${clean.token}`)
+      .send({ password: "password123", confirmation: "DELETE" });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.ok).toBe(true);
+
+    const staleSession = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${clean.token}`);
+    expect(staleSession.status).toBe(401);
+
+    const signin = await request(app)
+      .post("/api/auth/signin")
+      .send({ email: "delete-clean@example.com", password: "password123" });
+    expect(signin.status).toBe(401);
+  });
+
+  it("blocks non-members from messaging and lets members chat", async () => {
+    const hirer = await signup("chat-free-hirer@example.com", "Chat Free Hirer");
+    const helper = await signup("chat-member-helper@example.com", "Chat Member Helper");
+    await activate(helper.token);
+    await request(app)
+      .patch("/api/users/me/services")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        offerServices: true,
+        services: [{ category: "Moving & Heavy Lifting", rateType: "hourly", rateAmount: 35 }],
+      });
+
+    const created = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Need moving help",
+        description: "Move two boxes from the porch into the living room.",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 40,
+      });
+    expect(created.status).toBe(201);
+
+    const offer = await request(app)
+      .post(`/api/custom-requests/${created.body.request.id}/offers`)
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ message: "I can move the boxes this afternoon.", proposedAmount: 40 });
+    expect(offer.status).toBe(201);
+
+    const visibleOffers = await request(app)
+      .get(`/api/custom-requests/${created.body.request.id}`)
+      .set("Authorization", `Bearer ${hirer.token}`);
+    expect(visibleOffers.status).toBe(200);
+    expect(visibleOffers.body.offers.length).toBeGreaterThan(0);
+
+    const blocked = await request(app)
+      .post(`/api/jobs/${created.body.request.id}/messages`)
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({ body: "Can you come by after 3?" });
+    expect(blocked.status).toBe(402);
+    expect(blocked.body.code).toBe("MEMBERSHIP_REQUIRED");
+    expect(blocked.body.error).toMatch(/Activate a Bunny membership/i);
+
+    await activate(hirer.token);
+    const sent = await request(app)
+      .post(`/api/jobs/${created.body.request.id}/messages`)
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({ body: "Can you come by after 3?" });
+    expect(sent.status).toBe(201);
+    expect(sent.body.message.body).toBe("Can you come by after 3?");
+  });
+
+  it("notifies free hirers and workers of availability without unlocking messaging or hiring", async () => {
+    const { sentEmails } = await import("../src/lib/email.ts");
+    sentEmails.length = 0;
+
+    const hirer = await signup("notify-free-hirer@example.com", "Notify Free Hirer");
+    const helper = await signup("notify-free-helper@example.com", "Notify Free Helper");
+    await request(app)
+      .patch("/api/users/me/services")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        offerServices: true,
+        services: [{ category: "Moving & Heavy Lifting", rateType: "hourly", rateAmount: 35 }],
+      });
+
+    const posted = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Need moving help",
+        description: "Move two boxes from the porch into the living room.",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 40,
+      });
+    expect(posted.status).toBe(201);
+
+    const available = await request(app)
+      .post(`/api/custom-requests/${posted.body.request.id}/available`)
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(available.status).toBe(201);
+    expect(available.body.offer.message).toBe("Available for this job.");
+
+    const hirerNotes = await request(app)
+      .get("/api/notifications")
+      .set("Authorization", `Bearer ${hirer.token}`);
+    expect(hirerNotes.status).toBe(200);
+    expect(hirerNotes.body.count).toBeGreaterThan(0);
+    expect(hirerNotes.body.items.some((item: { type: string }) => item.type === "offer")).toBe(true);
+    expect(JSON.stringify(hirerNotes.body)).not.toMatch(/notify-free-helper@example.com|password123/);
+    expect(sentEmails.some((item) => item.to === "notify-free-hirer@example.com" && /available/i.test(item.subject))).toBe(true);
+
+    const viewed = await request(app)
+      .get(`/api/custom-requests/${posted.body.request.id}`)
+      .set("Authorization", `Bearer ${hirer.token}`);
+    expect(viewed.status).toBe(200);
+    expect(viewed.body.offers).toHaveLength(1);
+
+    const blockedMessage = await request(app)
+      .post(`/api/jobs/${posted.body.request.id}/messages`)
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({ body: "Can you come by after 3?" });
+    expect(blockedMessage.status).toBe(402);
+
+    const blockedAccept = await request(app)
+      .post(`/api/custom-requests/${posted.body.request.id}/offers/${available.body.offer.id}/accept`)
+      .set("Authorization", `Bearer ${hirer.token}`);
+    expect(blockedAccept.status).toBe(402);
+
+    const interest = await request(app)
+      .post("/api/bookings")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        helperId: helper.user.id,
+        category: "Moving & Heavy Lifting",
+        description: "Need help moving a sofa this weekend.",
+        city: "Austin",
+        postalCode: "78704",
+      });
+    expect(interest.status).toBe(402);
+    expect(interest.body.code).toBe("MEMBERSHIP_REQUIRED");
+    expect(interest.body.interestRecorded).toBe(true);
+
+    const helperNotes = await request(app)
+      .get("/api/notifications")
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(helperNotes.status).toBe(200);
+    expect(helperNotes.body.items.some((item: { type: string }) => item.type === "hire_interest")).toBe(true);
+    expect(JSON.stringify(helperNotes.body)).not.toMatch(/notify-free-hirer@example.com/);
+    expect(sentEmails.some((item) => item.to === "notify-free-helper@example.com" && /interested/i.test(item.subject))).toBe(true);
+
+    await activate(hirer.token);
+    const hired = await request(app)
+      .post(`/api/custom-requests/${posted.body.request.id}/offers/${available.body.offer.id}/accept`)
+      .set("Authorization", `Bearer ${hirer.token}`);
+    expect(hired.status).toBe(200);
+    expect(hired.body.job.status).toBe("pending_acceptance");
+
+    const helperAfterHire = await request(app)
+      .get("/api/notifications")
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(helperAfterHire.body.items.some((item: { type: string }) => item.type === "booking_request")).toBe(true);
+
+    const blockedHelperAccept = await request(app)
+      .post(`/api/jobs/${hired.body.job.id}/accept`)
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(blockedHelperAccept.status).toBe(402);
+
+    const blockedHelperMessage = await request(app)
+      .post(`/api/jobs/${hired.body.job.id}/messages`)
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ body: "I can start at 3." });
+    expect(blockedHelperMessage.status).toBe(402);
+
+    await activate(helper.token);
+    const accepted = await request(app)
+      .post(`/api/jobs/${hired.body.job.id}/accept`)
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.job.status).toBe("hired");
   });
 });

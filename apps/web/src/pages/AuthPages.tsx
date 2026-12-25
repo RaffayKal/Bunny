@@ -12,6 +12,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const returnTo = params.get("returnTo") || readReturnTo();
+  const showDemoAccounts = import.meta.env.DEV;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -27,10 +28,10 @@ export function LoginPage() {
   return (
     <form className="card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
       <h1>Sign in</h1>
-      <p className="muted">Demo accounts use password123. Try maya@bunny.app, emma@bunny.app, naledi@bunny.app, or admin@bunny.app.</p>
+      {showDemoAccounts ? <p className="muted">Demo accounts use password123. Try maya@bunny.app, emma@bunny.app, naledi@bunny.app, or admin@bunny.app.</p> : null}
       {error && <div className="error">{error}</div>}
-      <label className="field">Email<input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="maya@bunny.app" autoComplete="username" /></label>
-      <label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password123" autoComplete="current-password" /></label>
+      <label className="field">Email<input value={email} onChange={(e) => setEmail(e.target.value)} placeholder={showDemoAccounts ? "maya@bunny.app" : "you@example.com"} autoComplete="username" /></label>
+      <label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={showDemoAccounts ? "password123" : undefined} autoComplete="current-password" /></label>
       <button className="btn" type="submit">Sign in</button>
       <p className="muted"><Link to="/forgot-password">Forgot password?</Link></p>
       <p className="muted">New here? <Link to={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"}>Create an account</Link></p>

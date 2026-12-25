@@ -1,18 +1,18 @@
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { formatMoney, localeForCountry, locationLabel, type JobSummary, type OfferDto } from "@bunny/shared";
+import { formatMoney, localeForCountry, locationLabel, type JobSummary } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountryPicker } from "./CountryPicker";
-import { OfferInterestBanner } from "./OfferInterestBanner";
+import { AvailabilityAlerts, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { ui } from "./ui";
 
 export function CustomRequestsScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
+  const { items: alerts } = useAvailabilityAlerts();
   const [requests, setRequests] = useState<JobSummary[]>([]);
   const [mine, setMine] = useState<JobSummary[]>([]);
-  const [mineOffers, setMineOffers] = useState<Record<string, OfferDto[]>>({});
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
@@ -28,14 +28,8 @@ export function CustomRequestsScreen({ navigation }: { navigation: any }) {
     if (user) {
       const mineData = await api<{ requests: JobSummary[] }>("/api/custom-requests/mine");
       setMine(mineData.requests);
-      const withOffers = mineData.requests.filter((request) => request.status === "open" && request.offerCount > 0);
-      const details = await Promise.all(
-        withOffers.map((request) => api<{ request: JobSummary; offers: OfferDto[] }>(`/api/custom-requests/${request.id}`)),
-      );
-      setMineOffers(Object.fromEntries(details.map((detail) => [detail.request.id, detail.offers])));
     } else {
       setMine([]);
-      setMineOffers({});
     }
   }, [q, country, city, user?.id]);
 
@@ -52,19 +46,7 @@ export function CustomRequestsScreen({ navigation }: { navigation: any }) {
       <Pressable style={ui.btn} onPress={() => navigation.navigate("PostCustomRequest")}>
         <Text style={ui.btnText}>Post Custom Job</Text>
       </Pressable>
-      {user && !user.membershipActive
-        ? mine
-            .filter((request) => request.status === "open" && request.offerCount > 0)
-            .map((request) => (
-              <OfferInterestBanner
-                key={request.id}
-                request={request}
-                offers={mineOffers[request.id] || []}
-                membershipActive={user.membershipActive}
-                onJoin={() => navigation.navigate("Member")}
-              />
-            ))
-        : null}
+      {user ? <AvailabilityAlerts items={alerts.filter((item) => item.type === "offer")} membershipActive={user.membershipActive} navigation={navigation} /> : null}
       <TextInput style={ui.input} placeholder="Search custom requests" value={q} onChangeText={setQ} />
       <CountryPicker value={country} onChange={setCountry} allowEmpty />
       <TextInput style={ui.input} placeholder="City, town, or region" value={city} onChangeText={setCity} />
@@ -90,6 +72,7 @@ export function CustomRequestsScreen({ navigation }: { navigation: any }) {
             {request.budgetType === "hourly" ? "/hr" : " flat"}
           </Text>
           <Text style={ui.badge}>{request.status.replace("_", " ")}</Text>
+          {request.offerCount > 0 ? <Text style={ui.badge}>{request.offerCount} {request.offerCount === 1 ? "helper available" : "helpers available"}</Text> : null}
         </Pressable>
       ))}
 

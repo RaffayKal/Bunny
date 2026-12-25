@@ -4,6 +4,7 @@ import type { User } from "@prisma/client";
 import { env } from "../env.js";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/http.js";
+import { isDeletedAccount } from "../lib/accountDeletion.js";
 import { isMembershipActive, refreshMembership } from "../lib/users.js";
 
 export type AuthedRequest = Request & { user: User };
@@ -19,7 +20,7 @@ async function loadUser(req: Request) {
   try {
     const payload = jwt.verify(token, env.jwtSecret) as { sub: string };
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-    if (!user) return null;
+    if (!user || isDeletedAccount(user)) return null;
     return refreshMembership(user);
   } catch {
     return null;
@@ -48,6 +49,13 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   next();
 }
 
+export async function requireAuthAllowSuspended(req: Request, _res: Response, next: NextFunction) {
+  const user = await loadUser(req);
+  if (!user) return next(new HttpError(401, "Please sign in to continue"));
+  (req as AuthedRequest).user = user;
+  next();
+}
+
 export function requireMember(req: Request, _res: Response, next: NextFunction) {
   const user = (req as AuthedRequest).user;
   if (!user) return next(new HttpError(401, "Please sign in to continue"));
@@ -56,6 +64,21 @@ export function requireMember(req: Request, _res: Response, next: NextFunction) 
       new HttpError(
         402,
         "An active Bunny membership is required for this action",
+        "MEMBERSHIP_REQUIRED",
+      ),
+    );
+  }
+  next();
+}
+
+export function requireMemberToCommunicate(req: Request, _res: Response, next: NextFunction) {
+  const user = (req as AuthedRequest).user;
+  if (!user) return next(new HttpError(401, "Please sign in to continue"));
+  if (!isMembershipActive(user)) {
+    return next(
+      new HttpError(
+        402,
+        "Activate a Bunny membership to message other users, send or accept offers, and hire",
         "MEMBERSHIP_REQUIRED",
       ),
     );

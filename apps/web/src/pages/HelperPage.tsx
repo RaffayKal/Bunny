@@ -47,6 +47,7 @@ export function HelperPage() {
   const [catalog, setCatalog] = useState<CategorySummary[]>([]);
   const serviceId = params.get("service") || "";
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [favorited, setFavorited] = useState(false);
   const draftKey = `bunny_booking_draft_${id || "helper"}`;
   const returnTo = `${location.pathname}${location.search}`;
@@ -165,6 +166,7 @@ export function HelperPage() {
       return;
     }
     setError("");
+    setNotice("");
     try {
       const data = await api<{ job: { id: string } }>("/api/bookings", {
         method: "POST",
@@ -181,7 +183,9 @@ export function HelperPage() {
       navigate(`/jobs/${data.job.id}`);
     } catch (err) {
       saveDraft(draftKey, form);
-      if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") goAuth("/membership");
+      if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") {
+        setNotice(err.message);
+      }
       else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") goAuth("/wallet");
       else setError(err instanceof Error ? err.message : "Could not book helper");
     }
@@ -228,7 +232,13 @@ export function HelperPage() {
       <form className="card" onSubmit={onSubmit}>
         <h2>Book Helper</h2>
         {!user && <p className="notice">Sign in and start a {priceLabel} membership to book. <Link to={withReturnTo("/login", returnTo)}>Sign in</Link></p>}
-        {user && !user.membershipActive && <p className="notice">An active {priceLabel} membership is required. <Link to={withReturnTo("/membership", returnTo)}>See membership</Link></p>}
+        {user && !user.membershipActive && <p className="notice">You can notify this helper that you want to hire them. Activate a {priceLabel} + applicable tax membership to message and complete hiring. <Link to={withReturnTo("/membership", returnTo)}>See membership</Link></p>}
+        {notice ? (
+          <div className="notice">
+            <p>{notice}</p>
+            <Link className="btn" to={withReturnTo("/membership", returnTo)}>Activate membership ($0.99/mo + applicable tax) to message and hire</Link>
+          </div>
+        ) : null}
         {error && <div className="error">{error}</div>}
         <p className="muted">
           {service?.isCustom ? `Custom service: ${service.title}` : `Category: ${category?.name || service?.category}`}
@@ -277,7 +287,7 @@ export function HelperPage() {
           <div className="muted">Protected Payment: payment held until you approve after PIN check-in, proof photos, and sign-off.</div>
         </div>
         <ProtectedPaymentStrip />
-        <button className="btn" type="submit">Book and authorize payment</button>
+        <button className="btn" type="submit">{user && !user.membershipActive ? "Notify helper I want to hire" : "Book and authorize payment"}</button>
       </form>
 
       {reviews.length > 0 && (

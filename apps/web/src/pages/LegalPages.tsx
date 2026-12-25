@@ -27,7 +27,7 @@ export function PrivacyPage() {
   return (
     <article className="card legal">
       <h1>Privacy Policy</h1>
-      <p className="muted">Last updated December 24, 2026</p>
+      <p className="muted">Last updated December 25, 2026</p>
       <p>Bunny collects the account details you provide, including name, email, country, city, and postal code, plus booking, payment, message, and photo records needed to run the marketplace.</p>
       <h2>How we use information</h2>
       <p>We use this information to create accounts, verify email, process membership and booking payments, hold Protected Payments until approval, send booking notifications, prevent fraud, and provide support.</p>
@@ -38,7 +38,7 @@ export function PrivacyPage() {
       <h2>Photo retention</h2>
       <p>Completion proof and dispute photos are kept only for the minimum payment and dispute window needed to handle card chargebacks and booking disputes. By default that window is 180 days from upload. Photos stay longer only while a dispute or legal hold is active. After the retention window ends and no legal hold remains, Bunny purges the photos. Removing a photo from a booking hides it from users and does not shorten this retention period.</p>
       <h2>Retention and contact</h2>
-      <p>We keep account and booking records while the account is active and as needed for disputes, taxes, and legal obligations. Contact the Bunny owner through the app if you want to update or delete account information.</p>
+      <p>We keep account and booking records while the account is active and as needed for disputes, taxes, and legal obligations. You can delete your account directly from Profile settings. Deletion cancels any active membership, removes listings, and wipes personal details. Bunny may keep completed payment, dispute, and photo records when tax, chargeback, or the 180-day photo-retention window still requires them. Accounts with active jobs, open disputes, or unsettled Protected Payments cannot be deleted until those are finished.</p>
       <p><Link to="/terms">Terms of Service</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
     </article>
   );

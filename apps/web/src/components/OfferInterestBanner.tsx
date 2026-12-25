@@ -35,7 +35,7 @@ export function OfferInterestBanner({
         </div>
       ))}
       <Link className="btn" to={withReturnTo("/membership", returnTo)}>
-        Become a Bunny Member ({priceMoWithTax}) to hire this helper
+        Activate membership ({priceMoWithTax}) to message and hire this helper
       </Link>
     </div>
   );

@@ -146,33 +146,54 @@ export function CustomRequestDetailScreen({ route, navigation }: { route: any; n
         <>
           <Text style={ui.h2}>Send an offer</Text>
           {myOffer ? <Text style={ui.muted}>Your current offer: {myOffer.status}</Text> : null}
-          <TextInput style={ui.input} placeholder="Short note" value={message} onChangeText={setMessage} multiline />
-          <TextInput style={ui.input} placeholder="Proposed rate" keyboardType="numeric" value={proposedAmount} onChangeText={setProposedAmount} />
-          <TextInput style={ui.input} placeholder="Rate note (optional)" value={rateNote} onChangeText={setRateNote} />
-          <ContactInfoWarning values={[message, rateNote]} />
-          <Pressable
-            style={ui.btn}
-            onPress={() => {
-              if (!user) {
-                navigation.navigate("Login");
-                return;
-              }
-              const blocked = contactInfoError(message, rateNote);
-              if (blocked) {
-                setError(blocked);
-                return;
-              }
-              void guarded(async () => {
-                await api(`/api/custom-requests/${request.id}/offers`, {
-                  method: "POST",
-                  body: JSON.stringify({ message, proposedAmount: Number(proposedAmount), rateNote }),
-                });
-                setMessage("");
-              });
-            }}
-          >
-            <Text style={ui.btnText}>{myOffer ? "Update offer" : "Send offer"}</Text>
-          </Pressable>
+          {user && !user.membershipActive ? (
+            <>
+              <Text>You can tell the hirer you are available without a membership. Messaging and custom offers require membership ($0.99/mo + applicable tax).</Text>
+              <Pressable
+                style={ui.btn}
+                onPress={() =>
+                  guarded(async () => {
+                    await api(`/api/custom-requests/${request.id}/available`, { method: "POST" });
+                  })
+                }
+              >
+                <Text style={ui.btnText}>I'm available for this job</Text>
+              </Pressable>
+              <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Member")}>
+                <Text style={ui.btnSecondaryText}>See membership</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <TextInput style={ui.input} placeholder="Short note" value={message} onChangeText={setMessage} multiline />
+              <TextInput style={ui.input} placeholder="Proposed rate" keyboardType="numeric" value={proposedAmount} onChangeText={setProposedAmount} />
+              <TextInput style={ui.input} placeholder="Rate note (optional)" value={rateNote} onChangeText={setRateNote} />
+              <ContactInfoWarning values={[message, rateNote]} />
+              <Pressable
+                style={ui.btn}
+                onPress={() => {
+                  if (!user) {
+                    navigation.navigate("Login");
+                    return;
+                  }
+                  const blocked = contactInfoError(message, rateNote);
+                  if (blocked) {
+                    setError(blocked);
+                    return;
+                  }
+                  void guarded(async () => {
+                    await api(`/api/custom-requests/${request.id}/offers`, {
+                      method: "POST",
+                      body: JSON.stringify({ message, proposedAmount: Number(proposedAmount), rateNote }),
+                    });
+                    setMessage("");
+                  });
+                }}
+              >
+                <Text style={ui.btnText}>{myOffer ? "Update offer" : "Send offer"}</Text>
+              </Pressable>
+            </>
+          )}
         </>
       ) : null}
     </ScrollView>

@@ -12,8 +12,8 @@ import { prisma } from "../db.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { serializeJob, serializeOffer } from "../lib/jobs.js";
 import { assertNoContactInfo } from "../lib/contactFilter.js";
-import { acceptOfferOnOpenJob, createOfferForOpenJob } from "../lib/offers.js";
-import { optionalAuth, requireAuth, requireMember, type AuthedRequest } from "../middleware/auth.js";
+import { acceptOfferOnOpenJob, createOfferForOpenJob, markAvailableForOpenJob } from "../lib/offers.js";
+import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 
 export const customRequestsRouter = Router();
 
@@ -216,9 +216,18 @@ customRequestsRouter.post(
 );
 
 customRequestsRouter.post(
+  "/:id/available",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const offer = await markAvailableForOpenJob(routeParam(req.params.id), (req as AuthedRequest).user);
+    res.status(201).json({ offer });
+  }),
+);
+
+customRequestsRouter.post(
   "/:id/offers",
   requireAuth,
-  requireMember,
+  requireMemberToCommunicate,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const offer = await createOfferForOpenJob(routeParam(req.params.id), user, req.body);
@@ -229,7 +238,7 @@ customRequestsRouter.post(
 customRequestsRouter.post(
   "/:id/offers/:offerId/accept",
   requireAuth,
-  requireMember,
+  requireMemberToCommunicate,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     res.json(await acceptOfferOnOpenJob(routeParam(req.params.id), routeParam(req.params.offerId), user));

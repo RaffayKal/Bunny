@@ -10,7 +10,12 @@ function clientKey(req: Request) {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
-export function createRateLimiter(opts: { windowMs: number; max: number; message: string }) {
+export function createRateLimiter(opts: {
+  windowMs: number;
+  max: number;
+  message: string;
+  keyFor?: (req: Request) => string;
+}) {
   const hits = new Map<string, Bucket>();
   const handler: RequestHandler = (req: Request, res: Response, next: NextFunction) => {
     if (process.env.RATE_LIMIT_DISABLED === "true") {
@@ -18,7 +23,7 @@ export function createRateLimiter(opts: { windowMs: number; max: number; message
       return;
     }
     const now = Date.now();
-    const key = clientKey(req);
+    const key = opts.keyFor ? opts.keyFor(req) : clientKey(req);
     const current = hits.get(key);
     const bucket = !current || current.resetAt <= now ? { count: 0, resetAt: now + opts.windowMs } : current;
     bucket.count += 1;
@@ -64,4 +69,14 @@ export const uploadRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 40,
   message: "Too many photo uploads. Please wait and try again.",
+});
+
+export const aiRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: "Too many assistant requests. Please wait and try again.",
+  keyFor(req) {
+    const auth = typeof req.headers.authorization === "string" ? req.headers.authorization : "";
+    return `${clientKey(req)}|${auth || "anon"}`;
+  },
 });

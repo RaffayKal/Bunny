@@ -1,11 +1,11 @@
-const WORKER_API_URL = "https://bunny-api.kaleemraffay.workers.dev";
+const WORKER_API_URL = "https://api.playbunny.app";
 
 function resolveApiBase() {
   const configured = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
   if (configured) return configured;
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
-    if (host === "bunny-web-dgc.pages.dev" || host.endsWith(".pages.dev")) {
+    if (host === "playbunny.app" || host === "www.playbunny.app" || host === "bunny-web-dgc.pages.dev" || host.endsWith(".pages.dev")) {
       return WORKER_API_URL;
     }
   }

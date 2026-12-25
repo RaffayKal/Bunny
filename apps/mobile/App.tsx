@@ -24,12 +24,18 @@ import { CustomRequestDetailScreen } from "./src/screens/CustomRequestDetailScre
 import { PostCustomRequestScreen } from "./src/screens/PostCustomRequestScreen";
 import { FavoritesScreen } from "./src/screens/FavoritesScreen";
 import { JobBoardScreen } from "./src/screens/JobBoardScreen";
+import { useAvailabilityAlerts } from "./src/screens/AvailabilityAlerts";
+import { BunnyAssistant } from "./src/screens/BunnyAssistant";
+import { navigationRef } from "./src/lib/navigation";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 function Tabs() {
   const { user } = useAuth();
+  const { items: alerts } = useAvailabilityAlerts();
+  const jobAlertCount = alerts.filter((item) => item.type === "offer").length;
+  const serviceAlertCount = alerts.filter((item) => item.type !== "offer").length;
   return (
     <Tab.Navigator
       screenOptions={{
@@ -38,12 +44,12 @@ function Tabs() {
         tabBarStyle: { backgroundColor: colors.card },
       }}
     >
-      <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny" }} />
-      <Tab.Screen name="JobBoard" component={JobBoardScreen} options={{ title: "Job Board" }} />
-      <Tab.Screen name="Custom" component={CustomRequestsScreen} options={{ title: "Custom Requests" }} />
+      <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
+      <Tab.Screen name="JobBoard" component={JobBoardScreen} options={{ title: "Job Board", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
+      <Tab.Screen name="Custom" component={CustomRequestsScreen} options={{ title: "Custom Requests", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
       <Tab.Screen name="Member" component={MembershipScreen} options={{ title: "Membership" }} />
       <Tab.Screen name="Wallet" component={WalletScreen} options={{ title: "Wallet" }} />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: "Profile" }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: "Profile", tabBarBadge: serviceAlertCount > 0 ? serviceAlertCount : undefined }} />
       {user?.isAdmin ? <Tab.Screen name="Admin" component={AdminScreen} options={{ title: "Command Center" }} /> : null}
     </Tab.Navigator>
   );
@@ -99,6 +105,7 @@ function Root() {
       <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: "Privacy Policy" }} />
       <Stack.Screen name="Safety" component={SafetyScreen} options={{ title: "Payment Protection & Safety" }} />
     </Stack.Navigator>
+      <BunnyAssistant />
     </View>
   );
 }
@@ -106,7 +113,7 @@ function Root() {
 export default function App() {
   return (
     <AuthProvider>
-      <NavigationContainer>
+      <NavigationContainer ref={navigationRef}>
         <StatusBar style="dark" />
         <Root />
       </NavigationContainer>

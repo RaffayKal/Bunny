@@ -34,7 +34,7 @@ export function OfferInterestBanner({
         </View>
       ))}
       <Pressable style={ui.btn} onPress={onJoin}>
-        <Text style={ui.btnText}>Become a Bunny Member ({priceMoWithTax}) to hire this helper</Text>
+        <Text style={ui.btnText}>Activate membership ({priceMoWithTax}) to message and hire this helper</Text>
       </Pressable>
     </View>
   );

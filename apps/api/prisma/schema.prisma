@@ -78,6 +78,8 @@ model User {
   disputesFiled      Dispute[]           @relation("DisputeHirer")
   favorites          Favorite[]          @relation("FavoriteHirer")
   favoritedBy        Favorite[]          @relation("FavoriteHelper")
+  hireInterestsSent  HireInterest[]      @relation("HireInterestHirer")
+  hireInterestsGot   HireInterest[]      @relation("HireInterestHelper")
   auditLogs          AdminAuditLog[]
   authTokens         AuthToken[]
 }
@@ -372,4 +374,22 @@ model Favorite {
   createdAt DateTime @default(now())
 
   @@unique([hirerId, helperId])
+}
+
+model HireInterest {
+  id          String   @id @default(cuid())
+  hirerId     String
+  helperId    String
+  hirer       User     @relation("HireInterestHirer", fields: [hirerId], references: [id], onDelete: Cascade)
+  helper      User     @relation("HireInterestHelper", fields: [helperId], references: [id], onDelete: Cascade)
+  serviceId   String   @default("")
+  category    String
+  city        String   @default("")
+  country     String   @default("US")
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([hirerId, helperId, category])
+  @@index([helperId, status])
 }

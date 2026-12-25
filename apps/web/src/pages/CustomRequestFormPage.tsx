@@ -63,6 +63,25 @@ export function CustomRequestFormPage() {
   }, [draftKey, form, id]);
 
   useEffect(() => {
+    if (id) return;
+    const applyDraft = () => {
+      const draft = loadDraft<typeof form>(draftKey);
+      if (!draft?.title) return;
+      setForm((current) => ({
+        ...current,
+        title: draft.title,
+        description: draft.description,
+        categoryGroup: draft.categoryGroup || current.categoryGroup,
+        budgetType: draft.budgetType || current.budgetType,
+        budgetAmount: draft.budgetAmount || current.budgetAmount,
+        currency: draft.currency || current.currency,
+      }));
+    };
+    window.addEventListener("bunny-assistant-draft", applyDraft);
+    return () => window.removeEventListener("bunny-assistant-draft", applyDraft);
+  }, [draftKey, id]);
+
+  useEffect(() => {
     if (id || loading || !user) return;
     setForm((current) => ({
       ...current,

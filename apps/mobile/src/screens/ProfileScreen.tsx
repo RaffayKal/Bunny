@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, NO_MINIMUM_HOURS_NOTE, contactInfoError, currencyForCountry, formatMoney, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ContactInfoWarning } from "./ContactInfoWarning";
+import { AvailabilityAlerts, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { CountryPicker } from "./CountryPicker";
 import { ui } from "./ui";
 
@@ -11,6 +14,7 @@ type ServiceDraft = { rateType: "hourly" | "flat"; rateAmount: string; experienc
 
 export function ProfileScreen({ navigation }: { navigation: any }) {
   const { user, loading, logout, setUser } = useAuth();
+  const { items: alerts } = useAvailabilityAlerts();
   const [name, setName] = useState(user?.name || "");
   const [country, setCountry] = useState(user?.country || "US");
   const [city, setCity] = useState(user?.city || "");
@@ -44,10 +48,32 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
   const [customGroup, setCustomGroup] = useState(CUSTOM_SERVICE_DEFAULT_GROUP);
   const [error, setError] = useState("");
   const [catalog, setCatalog] = useState<CategorySummary[]>([]);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void AsyncStorage.getItem("bunny_custom_service_draft").then((raw) => {
+        if (!raw) return;
+        try {
+          const draft = JSON.parse(raw) as { title?: string; description?: string; rateAmount?: number; categoryGroup?: string };
+          if (draft.title) setCustomTitle(draft.title);
+          if (draft.description) setCustomDescription(draft.description);
+          if (draft.rateAmount) setCustomRateAmount(String(draft.rateAmount));
+          if (draft.categoryGroup) setCustomGroup(draft.categoryGroup);
+        } catch {
+          // Ignore a malformed assistant draft.
+        }
+        void AsyncStorage.removeItem("bunny_custom_service_draft");
+      });
+    }, []),
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -103,6 +129,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
     <ScrollView contentContainerStyle={ui.page}>
       <Text style={ui.title}>{user.name}</Text>
       {user.membershipActive ? <Text style={ui.badge}>Active member</Text> : <Text>Membership inactive</Text>}
+      <AvailabilityAlerts items={alerts.filter((item) => item.type !== "offer")} membershipActive={user.membershipActive} navigation={navigation} />
       <Text style={ui.muted}>Email {user.emailVerified ? "verified" : "not verified yet"}{user.verifiedBadge ? " · Verified helper" : ""}{user.backgroundCheckedBadge ? " · Background Checked" : ""}</Text>
       {!user.emailVerified ? (
         <Pressable style={ui.btnSecondary} onPress={async () => { await api("/api/auth/resend-verification", { method: "POST" }); }}>
@@ -419,6 +446,39 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
       <Pressable style={ui.btnSecondary} onPress={() => void logout()}>
         <Text style={ui.btnSecondaryText}>Sign out</Text>
       </Pressable>
+      <View style={ui.card}>
+        <Text style={ui.h2}>Danger Zone — Delete Account</Text>
+        <Text style={ui.muted}>Deleting your account cancels any active $0.99/mo membership, permanently removes your account and listings, and signs you out. You cannot delete an account while you have active jobs, open disputes, or unsettled Protected Payments.</Text>
+        {deleteError ? <Text style={ui.error}>{deleteError}</Text> : null}
+        <TextInput style={ui.input} secureTextEntry value={deletePassword} onChangeText={setDeletePassword} placeholder="Current password" />
+        <TextInput style={ui.input} autoCapitalize="characters" value={deleteConfirmation} onChangeText={setDeleteConfirmation} placeholder="Type DELETE to confirm" />
+        <Pressable
+          style={ui.btn}
+          onPress={async () => {
+            setDeleteError("");
+            if (deleteConfirmation !== "DELETE") {
+              setDeleteError("Type DELETE to confirm account deletion");
+              return;
+            }
+            setDeleting(true);
+            try {
+              await api("/api/auth/delete-account", {
+                method: "POST",
+                body: JSON.stringify({ password: deletePassword, confirmation: deleteConfirmation }),
+              });
+              await AsyncStorage.setItem("bunny_account_deleted", "1");
+              await logout();
+              navigation.navigate("Home", { screen: "Browse" });
+            } catch (err) {
+              setDeleteError(err instanceof Error ? err.message : "Could not delete account");
+            } finally {
+              setDeleting(false);
+            }
+          }}
+        >
+          <Text style={ui.btnText}>{deleting ? "Deleting…" : "Delete Account"}</Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }

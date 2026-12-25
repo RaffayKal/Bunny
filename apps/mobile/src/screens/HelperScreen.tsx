@@ -25,6 +25,7 @@ export function HelperScreen({ route, navigation }: { route: any; navigation: an
   const [agreedAmount, setAgreedAmount] = useState("");
   const [customOffer, setCustomOffer] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [favorited, setFavorited] = useState(false);
 
   useEffect(() => {
@@ -118,7 +119,16 @@ export function HelperScreen({ route, navigation }: { route: any; navigation: an
       ) : null}
       {service?.isCustom ? <Text>{service.description}</Text> : null}
       <Text style={ui.h2}>Book Helper</Text>
+      {user && !user.membershipActive ? (
+        <Text>You can notify this helper that you want to hire them. Activate a {priceMo} + applicable tax membership to message and complete hiring.</Text>
+      ) : null}
       {error ? <Text style={ui.error}>{error}</Text> : null}
+      {notice ? <Text>{notice}</Text> : null}
+      {notice ? (
+        <Pressable style={ui.btn} onPress={() => navigation.navigate("Member")}>
+          <Text style={ui.btnText}>Activate membership ($0.99/mo + applicable tax) to message and hire</Text>
+        </Pressable>
+      ) : null}
       <TextInput style={ui.input} placeholder="What do you need done?" value={description} onChangeText={setDescription} />
       <ContactInfoWarning values={[description, neighborhood]} />
       <TextInput style={ui.input} placeholder="Date (YYYY-MM-DD)" value={preferredDate} onChangeText={setPreferredDate} />
@@ -169,6 +179,8 @@ export function HelperScreen({ route, navigation }: { route: any; navigation: an
             setError(blocked);
             return;
           }
+          setError("");
+          setNotice("");
           try {
             const data = await api<{ job: { id: string } }>("/api/bookings", {
               method: "POST",
@@ -194,13 +206,13 @@ export function HelperScreen({ route, navigation }: { route: any; navigation: an
             });
             navigation.navigate("JobDetail", { id: data.job.id });
           } catch (err) {
-            if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") navigation.navigate("Member");
+            if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") setNotice(err.message);
             else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigation.navigate("Wallet");
             else setError(err instanceof Error ? err.message : "Could not book helper");
           }
         }}
       >
-        <Text style={ui.btnText}>Book and authorize payment</Text>
+        <Text style={ui.btnText}>{user && !user.membershipActive ? "Notify helper I want to hire" : "Book and authorize payment"}</Text>
       </Pressable>
     </ScrollView>
   );

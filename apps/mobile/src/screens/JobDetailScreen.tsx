@@ -150,9 +150,18 @@ export function JobDetailScreen({ route, navigation }: { route: any; navigation:
 
       {isHelper && job.status === "pending_acceptance" ? (
         <>
-          <Pressable style={ui.btn} onPress={() => guarded(async () => { await api(`/api/jobs/${job.id}/accept`, { method: "POST" }); })}>
-            <Text style={ui.btnText}>Accept booking</Text>
-          </Pressable>
+          {!user?.membershipActive ? (
+            <Text>A hirer wants to hire you. Activate a {priceMo} + applicable tax membership to message and accept this job.</Text>
+          ) : null}
+          {user?.membershipActive ? (
+            <Pressable style={ui.btn} onPress={() => guarded(async () => { await api(`/api/jobs/${job.id}/accept`, { method: "POST" }); })}>
+              <Text style={ui.btnText}>Accept booking</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={ui.btn} onPress={() => navigation.navigate("Member")}>
+              <Text style={ui.btnText}>Activate membership to accept</Text>
+            </Pressable>
+          )}
           <Pressable style={ui.btnSecondary} onPress={() => guarded(async () => { await api(`/api/jobs/${job.id}/decline`, { method: "POST" }); })}>
             <Text style={ui.btnSecondaryText}>Decline</Text>
           </Pressable>
@@ -282,7 +291,15 @@ export function JobDetailScreen({ route, navigation }: { route: any; navigation:
         </Pressable>
       ) : null}
 
-      {user ? (
+      {user && !user.membershipActive ? (
+        <>
+          <Text style={ui.h2}>Messages</Text>
+          <Text>Activate a {priceMo} + applicable tax membership to message other users.</Text>
+          <Pressable style={ui.btn} onPress={() => navigation.navigate("Member")}>
+            <Text style={ui.btnText}>Activate membership</Text>
+          </Pressable>
+        </>
+      ) : user ? (
         <>
           <Text style={ui.h2}>Messages</Text>
           {messages.map((message) => (

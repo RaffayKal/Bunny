@@ -37,6 +37,14 @@ export function PostCustomRequestScreen({ route, navigation }: { route: any; nav
   const [hours, setHours] = useState("");
 
   useEffect(() => {
+    if (id) return;
+    if (route.params?.draftTitle) setTitle(String(route.params.draftTitle));
+    if (route.params?.draftDescription) setDescription(String(route.params.draftDescription));
+    if (route.params?.draftPrice) setBudgetAmount(String(route.params.draftPrice));
+    if (route.params?.draftCategoryGroup) setCategoryGroup(String(route.params.draftCategoryGroup));
+  }, [id, route.params]);
+
+  useEffect(() => {
     if (id || loading || !user) return;
     setCountry((current) => current || user.country || "US");
     setCity((current) => current || user.city || "");
