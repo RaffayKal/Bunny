@@ -63,6 +63,10 @@ export function ProfilePage() {
   const [stripeBusy, setStripeBusy] = useState(false);
   const [refreshingIdentity, setRefreshingIdentity] = useState(false);
   const [refreshingBackground, setRefreshingBackground] = useState(false);
+  const [identitySaved, setIdentitySaved] = useState("");
+  const [identityError, setIdentityError] = useState("");
+  const [backgroundSaved, setBackgroundSaved] = useState("");
+  const [backgroundError, setBackgroundError] = useState("");
 
   useEffect(() => {
     void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
@@ -454,8 +458,8 @@ export function ProfilePage() {
       <div className="card">
         <h2>Identity verification</h2>
         <p>Verify with a free, instant phone or email check plus a live selfie, or use Stripe Identity. A Verified badge appears on your profile after verification.</p>
-        {saved && <div className="notice">{saved}</div>}
-        {error && <div className="error">{error}</div>}
+        {identitySaved && <div className="notice">{identitySaved}</div>}
+        {identityError && <div className="error">{identityError}</div>}
         {user.verifiedBadge ? (
           <span className="badge trust">Verified</span>
         ) : (
@@ -505,13 +509,13 @@ export function ProfilePage() {
                     const file = e.target.files?.[0];
                     e.target.value = "";
                     if (!file) return;
-                    setError("");
+                    setIdentityError("");
                     try {
                       const dataUrl = await compressSelfieFile(file);
                       setSelfiePreview(dataUrl);
                     } catch (err) {
                       setSelfiePreview("");
-                      setError(err instanceof Error ? err.message : "Could not read that selfie photo");
+                      setIdentityError(err instanceof Error ? err.message : "Could not read that selfie photo");
                     }
                   }}
                 />
@@ -522,10 +526,10 @@ export function ProfilePage() {
                 type="button"
                 disabled={selfieBusy}
                 onClick={async () => {
-                  setError("");
-                  setSaved("");
+                  setIdentityError("");
+                  setIdentitySaved("");
                   if (!selfiePreview) {
-                    setError("Take or upload a live selfie to verify");
+                    setIdentityError("Take or upload a live selfie to verify");
                     return;
                   }
                   setSelfieBusy(true);
@@ -539,9 +543,9 @@ export function ProfilePage() {
                       }),
                     });
                     setUser(data.user);
-                    setSaved("Identity verified");
+                    setIdentitySaved("Identity verified");
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : "Could not complete selfie verification");
+                    setIdentityError(err instanceof Error ? err.message : "Could not complete selfie verification");
                   } finally {
                     setSelfieBusy(false);
                   }
@@ -558,8 +562,8 @@ export function ProfilePage() {
                 type="button"
                 disabled={stripeBusy}
                 onClick={async () => {
-                  setError("");
-                  setSaved("");
+                  setIdentityError("");
+                  setIdentitySaved("");
                   setStripeBusy(true);
                   try {
                     const data = await api<{ simulated: boolean; url?: string; user?: SessionUser }>("/api/verification/stripe-identity", { method: "POST" });
@@ -568,9 +572,9 @@ export function ProfilePage() {
                       return;
                     }
                     if (data.user) setUser(data.user);
-                    setSaved("Identity verification started");
+                    setIdentitySaved("Identity verification started");
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : "Could not start identity verification");
+                    setIdentityError(err instanceof Error ? err.message : "Could not start identity verification");
                   } finally {
                     setStripeBusy(false);
                   }
@@ -586,15 +590,15 @@ export function ProfilePage() {
           type="button"
           disabled={refreshingIdentity}
           onClick={async () => {
-            setError("");
-            setSaved("");
+            setIdentityError("");
+            setIdentitySaved("");
             setRefreshingIdentity(true);
             try {
               const data = await api<{ user: SessionUser; verified?: boolean }>("/api/verification/stripe-identity/sync", { method: "POST" });
               setUser(data.user);
-              setSaved(data.user.verifiedBadge ? "Verification status refreshed" : "Verification is not complete yet");
+              setIdentitySaved(data.user.verifiedBadge ? "Verification status refreshed" : "Verification is not complete yet");
             } catch (err) {
-              setError(err instanceof Error ? err.message : "Could not refresh verification status");
+              setIdentityError(err instanceof Error ? err.message : "Could not refresh verification status");
             } finally {
               setRefreshingIdentity(false);
             }
@@ -607,6 +611,8 @@ export function ProfilePage() {
       <div className="card">
         <h2>Background check</h2>
         <p>Workers can complete an optional Checkr background check to receive a Background Checked badge. This check is worker-only.</p>
+        {backgroundSaved && <div className="notice">{backgroundSaved}</div>}
+        {backgroundError && <div className="error">{backgroundError}</div>}
         {user.backgroundCheckedBadge ? (
           <span className="badge">Background Checked</span>
         ) : (
@@ -636,15 +642,15 @@ export function ProfilePage() {
           type="button"
           disabled={refreshingBackground}
           onClick={async () => {
-            setError("");
-            setSaved("");
+            setBackgroundError("");
+            setBackgroundSaved("");
             setRefreshingBackground(true);
             try {
               const data = await api<{ user: SessionUser; backgroundChecked?: boolean }>("/api/verification/background-check/sync", { method: "POST" });
               setUser(data.user);
-              setSaved(data.user.backgroundCheckedBadge ? "Background check status refreshed" : "Background check is not complete yet");
+              setBackgroundSaved(data.user.backgroundCheckedBadge ? "Background check status refreshed" : "Background check is not complete yet");
             } catch (err) {
-              setError(err instanceof Error ? err.message : "Could not refresh background check status");
+              setBackgroundError(err instanceof Error ? err.message : "Could not refresh background check status");
             } finally {
               setRefreshingBackground(false);
             }
