@@ -41,7 +41,7 @@ h1, h2, h3 { font-family: Fraunces, serif; margin: 0 0 0.4em; }
   width: 34px; height: 34px; border-radius: 10px; background: var(--pink); color: white;
   display: grid; place-items: center; font-weight: 700;
 }
-.nav { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .nav a, .nav button.linkish { color: var(--muted); background: none; border: 0; cursor: pointer; }
 .nav a.active, .nav a:hover { color: var(--pink-dark); }
 .page { width: min(1120px, calc(100% - 32px)); margin: 28px auto 64px; }
