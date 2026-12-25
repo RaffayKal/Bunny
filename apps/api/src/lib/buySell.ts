@@ -155,6 +155,12 @@ export function assertListingOwner(listing: { sellerId: string }, userId: string
   if (listing.sellerId !== userId) throw new HttpError(403, "Only the seller can change this listing");
 }
 
+export function assertListingEditable(listing: { status: string }) {
+  if (listing.status === "removed") {
+    throw new HttpError(403, "This listing was removed by Bunny", "LISTING_REMOVED");
+  }
+}
+
 export async function assertCanPublish(listingId: string) {
   const count = await prisma.marketplaceListingPhoto.count({ where: { listingId } });
   if (count < MARKETPLACE_MIN_PHOTOS) {

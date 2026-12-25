@@ -1144,6 +1144,51 @@ async function main() {
       });
     }
   }
+  const mayaDater = await prisma.user.findUnique({ where: { email: "maya@bunny.app" } });
+  const leaDater = await prisma.user.findUnique({ where: { email: "lea@bunny.app" } });
+  const ameliaDater = await prisma.user.findUnique({ where: { email: "amelia@bunny.app" } });
+  if (mayaDater && leaDater) {
+    await prisma.datingAction.createMany({
+      data: [
+        { fromUserId: mayaDater.id, toUserId: leaDater.id, action: "interested", introNote: "Coffee this weekend?" },
+        { fromUserId: leaDater.id, toUserId: mayaDater.id, action: "interested", introNote: "Yes, a quiet cafe works." },
+      ],
+    });
+  }
+  if (ameliaDater && leaDater) {
+    await prisma.datingReport.create({
+      data: {
+        reporterId: ameliaDater.id,
+        reportedId: leaDater.id,
+        reason: "safety",
+        details: "Please review this Dating profile.",
+      },
+    });
+  }
+  await prisma.marketplaceListing.updateMany({
+    where: { title: "Kids bike, free pickup" },
+    data: { status: "pending" },
+  });
+  const cameraListing = await prisma.marketplaceListing.findFirst({ where: { title: "Mirrorless camera kit" } });
+  if (cameraListing && jordan) {
+    await prisma.marketplaceReport.create({
+      data: {
+        listingId: cameraListing.id,
+        reporterId: jordan.id,
+        reason: "misleading",
+        details: "Please confirm the camera kit photos match the listing.",
+      },
+    });
+    await prisma.marketplaceOffer.create({
+      data: {
+        listingId: cameraListing.id,
+        buyerId: jordan.id,
+        amountCents: 42000,
+        message: "Would you take this offer for pickup this weekend?",
+      },
+    });
+  }
+
   await prisma.user.update({ where: { email: "amelia@bunny.app" }, data: { verifiedBadge: true } });
 
   await prisma.user.updateMany({ data: { emailVerified: true, emailVerifiedAt: new Date() } });

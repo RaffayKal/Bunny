@@ -148,17 +148,20 @@ datingRouter.delete(
 
 datingRouter.get(
   "/photos/:id",
+  optionalAuth,
   asyncHandler(async (req, res) => {
     const photo = await prisma.datingPhoto.findUnique({
       where: { id: routeParam(req.params.id) },
       include: { profile: { include: { user: true } } },
     });
-    if (!photo || !photo.profile.active || photo.profile.user.suspended) {
+    const viewer = (req as AuthedRequest).user;
+    const hidden = !photo || !photo.profile.active || photo.profile.user.suspended;
+    if (!photo || (hidden && viewer?.id !== photo.profile.userId && !viewer?.isAdmin)) {
       throw new HttpError(404, "Photo not found");
     }
     const buffer = await readStoredPhoto(photo.filePath);
     res.setHeader("Content-Type", photo.mimeType);
-    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("Cache-Control", hidden ? "private, max-age=60" : "public, max-age=3600");
     res.send(buffer);
   }),
 );

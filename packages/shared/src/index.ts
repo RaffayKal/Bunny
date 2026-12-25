@@ -49,11 +49,15 @@ export {
   DATING_INTRO_NOTE_MAX,
   DATING_INACTIVE_HIDE_DAYS,
   DATING_INTENT_TAGS,
+  DATING_REPORT_STATUSES,
   isDatingIntentTag,
   datingActivityLabel,
   type DatingIntentTag,
   type DatingPhotoDto,
   type DatingProfileDto,
+  type DatingReportStatus,
+  type AdminDatingProfileDto,
+  type AdminDatingReportDto,
 } from "./dating.js";
 
 export {
@@ -68,6 +72,7 @@ export {
   MARKETPLACE_SORTS,
   MARKETPLACE_OFFER_STATUSES,
   MARKETPLACE_REPORT_REASONS,
+  MARKETPLACE_REPORT_STATUSES,
   MARKETPLACE_PHOTOS_REQUIRED_MESSAGE,
   MARKETPLACE_LAST_PHOTOS_MESSAGE,
   isMarketplaceCategory,
@@ -83,11 +88,14 @@ export {
   type MarketplaceSort,
   type MarketplaceOfferStatus,
   type MarketplaceReportReason,
+  type MarketplaceReportStatus,
   type MarketplacePhotoDto,
   type MarketplaceSellerDto,
   type MarketplaceListingDto,
   type MarketplaceOfferDto,
   type MarketplaceMessageDto,
+  type AdminMarketplaceListingDto,
+  type AdminMarketplaceReportDto,
 } from "./buySell.js";
 
 export {
@@ -534,6 +542,37 @@ export type DisputeDto = {
   paymentAmount: number;
   currency: string;
   messages?: MessageDto[];
+};
+
+export type AdminOverviewTotals = {
+  totalUsers: number;
+  activeMembers: number;
+  membershipRevenue: number;
+  bookings: { open: number; inProgress: number; awaitingSignoff: number; completed: number; disputed: number };
+  escrowHeld: number;
+  releasedToHelpers: number;
+  refunded: number;
+  openDisputes: number;
+  dating: {
+    totalProfiles: number;
+    activeProfiles: number;
+    openReports: number;
+    mutualMatches: number;
+  };
+  marketplace: {
+    activeListings: number;
+    pendingListings: number;
+    soldListings: number;
+    pendingOrSoldListings: number;
+    totalOffers: number;
+    openReports: number;
+  };
+  vault?: {
+    heldInVault: number;
+    totalCollected: number;
+    totalWithdrawnToBank: number;
+    holdPayoutsInVault: boolean;
+  };
 };
 
 export type EarningsSummary = {

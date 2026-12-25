@@ -152,6 +152,8 @@ export function AdminScreen() {
           <View style={ui.card}><Text>Held in Vault (Available): {formatMoney(overview.totals.vault?.heldInVault || 0, "USD", "en-US")}</Text></View>
           <View style={ui.card}><Text>Total Collected: {formatMoney(overview.totals.vault?.totalCollected || 0, "USD", "en-US")}</Text></View>
           <View style={ui.card}><Text>Total Withdrawn to Bank: {formatMoney(overview.totals.vault?.totalWithdrawnToBank || 0, "USD", "en-US")}</Text></View>
+          <View style={ui.card}><Text>Dating profiles: {overview.totals.dating?.totalProfiles || 0} · {overview.totals.dating?.activeProfiles || 0} active · {overview.totals.dating?.openReports || 0} open reports · {overview.totals.dating?.mutualMatches || 0} matches</Text></View>
+          <View style={ui.card}><Text>Marketplace: {overview.totals.marketplace?.activeListings || 0} active · {overview.totals.marketplace?.pendingOrSoldListings || 0} pending/sold · {overview.totals.marketplace?.totalOffers || 0} offers · {overview.totals.marketplace?.openReports || 0} open reports</Text></View>
           <Text style={ui.h2}>Recent activity</Text>
           {overview.activity.map((item: any) => (
             <View key={item.id} style={ui.card}>
