@@ -303,10 +303,11 @@ async function main() {
       { name: "Car Wash & Detailing", rateType: "flat", rateAmount: 55, experience: "Exterior wash and interior vacuum." },
       { name: "Grocery & Shopping Errands", rateType: "hourly", rateAmount: 28, experience: "Grocery and pharmacy runs." },
     ], "Capital One", "1212"),
-    helper("morgan@bunny.app", "Morgan Ellis", "US", "Austin", "78705", "Tutor, trainer, DJ, and event helper.", "Weeknights", "Study sessions, workouts, and small parties.", [
+    helper("morgan@bunny.app", "Morgan Ellis", "US", "Austin", "78705", "Tutor, trainer, DJ, event helper, and licensed non-sexual massage therapist.", "Weeknights", "Study sessions, workouts, recovery massage, and small parties.", [
       { name: "Tutoring & Homework Help", rateType: "hourly", rateAmount: 50, experience: "Math, writing, and test prep." },
       { name: "Event Setup & Staffing", rateType: "hourly", rateAmount: 30, experience: "Setup, serving, and cleanup." },
       { name: "Fitness & Personal Training", rateType: "hourly", rateAmount: 55, experience: "Strength and mobility sessions." },
+      { name: "Massage & Wellness", rateType: "hourly", rateAmount: 70, experience: "Licensed non-sexual chair and recovery massage." },
       { name: "Music / DJ & Entertainment", rateType: "flat", rateAmount: 180, experience: "Small parties and backyard sets." },
     ], "Wells Fargo", "5656"),
     helper("noah@bunny.app", "Noah Patel", "CA", "Toronto", "M5V 2B6", "Toronto tech helper, tutor, and courier around Queen West.", "Evenings", "Home office setup and downtown pickups.", [
@@ -447,8 +448,9 @@ async function main() {
       { name: "Tutoring & Homework Help", rateType: "hourly", rateAmount: 45, experience: "Primary school homework." },
       { name: "Fitness & Personal Training", rateType: "hourly", rateAmount: 60, experience: "Home workouts." },
     ], "OCBC", "7725"),
-    helper("amelia@bunny.app", "Amelia Grant", "AU", "Sydney", "2000", "Sydney helper for events, pets, assistant tasks, and custom jobs.", "Weekends", "Harbour-side events and weekday errands.", [
+    helper("amelia@bunny.app", "Amelia Grant", "AU", "Sydney", "2000", "Sydney helper for events, social companionship, pets, assistant tasks, and custom jobs.", "Weekends", "Harbour-side events, wedding plus-ones, and weekday errands.", [
       { name: "Event Setup & Staffing", rateType: "hourly", rateAmount: 38, experience: "Setup and pack-down." },
+      { name: "Social & Event Companion", rateType: "hourly", rateAmount: 36, experience: "Wedding plus-ones, gallery nights, and casual social meetups." },
       { name: "Pet Care & Dog Walking", rateType: "flat", rateAmount: 30, experience: "Park walks." },
       { name: "Virtual / Personal Assistant", rateType: "hourly", rateAmount: 36, experience: "Admin and waiting in line." },
       { name: "Custom / Anything Else", rateType: "hourly", rateAmount: 34, experience: "Flexible local help." },
@@ -898,6 +900,38 @@ async function main() {
       budgetAmount: 95,
       currency: "USD",
     },
+    {
+      posterId: maya.id,
+      title: "Chair massage after a Saturday 10k",
+      description: "Need a licensed therapist for a 45-minute non-sexual chair massage and recovery stretch at home in Austin.",
+      category: "Massage & Wellness",
+      categoryGroup: "Care, Learning & Lifestyle",
+      country: "US",
+      city: "Austin",
+      county: "Travis County",
+      postalCode: "78704",
+      preferredDate: "2026-12-27",
+      preferredTime: "15:00",
+      budgetType: "flat",
+      budgetAmount: 80,
+      currency: "USD",
+    },
+    {
+      posterId: olivia.id,
+      title: "Wedding plus-one for a Saturday reception",
+      description: "Looking for a strictly non-sexual social companion to attend a friend's wedding reception in London as a plus-one.",
+      category: "Social & Event Companion",
+      categoryGroup: "Events & Creative",
+      country: "GB",
+      city: "London",
+      county: "Greater London",
+      postalCode: "SW1A 1AA",
+      preferredDate: "2026-12-28",
+      preferredTime: "17:00",
+      budgetType: "flat",
+      budgetAmount: 90,
+      currency: "GBP",
+    },
   ];
 
   const createdRequests = [];
@@ -906,7 +940,7 @@ async function main() {
       await prisma.job.create({
         data: {
           ...item,
-          category: CUSTOM_CATEGORY_NAME,
+          category: "category" in item && item.category ? item.category : CUSTOM_CATEGORY_NAME,
           isCustomRequest: true,
           status: "open",
         },

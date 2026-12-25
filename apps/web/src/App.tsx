@@ -6,7 +6,7 @@ import { HelperPage } from "./pages/HelperPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { LoginPage, SignupPage } from "./pages/AuthPages";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/AccountPages";
-import { PrivacyPage, SafetyPage, TermsPage } from "./pages/LegalPages";
+import { GuidelinesPage, PrivacyPage, SafetyPage, TermsPage } from "./pages/LegalPages";
 import { MembershipPage } from "./pages/MembershipPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { WalletPage } from "./pages/WalletPage";
@@ -40,6 +40,7 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/guidelines" element={<GuidelinesPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/safety" element={<SafetyPage />} />
         <Route path="/membership" element={<MembershipPage />} />

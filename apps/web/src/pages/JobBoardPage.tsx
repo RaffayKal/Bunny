@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, type JobSummary } from "@bunny/shared";
+import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, type CategorySummary, type JobSummary } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
@@ -20,6 +20,7 @@ export function JobBoardPage() {
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
   const [category, setCategory] = useState("");
+  const [catalog, setCatalog] = useState<CategorySummary[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [offerJobId, setOfferJobId] = useState("");
@@ -44,6 +45,10 @@ export function JobBoardPage() {
     setJobs(data.jobs);
     setCounties(data.counties || []);
   }
+
+  useEffect(() => {
+    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+  }, []);
 
   useEffect(() => {
     void load().catch((err) => setError(err.message));
@@ -112,7 +117,12 @@ export function JobBoardPage() {
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
           {CATEGORY_GROUPS.map((group) => (
-            <option key={group} value={group}>{group}</option>
+            <optgroup key={group} label={group}>
+              <option value={group}>{group}</option>
+              {catalog.filter((item) => item.group === group).map((item) => (
+                <option key={item.slug} value={item.name}>{item.name}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <input placeholder="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} />

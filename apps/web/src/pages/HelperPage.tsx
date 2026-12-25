@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import {
   NO_MINIMUM_HOURS_NOTE,
   categoryByName,
+  MARKETPLACE_POLICY_NOTE,
   contactInfoError,
+  prohibitedServicesError,
   formatMoney,
   localeForCountry,
   locationLabel,
@@ -19,6 +21,7 @@ import { CountrySelect } from "../components/CountrySelect";
 import { HelperBadges } from "../components/HelperBadges";
 import { ProtectedPaymentStrip } from "../components/ProtectedPaymentStrip";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 
 type BookingDraft = {
   description: string;
@@ -156,7 +159,7 @@ export function HelperPage() {
       return;
     }
     if (!helper) return;
-    const blocked = contactInfoError(form.description, form.neighborhood);
+    const blocked = contactInfoError(form.description, form.neighborhood) || prohibitedServicesError(form.description, form.neighborhood);
     if (blocked) {
       setError(blocked);
       return;
@@ -245,7 +248,9 @@ export function HelperPage() {
         </p>
         {service?.isCustom && <p>{service.description}</p>}
         <label className="field">What do you need done?<textarea required minLength={10} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+        <p className="muted">{MARKETPLACE_POLICY_NOTE}</p>
         <ContactInfoWarning values={[form.description, form.neighborhood]} />
+        <ProhibitedServicesWarning values={[form.description, form.neighborhood]} />
         <div className="filters">
           <label className="field">Date<input type="date" value={form.preferredDate} onChange={(e) => setForm({ ...form, preferredDate: e.target.value })} /></label>
           <label className="field">Time<input type="time" value={form.preferredTime} onChange={(e) => setForm({ ...form, preferredTime: e.target.value })} /></label>

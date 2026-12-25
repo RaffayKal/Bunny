@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { CUSTOM_JOB_POLICY_NOTE, PROHIBITED_SERVICES_NOTE } from "@bunny/shared";
 import { useMembershipPrice } from "../lib/membershipPrice";
 
 export function TermsPage() {
@@ -6,7 +7,7 @@ export function TermsPage() {
   return (
     <article className="card legal">
       <h1>Terms of Service</h1>
-      <p className="muted">Last updated December 24, 2026</p>
+      <p className="muted">Last updated December 25, 2026</p>
       <p>Bunny is a marketplace that connects independent helpers and hirers for local jobs. Helpers are independent contractors, not Bunny employees. Bunny does not employ helpers, set their hours, or supervise how they perform work.</p>
       <h2>Membership</h2>
       <p>Hirers and helpers need an active Bunny membership to book, offer services, or message. Membership is {priceUsdWithTax} and renews automatically until you cancel. The {priceUsd} base price does not include applicable taxes or any legally required fees. Stripe Tax is added exclusively at checkout. You can cancel from the Membership page. Cancellation stops future renewals. The current paid period stays active until it ends.</p>
@@ -16,9 +17,31 @@ export function TermsPage() {
       <p>If a helper declines, cancels, or is reported as a no-show before PIN check-in, the held payment is refunded to the hirer. Hirer cancellations do not penalize the helper. After work is underway, refunds are handled through the dispute process.</p>
       <h2>Disputes</h2>
       <p>A hirer can report an issue and freeze the Protected Payment. Bunny reviews photos, messages, and booking records, then releases payment, issues a partial refund, or refunds the hirer in full.</p>
+      <h2>Allowed services</h2>
+      <p>Bunny lists everyday local help, including Massage & Wellness and Social & Event Companion. Massage & Wellness covers legitimate, non-sexual massage therapy, chair massage, recovery, and wellness services. Helpers must follow local licensing requirements where they apply. Social & Event Companion covers strictly non-sexual social meetups, casual dating meetups, wedding or party plus-ones, and event or activity companionship.</p>
+      <p>{CUSTOM_JOB_POLICY_NOTE}</p>
       <h2>Acceptable use</h2>
-      <p>Do not use Bunny for illegal work, harassment, or fraud. Bunny may suspend accounts that break these terms.</p>
-      <p><Link to="/privacy">Privacy Policy</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
+      <p>Do not use Bunny for illegal work, harassment, or fraud. {PROHIBITED_SERVICES_NOTE} This prohibition applies to every listed category, custom service, custom job request, booking, profile, and message. Bunny may suspend accounts that break these terms. Bunny is not a venue for adult businesses, erotic services, or prostitution, including activity restricted by payment processors.</p>
+      <p><Link to="/guidelines">Community Guidelines</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
+    </article>
+  );
+}
+
+export function GuidelinesPage() {
+  return (
+    <article className="card legal">
+      <h1>Community Guidelines</h1>
+      <p className="muted">Last updated December 25, 2026</p>
+      <p>Bunny is a local-help marketplace for lawful, everyday jobs. These guidelines apply to category listings, custom services, custom job requests, bookings, profiles, and messages.</p>
+      <h2>What you can post</h2>
+      <p>You may offer or request listed categories, including Massage & Wellness and Social & Event Companion. Custom jobs may also cover one-off lawful help that does not fit a listed category.</p>
+      <p>{CUSTOM_JOB_POLICY_NOTE}</p>
+      <h2>What is not allowed</h2>
+      <p>{PROHIBITED_SERVICES_NOTE} Do not post, offer, request, or message about adult services, erotic services, sexual services, escort services of a sexual nature, or prostitution. Do not use a listed category or a custom job to disguise that activity.</p>
+      <p>Do not use Bunny for illegal work, harassment, fraud, or sharing phone numbers, emails, or outside payment links before a booking is protected in the app.</p>
+      <h2>Enforcement</h2>
+      <p>Bunny may hide listings, cancel jobs, freeze Protected Payments, or suspend accounts that break these guidelines or the Terms of Service.</p>
+      <p><Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
     </article>
   );
 }
@@ -39,7 +62,7 @@ export function PrivacyPage() {
       <p>Completion proof and dispute photos are kept only for the minimum payment and dispute window needed to handle card chargebacks and booking disputes. By default that window is 180 days from upload. Photos stay longer only while a dispute or legal hold is active. After the retention window ends and no legal hold remains, Bunny purges the photos. Removing a photo from a booking hides it from users and does not shorten this retention period.</p>
       <h2>Retention and contact</h2>
       <p>We keep account and booking records while the account is active and as needed for disputes, taxes, and legal obligations. You can delete your account directly from Profile settings. Deletion cancels any active membership, removes listings, and wipes personal details. Bunny may keep completed payment, dispute, and photo records when tax, chargeback, or the 180-day photo-retention window still requires them. Accounts with active jobs, open disputes, or unsettled Protected Payments cannot be deleted until those are finished.</p>
-      <p><Link to="/terms">Terms of Service</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
+      <p><Link to="/terms">Terms of Service</Link> · <Link to="/guidelines">Community Guidelines</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
     </article>
   );
 }
@@ -48,7 +71,7 @@ export function SafetyPage() {
   return (
     <article className="card legal">
       <h1>Payment Protection & Safety Policy</h1>
-      <p className="muted">Last updated December 24, 2026</p>
+      <p className="muted">Last updated December 25, 2026</p>
       <p>Bunny uses Protected Payment for job bookings. The hirer’s payment is held until you approve. Bunny is a marketplace, not the helper’s employer, and helpers remain independent contractors.</p>
       <h2>How Protected Payment works</h2>
       <ol>
@@ -64,7 +87,8 @@ export function SafetyPage() {
       <p>Reporting an issue freezes the Protected Payment. Both sides can share photos and messages. The Bunny owner reviews the booking and can release payment, refund part of the amount, or refund the hirer in full.</p>
       <h2>Safety</h2>
       <p>Meet in appropriate places, keep communication in Bunny, and do not share full bank or card numbers in chat. Report unsafe behavior through a dispute or by contacting the owner.</p>
-      <p><Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link></p>
+      <p>{PROHIBITED_SERVICES_NOTE} Massage & Wellness and Social & Event Companion bookings must stay strictly non-sexual. Meet in appropriate places for wellness sessions and social events, and cancel or report a booking if the other person asks for prohibited services.</p>
+      <p><Link to="/terms">Terms of Service</Link> · <Link to="/guidelines">Community Guidelines</Link> · <Link to="/privacy">Privacy Policy</Link></p>
     </article>
   );
 }

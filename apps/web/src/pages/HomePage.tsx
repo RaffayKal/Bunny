@@ -68,7 +68,7 @@ export function HomePage() {
         <div className="spread">
           <div>
             <h2>Custom job requests</h2>
-            <p className="muted">Need help that is not a listed category? Post a custom job, or browse open requests and send an offer.</p>
+            <p className="muted">Need help that is not a listed category? Post a custom job for lawful, non-sexual help, including social meetups or wellness requests, or browse open requests and send an offer.</p>
           </div>
           <div className="row">
             <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>

@@ -83,7 +83,9 @@ describe("Bunny API", () => {
     expect(meta.status).toBe(200);
     expect(meta.body.countries.length).toBeGreaterThanOrEqual(240);
     expect(meta.body.currencies).toEqual(expect.arrayContaining(["USD", "NGN", "KES", "BRL", "PHP", "SAR", "PLN", "COP", "ARS"]));
-    expect(meta.body.categories.length).toBeGreaterThanOrEqual(30);
+    expect(meta.body.categories.length).toBeGreaterThanOrEqual(39);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Massage & Wellness")).toBe(true);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Social & Event Companion")).toBe(true);
     expect(meta.body.categoryGroups.length).toBeGreaterThanOrEqual(6);
     expect(meta.body.membershipPrice).toBe(0.99);
     expect(meta.body.membershipPriceCents).toBe(99);
@@ -91,7 +93,7 @@ describe("Bunny API", () => {
 
     const categories = await request(app).get("/api/categories");
     expect(categories.status).toBe(200);
-    expect(categories.body.categories.length).toBeGreaterThanOrEqual(30);
+    expect(categories.body.categories.length).toBeGreaterThanOrEqual(39);
     expect(categories.body.categories[0].group).toBeTruthy();
 
     const jobs = await request(app).get("/api/jobs");
@@ -1856,5 +1858,95 @@ describe("Bunny API", () => {
       .set("Authorization", `Bearer ${helper.token}`);
     expect(accepted.status).toBe(200);
     expect(accepted.body.job.status).toBe("hired");
+  });
+
+  it("adds Massage & Wellness and Social & Event Companion to existing catalogs and allows non-sexual custom jobs", async () => {
+    await prisma.platformCategory.deleteMany({
+      where: { slug: { in: ["massage", "companion"] } },
+    });
+    const restored = await request(app).get("/api/meta");
+    expect(restored.status).toBe(200);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "massage")).toBe(true);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "companion")).toBe(true);
+    expect(restored.body.categories.length).toBeGreaterThanOrEqual(39);
+
+    const helper = await signup("wellness-helper@example.com", "Wellness Helper");
+    const listed = await request(app)
+      .patch("/api/users/me/services")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        offerServices: true,
+        availability: "Weekends",
+        services: [
+          { category: "Massage & Wellness", rateType: "hourly", rateAmount: 70, experience: "Licensed non-sexual recovery massage." },
+          { category: "Social & Event Companion", rateType: "hourly", rateAmount: 40, experience: "Wedding plus-ones and casual social meetups." },
+        ],
+      });
+    expect(listed.status).toBe(200);
+
+    const hirer = await signup("wellness-hirer@example.com", "Wellness Hirer");
+    const massageJob = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Chair massage after a 10k",
+        description: "Need a licensed therapist for a 45-minute non-sexual chair massage and recovery stretch.",
+        category: "Massage & Wellness",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 80,
+      });
+    expect(massageJob.status).toBe(201);
+    expect(massageJob.body.request.category).toBe("Massage & Wellness");
+    expect(massageJob.body.request.categoryGroup).toBe("Care, Learning & Lifestyle");
+
+    const companionJob = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Wedding plus-one this Saturday",
+        description: "Looking for a strictly non-sexual social companion for a wedding reception plus-one.",
+        category: "Social & Event Companion",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 90,
+      });
+    expect(companionJob.status).toBe(201);
+    expect(companionJob.body.request.category).toBe("Social & Event Companion");
+
+    const board = await request(app).get("/api/jobs/board?category=Massage%20%26%20Wellness");
+    expect(board.status).toBe(200);
+    expect(board.body.jobs.some((item: { id: string }) => item.id === massageJob.body.request.id)).toBe(true);
+
+    const blockedJob = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Erotic massage tonight",
+        description: "Looking for an erotic massage with a happy ending.",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 120,
+      });
+    expect(blockedJob.status).toBe(400);
+    expect(blockedJob.body.code).toBe("PROHIBITED_SERVICES");
+
+    const blockedService = await request(app)
+      .post("/api/users/me/custom-services")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        title: "Adult companion booking",
+        description: "Offering sexual services and prostitution.",
+        rateType: "hourly",
+        rateAmount: 200,
+      });
+    expect(blockedService.status).toBe(400);
+    expect(blockedService.body.code).toBe("PROHIBITED_SERVICES");
   });
 });

@@ -91,6 +91,7 @@ export function Layout() {
         Bunny · {priceUsdWithTax} membership · Local helpers for everyday jobs
         <div>
           <Link to="/terms">Terms</Link>
+          <Link to="/guidelines">Guidelines</Link>
           <Link to="/privacy">Privacy</Link>
           <Link to="/safety">Safety</Link>
         </div>

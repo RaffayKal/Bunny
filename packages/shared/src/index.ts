@@ -26,6 +26,16 @@ export {
 } from "./contactFilter.js";
 
 export {
+  CUSTOM_JOB_POLICY_NOTE,
+  PROHIBITED_SERVICES_NOTE,
+  MARKETPLACE_POLICY_NOTE,
+  PROHIBITED_SERVICES_MESSAGE,
+  findProhibitedServices,
+  prohibitedServicesError,
+  containsProhibitedServices,
+} from "./marketplacePolicy.js";
+
+export {
   COUNTRIES,
   CURRENCIES,
   bankRailForCountry,

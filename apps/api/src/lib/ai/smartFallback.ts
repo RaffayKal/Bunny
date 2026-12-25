@@ -11,6 +11,8 @@ const PRICE_BY_SLUG: Record<string, number> = {
   grocery: 35,
   "pet-care": 30,
   tech: 65,
+  massage: 80,
+  companion: 45,
 };
 
 const STOP_WORDS = new Set([

@@ -42,11 +42,13 @@ export const JOB_CATEGORY_CATALOG = [
   { slug: "tutoring", name: "Tutoring & Homework Help", icon: "📚", group: "Care, Learning & Lifestyle", description: "Homework help, languages, test prep, and skills coaching." },
   { slug: "fitness", name: "Fitness & Personal Training", icon: "🏋️", group: "Care, Learning & Lifestyle", description: "Workouts, coaching, stretching, and fitness plans." },
   { slug: "meal-prep", name: "Meal Prep & Home Cooking", icon: "🍲", group: "Care, Learning & Lifestyle", description: "Meal prep, home cooking, and kitchen help." },
+  { slug: "massage", name: "Massage & Wellness", icon: "💆", group: "Care, Learning & Lifestyle", description: "Legitimate, non-sexual massage therapy, chair massage, recovery, and wellness. Follow local licensing rules where they apply." },
   { slug: "events", name: "Event Setup & Staffing", icon: "🎉", group: "Events & Creative", description: "Setup, serving, cleanup, and guest support." },
   { slug: "photo", name: "Photography & Video", icon: "📷", group: "Events & Creative", description: "Portraits, events, product shots, and short videos." },
   { slug: "music", name: "Music / DJ & Entertainment", icon: "🎧", group: "Events & Creative", description: "DJs, musicians, hosts, and party entertainment." },
   { slug: "grooming", name: "Hair, Makeup & Grooming", icon: "💇", group: "Events & Creative", description: "Hair, makeup, grooming, and at-home styling." },
-  { slug: "other", name: "Custom / Anything Else", icon: "⭐", group: "Events & Creative", description: "Any other local help that does not fit a listed category." },
+  { slug: "companion", name: "Social & Event Companion", icon: "🥂", group: "Events & Creative", description: "Strictly non-sexual social meetups, casual dating meetups, wedding or party plus-ones, and event companionship." },
+  { slug: "other", name: "Custom / Anything Else", icon: "⭐", group: "Events & Creative", description: "Any other lawful, non-sexual local help that does not fit a listed category, including social meetups and wellness requests." },
 ] as const;
 
 export const JOB_CATEGORIES = JOB_CATEGORY_CATALOG.map((category) => category.name) as unknown as readonly [
@@ -82,10 +84,12 @@ export const JOB_CATEGORIES = JOB_CATEGORY_CATALOG.map((category) => category.na
   "Tutoring & Homework Help",
   "Fitness & Personal Training",
   "Meal Prep & Home Cooking",
+  "Massage & Wellness",
   "Event Setup & Staffing",
   "Photography & Video",
   "Music / DJ & Entertainment",
   "Hair, Makeup & Grooming",
+  "Social & Event Companion",
   "Custom / Anything Else",
 ];
 

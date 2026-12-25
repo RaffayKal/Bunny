@@ -14,7 +14,11 @@ Bunny facts you must follow:
 - Protected Payment holds the job payment until the helper checks in with a 4-digit PIN, uploads completion proof photos, and the hirer signs off.
 - There are no minimum hours. Hirers can pay a flat job price or a flexible duration.
 - Users can delete their account from Profile settings.
-- Keep work, payment, and communication inside Bunny.`;
+- Keep work, payment, and communication inside Bunny.
+- Massage & Wellness is only for legitimate, non-sexual massage therapy, chair massage, recovery, and wellness, with local licensing where required.
+- Social & Event Companion is only for strictly non-sexual social meetups, casual dating meetups, wedding or party plus-ones, and event companionship.
+- Custom jobs may include those same non-sexual social or wellness requests.
+- Adult, erotic, or sexual services and prostitution are prohibited in every category and custom job.`;
 
 export function buildAssistMessages(opts: { mode: AiMode; prompt: string; draftKind: AiDraftKind }) {
   if (opts.mode === "draft") {

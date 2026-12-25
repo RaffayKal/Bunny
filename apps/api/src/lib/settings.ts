@@ -79,19 +79,29 @@ export async function getPhotoRetentionDays() {
 }
 
 export async function ensurePlatformDefaults() {
-  const count = await prisma.platformCategory.count();
-  if (count === 0) {
-    await prisma.platformCategory.createMany({
-      data: JOB_CATEGORY_CATALOG.map((category, index) => ({
-        slug: category.slug,
-        name: category.name,
-        icon: category.icon,
-        group: category.group,
-        description: category.description,
-        active: true,
-        sortOrder: index,
-      })),
-    });
+  const existing = await prisma.platformCategory.findMany({ select: { id: true, slug: true, sortOrder: true } });
+  const bySlug = new Map(existing.map((row) => [row.slug, row]));
+  const missing = JOB_CATEGORY_CATALOG.flatMap((category, index) =>
+    bySlug.has(category.slug)
+      ? []
+      : [{
+          slug: category.slug,
+          name: category.name,
+          icon: category.icon,
+          group: category.group,
+          description: category.description,
+          active: true,
+          sortOrder: index,
+        }],
+  );
+  if (missing.length) {
+    await prisma.platformCategory.createMany({ data: missing });
+  }
+  for (const [index, category] of JOB_CATEGORY_CATALOG.entries()) {
+    const row = bySlug.get(category.slug);
+    if (row && row.sortOrder !== index) {
+      await prisma.platformCategory.update({ where: { id: row.id }, data: { sortOrder: index } });
+    }
   }
   const defaults: Array<[string, string]> = [
     [SETTING_KEYS.membershipPriceCents, String(env.membershipPriceCents)],

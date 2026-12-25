@@ -17,7 +17,7 @@ import { WalletScreen } from "./src/screens/WalletScreen";
 import { AdminScreen } from "./src/screens/AdminScreen";
 import { LoginScreen, SignupScreen } from "./src/screens/AuthScreens";
 import { ForgotPasswordScreen, ResetPasswordScreen, VerifyEmailScreen } from "./src/screens/AccountScreens";
-import { PrivacyScreen, SafetyScreen, TermsScreen } from "./src/screens/LegalScreens";
+import { GuidelinesScreen, PrivacyScreen, SafetyScreen, TermsScreen } from "./src/screens/LegalScreens";
 import { MyJobsScreen } from "./src/screens/MyJobsScreen";
 import { CustomRequestsScreen } from "./src/screens/CustomRequestsScreen";
 import { CustomRequestDetailScreen } from "./src/screens/CustomRequestDetailScreen";
@@ -102,6 +102,7 @@ function Root() {
       <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} options={{ title: "Reset password" }} />
       <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} options={{ title: "Verify email" }} />
       <Stack.Screen name="Terms" component={TermsScreen} options={{ title: "Terms of Service" }} />
+      <Stack.Screen name="Guidelines" component={GuidelinesScreen} options={{ title: "Community Guidelines" }} />
       <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: "Privacy Policy" }} />
       <Stack.Screen name="Safety" component={SafetyScreen} options={{ title: "Payment Protection & Safety" }} />
     </Stack.Navigator>

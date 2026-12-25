@@ -14,6 +14,7 @@ import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { toHelperListing } from "../lib/helpers.js";
 import { listPlatformCategories } from "../lib/settings.js";
 import { assertNoContactInfo } from "../lib/contactFilter.js";
+import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
 import { toPublicUser, toSessionUser } from "../lib/users.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 
@@ -38,6 +39,7 @@ usersRouter.patch(
       })
       .parse(req.body);
     assertNoContactInfo(body.bio, body.serviceExperience);
+    assertNoProhibitedServices(body.bio, body.serviceExperience);
     const user = await prisma.user.update({
       where: { id: (req as AuthedRequest).user.id },
       data: {
@@ -81,6 +83,7 @@ usersRouter.patch(
       })
       .parse(req.body);
     assertNoContactInfo(...body.services.map((service) => service.experience), body.serviceExperience);
+    assertNoProhibitedServices(...body.services.map((service) => service.experience), body.serviceExperience);
     const current = (req as AuthedRequest).user;
     const liveCategories = await listPlatformCategories();
     const allowed = new Set(liveCategories.map((category) => category.name));
@@ -154,6 +157,7 @@ usersRouter.post(
     const current = (req as AuthedRequest).user;
     const body = customServiceSchema.parse(req.body);
     assertNoContactInfo(body.title, body.description);
+    assertNoProhibitedServices(body.title, body.description);
     const count = await prisma.helperService.count({ where: { userId: current.id, isCustom: true } });
     if (count >= 20) throw new HttpError(400, "You can list up to 20 custom services");
     const currency = (body.currency || current.currency || currencyForCountry(current.country)).toUpperCase();
@@ -198,6 +202,7 @@ usersRouter.patch(
     if (!existing) throw new HttpError(404, "Custom service not found");
     const body = customServiceSchema.partial().parse(req.body);
     assertNoContactInfo(body.title, body.description);
+    assertNoProhibitedServices(body.title ?? existing.title, body.description ?? existing.description);
     const currency = body.currency ? body.currency.toUpperCase() : undefined;
     if (currency && !(CURRENCIES as readonly string[]).includes(currency)) throw new HttpError(400, "Unknown currency");
     await prisma.helperService.update({

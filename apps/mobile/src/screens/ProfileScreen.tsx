@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, NO_MINIMUM_HOURS_NOTE, contactInfoError, currencyForCountry, formatMoney, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
+import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_POLICY_NOTE, NO_MINIMUM_HOURS_NOTE, contactInfoError, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ContactInfoWarning } from "./ContactInfoWarning";
+import { ProhibitedServicesWarning } from "./ProhibitedServicesWarning";
 import { AvailabilityAlerts, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { CountryPicker } from "./CountryPicker";
 import { ui } from "./ui";
@@ -249,11 +250,14 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
           })}
         </View>
       ))}
+      <Text style={ui.muted}>{MARKETPLACE_POLICY_NOTE}</Text>
       <ContactInfoWarning values={[serviceExperience, ...Object.values(selected).map((service) => service.experience)]} />
+      <ProhibitedServicesWarning values={[serviceExperience, ...Object.values(selected).map((service) => service.experience)]} />
       <Pressable
         style={ui.btn}
         onPress={async () => {
-          const blocked = contactInfoError(serviceExperience, ...Object.values(selected).map((service) => service.experience));
+          const blocked = contactInfoError(serviceExperience, ...Object.values(selected).map((service) => service.experience))
+            || prohibitedServicesError(serviceExperience, ...Object.values(selected).map((service) => service.experience));
           if (blocked) {
             setError(blocked);
             return;
@@ -287,7 +291,8 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
         <Text style={ui.btnText}>Save services</Text>
       </Pressable>
       <Text style={ui.h2}>Custom Services / Custom Jobs I Can Help With</Text>
-      <Text style={ui.muted}>Add a custom title, description, rate, currency, and optional category group. {NO_MINIMUM_HOURS_NOTE}.</Text>
+      <Text style={ui.muted}>Add a custom title, description, rate, currency, and optional category group. Custom services may include strictly non-sexual social or dating meetups and legitimate non-sexual massage or wellness. {NO_MINIMUM_HOURS_NOTE}.</Text>
+      <Text style={ui.muted}>{MARKETPLACE_POLICY_NOTE}</Text>
       {!user.membershipActive ? <Text style={ui.muted}>Custom service listings are free. An active membership is required to send offers or accept bookings.</Text> : null}
       {customServices.map((service) => (
         <View key={service.id} style={ui.card}>
@@ -329,6 +334,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
       <TextInput style={ui.input} placeholder="Custom title" value={customTitle} onChangeText={setCustomTitle} />
       <TextInput style={ui.input} placeholder="Description" value={customDescription} onChangeText={setCustomDescription} />
       <ContactInfoWarning values={[customTitle, customDescription]} />
+      <ProhibitedServicesWarning values={[customTitle, customDescription]} />
       <Pressable style={ui.btnSecondary} onPress={() => setCustomRateType(customRateType === "hourly" ? "flat" : "hourly")}>
         <Text style={ui.btnSecondaryText}>{customRateType === "hourly" ? "Hourly rate" : "Flat rate"}</Text>
       </Pressable>
@@ -343,7 +349,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
       <Pressable
         style={ui.btn}
         onPress={async () => {
-          const blocked = contactInfoError(customTitle, customDescription);
+          const blocked = contactInfoError(customTitle, customDescription) || prohibitedServicesError(customTitle, customDescription);
           if (blocked) {
             setError(blocked);
             return;
@@ -424,6 +430,9 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
       ) : null}
       <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Terms")}>
         <Text style={ui.btnSecondaryText}>Terms of Service</Text>
+      </Pressable>
+      <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Guidelines")}>
+        <Text style={ui.btnSecondaryText}>Community Guidelines</Text>
       </Pressable>
       <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Privacy")}>
         <Text style={ui.btnSecondaryText}>Privacy Policy</Text>
