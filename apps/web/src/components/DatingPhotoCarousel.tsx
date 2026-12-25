@@ -1,14 +1,25 @@
 import { useState, type PointerEvent } from "react";
 import type { DatingPhotoDto } from "@bunny/shared";
 
+function initialsFor(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
+
 export function DatingPhotoCarousel({
   photos,
   alt,
+  name = "",
   tall = false,
   onSwipe,
 }: {
   photos: DatingPhotoDto[];
   alt: string;
+  name?: string;
   tall?: boolean;
   onSwipe?: (direction: "left" | "right") => void;
 }) {
@@ -37,7 +48,11 @@ export function DatingPhotoCarousel({
   }
 
   if (!current) {
-    return <div className={`dating-photo empty ${tall ? "tall" : ""}`}>No photos yet</div>;
+    return (
+      <div className={`dating-photo empty mesh ${tall ? "tall" : ""}`}>
+        <span>{initialsFor(name || alt) || "B"}</span>
+      </div>
+    );
   }
 
   return (

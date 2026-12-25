@@ -158,6 +158,40 @@ export async function serializeDatingProfile(
   };
 }
 
+async function serializeDatingLiker(
+  user: { id: string; name: string; bio: string; city: string; country: string; verifiedBadge: boolean },
+  viewerId: string,
+  introNote?: string | null,
+): Promise<DatingProfileDto> {
+  const mine = await prisma.datingAction.findUnique({
+    where: { fromUserId_toUserId: { fromUserId: viewerId, toUserId: user.id } },
+  });
+  const viewerAction = mine?.action === "interested" || mine?.action === "pass" ? mine.action : null;
+  return {
+    id: user.id,
+    userId: user.id,
+    name: user.name,
+    age: null,
+    bio: user.bio || "",
+    interests: [],
+    intentTags: [],
+    lookingFor: "",
+    promptQuestion: "",
+    promptAnswer: "",
+    country: user.country,
+    city: user.city,
+    county: "",
+    verifiedBadge: user.verifiedBadge,
+    lastActiveAt: new Date().toISOString(),
+    activityLabel: "Active recently",
+    photos: [],
+    viewerAction,
+    matched: viewerAction === "interested",
+    interestedInYou: true,
+    introNote: introNote || mine?.introNote || null,
+  };
+}
+
 const profileInclude = {
   user: { select: { name: true, verifiedBadge: true, suspended: true } },
   photos: true,
@@ -182,13 +216,13 @@ export async function listDatingProfiles(opts: {
   county?: string;
 }) {
   if (opts.viewerId) await touchDatingActivity(opts.viewerId);
-  const passed = opts.viewerId
+  const acted = opts.viewerId
     ? await prisma.datingAction.findMany({
-        where: { fromUserId: opts.viewerId, action: "pass" },
+        where: { fromUserId: opts.viewerId, action: { in: ["pass", "interested"] } },
         select: { toUserId: true },
       })
     : [];
-  const hidden = new Set(passed.map((item) => item.toUserId));
+  const hidden = new Set(acted.map((item) => item.toUserId));
   if (opts.viewerId) hidden.add(opts.viewerId);
   for (const id of await blockedUserIds(opts.viewerId)) hidden.add(id);
   const freshAfter = new Date(Date.now() - DATING_INACTIVE_HIDE_DAYS * 24 * 60 * 60 * 1000);
@@ -463,9 +497,11 @@ export async function listDatingLikes(userId: string) {
   });
   const profiles = [];
   for (const like of likes) {
-    if (hidden.has(like.fromUserId)) continue;
-    if (like.fromUser.datingProfile?.active && !like.fromUser.suspended) {
+    if (hidden.has(like.fromUserId) || like.fromUser.suspended) continue;
+    if (like.fromUser.datingProfile?.active) {
       profiles.push(await serializeDatingProfile(like.fromUser.datingProfile, userId, like.introNote || null));
+    } else {
+      profiles.push(await serializeDatingLiker(like.fromUser, userId, like.introNote || null));
     }
   }
   return profiles;
@@ -496,8 +532,8 @@ export async function listDatingMatches(userId: string) {
   const notes = new Map(outgoing.map((item) => [item.toUserId, item.introNote]));
   const profiles = [];
   for (const match of incoming) {
-    if (hidden.has(match.fromUserId)) continue;
-    if (match.fromUser.datingProfile?.active && !match.fromUser.suspended) {
+    if (hidden.has(match.fromUserId) || match.fromUser.suspended) continue;
+    if (match.fromUser.datingProfile?.active) {
       profiles.push(
         await serializeDatingProfile(
           match.fromUser.datingProfile,
@@ -505,6 +541,8 @@ export async function listDatingMatches(userId: string) {
           match.introNote || notes.get(match.fromUserId) || null,
         ),
       );
+    } else {
+      profiles.push(await serializeDatingLiker(match.fromUser, userId, match.introNote || notes.get(match.fromUserId) || null));
     }
   }
   return profiles;

@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   DATING_INTENT_TAGS,
   DATING_INTRO_NOTE_MAX,
-  DATING_MEMBERSHIP_NOTE,
   DATING_PHOTO_GUIDELINES,
   DATING_PHOTO_LIMIT,
   datingContactInfoError,
@@ -53,10 +52,6 @@ export function DatingPage() {
   });
 
   const current = profiles[deckIndex] || null;
-  const placeLabel = useMemo(
-    () => [city, county].filter(Boolean).join(" · ") || "Nearby",
-    [city, county],
-  );
 
   async function load() {
     const params = new URLSearchParams();
@@ -132,7 +127,7 @@ export function DatingPage() {
     const blocked = datingContactInfoError(user.name, form.bio, form.interests, form.lookingFor, form.promptQuestion, form.promptAnswer)
       || prohibitedServicesError(form.bio, form.interests, form.lookingFor, form.promptQuestion, form.promptAnswer);
     if (blocked) {
-      setError(blocked);
+      showError(blocked);
       return;
     }
     setError("");
@@ -150,10 +145,15 @@ export function DatingPage() {
     await load();
   }
 
+  function showError(message: string) {
+    setError(message);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   async function uploadPhotos(files: FileList | null) {
     if (!files?.length) return;
     if (!sfwConfirmed) {
-      setError("Confirm these photos are of you before uploading.");
+      showError("Confirm these photos are of you before uploading.");
       return;
     }
     const body = new FormData();
@@ -266,28 +266,42 @@ export function DatingPage() {
 
   return (
     <div className="dating-app">
-      <header className="dating-top">
-        <div>
-          <p className="dating-kicker">Bunny Dating</p>
-          <h1>Meet local people near you</h1>
-        </div>
-        <button className="btn secondary" type="button" onClick={() => (user ? setEditing((value) => !value) : navigate("/login"))}>
+      <div className="dating-toolbar">
+        <nav className="dating-tabs" aria-label="Dating">
+          <button type="button" className={tab === "discover" ? "active" : ""} onClick={() => setTab("discover")}>Discover</button>
+          <button type="button" className={tab === "likes" ? "active" : ""} onClick={() => (user ? setTab("likes") : navigate("/login"))}>
+            Likes You{likes.length ? ` · ${likes.length}` : ""}
+          </button>
+          <button type="button" className={tab === "matches" ? "active" : ""} onClick={() => (user ? setTab("matches") : navigate("/login"))}>
+            Matches{matches.length ? ` · ${matches.length}` : ""}
+          </button>
+        </nav>
+        {tab === "discover" && (
+          <form
+            className="dating-filters"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void load().catch((err) => setError(err.message));
+            }}
+          >
+            <CountrySelect value={country} onChange={setCountry} allowEmpty />
+            <input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
+            <input placeholder="County" value={county} onChange={(e) => setCounty(e.target.value)} />
+            <button className="dating-filter-btn" type="submit">Filter</button>
+          </form>
+        )}
+        {tab === "discover" && (
+          <div className="dating-view-toggle">
+            <button type="button" className={view === "deck" ? "active" : ""} onClick={() => setView("deck")}>Deck</button>
+            <button type="button" className={view === "grid" ? "active" : ""} onClick={() => setView("grid")}>Grid</button>
+          </div>
+        )}
+        <button className="dating-profile-btn" type="button" onClick={() => (user ? setEditing((value) => !value) : navigate("/login"))}>
           {mine ? "Edit profile" : "Create profile"}
         </button>
-      </header>
-      <p className="muted dating-note">{DATING_MEMBERSHIP_NOTE}</p>
+      </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
-
-      <nav className="dating-tabs" aria-label="Dating">
-        <button type="button" className={tab === "discover" ? "active" : ""} onClick={() => setTab("discover")}>Discover</button>
-        <button type="button" className={tab === "likes" ? "active" : ""} onClick={() => (user ? setTab("likes") : navigate("/login"))}>
-          Likes You{likes.length ? ` · ${likes.length}` : ""}
-        </button>
-        <button type="button" className={tab === "matches" ? "active" : ""} onClick={() => (user ? setTab("matches") : navigate("/login"))}>
-          Matches{matches.length ? ` · ${matches.length}` : ""}
-        </button>
-      </nav>
 
       {editing && (
         <form className="card dating-editor" onSubmit={(e) => void saveProfile(e)}>
@@ -348,61 +362,56 @@ export function DatingPage() {
 
       {tab === "discover" && (
         <>
-          <form
-            className="dating-filters"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void load().catch((err) => setError(err.message));
-            }}
-          >
-            <CountrySelect value={country} onChange={setCountry} allowEmpty />
-            <input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
-            <input placeholder="County" value={county} onChange={(e) => setCounty(e.target.value)} />
-            <button className="btn secondary" type="submit">Switch location</button>
-            <div className="dating-view-toggle">
-              <button type="button" className={view === "deck" ? "active" : ""} onClick={() => setView("deck")}>Deck</button>
-              <button type="button" className={view === "grid" ? "active" : ""} onClick={() => setView("grid")}>Grid</button>
-            </div>
-          </form>
-          <p className="muted">Free location switching · {placeLabel} · Sorted by recent activity. Keyboard: ← Pass, → Like, Z Rewind.</p>
-
           {view === "deck" && current && (
             <div className="dating-deck">
-              <article className={`dating-deck-card ${expanded ? "open" : ""}`}>
-                <DatingPhotoCarousel
-                  photos={current.photos}
-                  alt={`${current.name} Dating photos`}
-                  tall
-                  onSwipe={(direction) => void act(direction === "left" ? "pass" : "interested")}
-                />
-                <button type="button" className="dating-frost" onClick={() => setExpanded((value) => !value)}>
-                  <div className="dating-frost-row">
-                    <h2>{current.name}{current.age ? `, ${current.age}` : ""}</h2>
-                    {current.verifiedBadge ? <span className="dating-verified">Verified</span> : null}
-                  </div>
-                  <p>
-                    <span className={`dating-fresh ${current.activityLabel === "Active recently" ? "on" : ""}`} />
-                    {current.activityLabel} · {[current.city, current.county].filter(Boolean).join(", ")}
-                  </p>
-                  {current.intentTags[0] ? <span className="dating-intent">{current.intentTags[0]}</span> : null}
-                  <span className="dating-expand-hint">{expanded ? "Hide details" : "Tap for bio and prompts"}</span>
-                </button>
-                {expanded && (
-                  <div className="dating-details">
-                    <p>{current.bio}</p>
-                    {current.lookingFor ? <p><strong>Looking for:</strong> {current.lookingFor}</p> : null}
-                    {current.promptAnswer ? <p><strong>{current.promptQuestion || "Prompt"}:</strong> {current.promptAnswer}</p> : null}
-                    <div className="row">
-                      {current.intentTags.map((tag) => <span key={tag} className="dating-intent">{tag}</span>)}
-                      {current.interests.map((interest) => <span key={interest} className="badge">{interest}</span>)}
-                    </div>
-                    <div className="row">
-                      <Link className="btn secondary" to={`/dating/${current.userId}`}>View profile</Link>
-                      <button className="btn danger" type="button" onClick={() => void reportAndBlock(current.userId)}>Report & Block</button>
-                    </div>
-                  </div>
+              <div className="dating-stack">
+                {profiles[1] && (
+                  <article className="dating-deck-card peek" aria-hidden="true">
+                    <DatingPhotoCarousel photos={profiles[1].photos} alt="" name={profiles[1].name} tall />
+                  </article>
                 )}
-              </article>
+                <article className={`dating-deck-card ${expanded ? "open" : ""}`}>
+                  <div className="dating-card-media">
+                    <DatingPhotoCarousel
+                      photos={current.photos}
+                      alt={`${current.name} Dating photos`}
+                      name={current.name}
+                      tall
+                      onSwipe={(direction) => void act(direction === "left" ? "pass" : "interested")}
+                    />
+                    <button type="button" className="dating-frost" onClick={() => setExpanded((value) => !value)}>
+                      <div className="dating-frost-row">
+                        <h2>{current.name}{current.age ? `, ${current.age}` : ""}</h2>
+                        {current.verifiedBadge ? <span className="dating-verified">Verified</span> : null}
+                      </div>
+                      <div className="dating-frost-meta">
+                        <span className={`dating-fresh-pill ${current.activityLabel === "Active recently" ? "on" : ""}`}>
+                          <span className={`dating-fresh ${current.activityLabel === "Active recently" ? "on" : ""}`} />
+                          {current.activityLabel}
+                        </span>
+                        <span>{[current.city, current.county].filter(Boolean).join(", ")}</span>
+                      </div>
+                      {current.intentTags[0] ? <span className="dating-intent">{current.intentTags[0]}</span> : null}
+                      <span className="dating-expand-hint">{expanded ? "Hide details" : "Tap for bio and prompts"}</span>
+                    </button>
+                  </div>
+                  {expanded && (
+                    <div className="dating-details">
+                      <p>{current.bio}</p>
+                      {current.lookingFor ? <p><strong>Looking for:</strong> {current.lookingFor}</p> : null}
+                      {current.promptAnswer ? <p><strong>{current.promptQuestion || "Prompt"}:</strong> {current.promptAnswer}</p> : null}
+                      <div className="row">
+                        {current.intentTags.map((tag) => <span key={tag} className="dating-intent">{tag}</span>)}
+                        {current.interests.map((interest) => <span key={interest} className="badge">{interest}</span>)}
+                      </div>
+                      <div className="row">
+                        <Link className="btn secondary" to={`/dating/${current.userId}`}>View profile</Link>
+                        <button className="btn danger" type="button" onClick={() => void reportAndBlock(current.userId)}>Report & Block</button>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              </div>
               {noteOpen && (
                 <label className="field dating-note-field">Like with a note
                   <input maxLength={DATING_INTRO_NOTE_MAX} value={introNote} onChange={(e) => setIntroNote(e.target.value)} placeholder="A short, respectful hello" />
@@ -410,11 +419,12 @@ export function DatingPage() {
                 </label>
               )}
               <div className="dating-dock">
-                <button type="button" className="dating-dock-btn rewind" onClick={() => void rewind()} aria-label="Rewind last pass">↺</button>
-                <button type="button" className="dating-dock-btn pass" onClick={() => void act("pass")} aria-label="Pass">✕</button>
-                <button type="button" className="dating-dock-btn like" onClick={() => void act("interested")} aria-label="Like">♥</button>
-                <button type="button" className="dating-dock-btn note" onClick={() => setNoteOpen((value) => !value)} aria-label="Like with note">✎</button>
+                <button type="button" className="dating-dock-btn rewind" onClick={() => void rewind()} aria-label="Rewind last pass" title="Rewind last pass">↺</button>
+                <button type="button" className="dating-dock-btn pass" onClick={() => void act("pass")} aria-label="Pass" title="Pass">✕</button>
+                <button type="button" className="dating-dock-btn like" onClick={() => void act("interested")} aria-label="Like" title="Like">♥</button>
+                <button type="button" className="dating-dock-btn note" onClick={() => setNoteOpen((value) => !value)} aria-label="Like with note" title="Like with a note">✎</button>
               </div>
+              <p className="dating-hint">← Pass · → Like · Z Rewind</p>
             </div>
           )}
 
@@ -467,7 +477,7 @@ export function DatingPage() {
           <div className="dating-grid">
             {matches.map((profile) => (
               <article key={profile.id} className="dating-grid-card">
-                <DatingPhotoCarousel photos={profile.photos} alt={`${profile.name} Dating photos`} />
+                <DatingPhotoCarousel photos={profile.photos} alt={`${profile.name} Dating photos`} name={profile.name} />
                 <div className="dating-card-body">
                   <h2>{profile.name}{profile.age ? `, ${profile.age}` : ""}</h2>
                   {profile.introNote ? <p><strong>Intro note:</strong> {profile.introNote}</p> : null}
@@ -502,7 +512,7 @@ function DatingGridCard({
   return (
     <article className="dating-grid-card">
       <div className="dating-grid-photo" onClick={onOpen} onKeyDown={(event) => { if (event.key === "Enter") onOpen(); }} role="button" tabIndex={0}>
-        <DatingPhotoCarousel photos={profile.photos} alt={`${profile.name} Dating photos`} />
+        <DatingPhotoCarousel photos={profile.photos} alt={`${profile.name} Dating photos`} name={profile.name} />
       </div>
       <div className="dating-card-body">
         <div className="spread">
@@ -543,7 +553,7 @@ export function DatingProfilePage({ userId }: { userId: string }) {
 
   return (
     <article className="dating-deck-card open">
-      <DatingPhotoCarousel photos={profile.photos} alt={`${profile.name} Dating photos`} tall />
+      <DatingPhotoCarousel photos={profile.photos} alt={`${profile.name} Dating photos`} name={profile.name} tall />
       <div className="dating-details">
         <p className="muted"><Link to="/dating">Back to Dating</Link></p>
         <h1>{profile.name}{profile.age ? `, ${profile.age}` : ""}</h1>

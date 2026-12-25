@@ -34,7 +34,7 @@ export function Layout() {
   }, [location.pathname]);
 
   return (
-    <div className="shell">
+    <div className={location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? "shell dating-shell" : "shell"}>
       {banner ? <div className="banner">{banner}</div> : null}
       <header className="topbar">
         <div className="brand-lockup">
@@ -92,7 +92,7 @@ export function Layout() {
       <main className={location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? "page dating-page" : "page"}>
         <Outlet />
       </main>
-      <footer className="footer">
+      <footer className={location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? "footer dating-footer" : "footer"}>
         Bunny · {priceUsdWithTax} membership · Local jobs, helpers, and Dating
         <div>
           <Link to="/terms">Terms</Link>
@@ -101,7 +101,7 @@ export function Layout() {
           <Link to="/safety">Safety</Link>
         </div>
       </footer>
-      <BunnyAssistant />
+      {location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? null : <BunnyAssistant />}
     </div>
   );
 }

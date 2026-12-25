@@ -16,7 +16,7 @@ export const DATING_PHOTO_GUIDELINES =
   "Upload up to 6 photos. JPEG, PNG, or WebP, each under 4.5 MB.";
 
 export const DATING_MEMBERSHIP_NOTE =
-  "Meet local people near you. Create a profile, browse, like, and see who liked you for free. A $0.99/month (+ applicable tax) membership unlocks messaging.";
+  "Create a profile, browse, like, and see who liked you for free. Messaging uses the $0.99/month membership.";
 
 export function isDatingIntentTag(value: string): value is DatingIntentTag {
   return (DATING_INTENT_TAGS as readonly string[]).includes(value);

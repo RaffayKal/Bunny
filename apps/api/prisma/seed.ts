@@ -31,12 +31,14 @@ function solidPng(width: number, height: number, rgb: [number, number, number], 
   const raw = Buffer.alloc((width * 3 + 1) * height);
   for (let y = 0; y < height; y += 1) {
     raw[y * (width * 3 + 1)] = 0;
+    const t = height <= 1 ? 0 : y / (height - 1);
     for (let x = 0; x < width; x += 1) {
       const i = y * (width * 3 + 1) + 1 + x * 3;
       const stripe = y < labelRows || y > height - labelRows;
-      raw[i] = stripe ? 255 : rgb[0];
-      raw[i + 1] = stripe ? 245 : rgb[1];
-      raw[i + 2] = stripe ? 248 : rgb[2];
+      const glow = Math.round(28 * Math.sin((x / Math.max(width, 1)) * Math.PI));
+      raw[i] = stripe ? 255 : Math.min(255, Math.round(rgb[0] * (1 - t * 0.28) + 255 * t * 0.22 + glow * 0.15));
+      raw[i + 1] = stripe ? 245 : Math.min(255, Math.round(rgb[1] * (1 - t * 0.18) + 236 * t * 0.28));
+      raw[i + 2] = stripe ? 248 : Math.min(255, Math.round(rgb[2] * (1 - t * 0.12) + 248 * t * 0.35));
     }
   }
   const ihdr = Buffer.alloc(13);

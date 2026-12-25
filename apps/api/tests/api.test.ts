@@ -2017,6 +2017,19 @@ describe("Bunny API", () => {
     expect(likes.status).toBe(200);
     expect(likes.body.profiles[0].userId).toBe(alex.user.id);
     expect(likes.body.profiles[0].introNote).toBe("Want to grab coffee this weekend?");
+    const afterLike = await request(app).get("/api/dating").set("Authorization", `Bearer ${alex.token}`);
+    expect(afterLike.body.profiles.some((item: { userId: string }) => item.userId === riley.user.id)).toBe(false);
+
+    const noProfile = await signup("dating-noprofile@example.com", "No Profile Liker");
+    const bareLike = await request(app)
+      .post(`/api/dating/${riley.user.id}/interested`)
+      .set("Authorization", `Bearer ${noProfile.token}`)
+      .send({ introNote: "Coffee this weekend?" });
+    expect(bareLike.status).toBe(200);
+    const likesWithBare = await request(app)
+      .get("/api/dating/likes")
+      .set("Authorization", `Bearer ${riley.token}`);
+    expect(likesWithBare.body.profiles.some((item: { userId: string; name: string }) => item.userId === noProfile.user.id && item.name === "No Profile Liker")).toBe(true);
 
     const passed = await request(app)
       .post(`/api/dating/${jordan.user.id}/pass`)
