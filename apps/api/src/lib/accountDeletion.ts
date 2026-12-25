@@ -107,6 +107,8 @@ async function removeOpenListings(userId: string) {
   await prisma.savedPaymentMethod.deleteMany({ where: { userId } });
   await prisma.authToken.deleteMany({ where: { userId } });
   await prisma.socialAccount.deleteMany({ where: { userId } });
+  await prisma.notificationDismissal.deleteMany({ where: { userId } });
+  await prisma.partnerInquiry.updateMany({ where: { userId }, data: { userId: null } });
 }
 
 async function anonymizeUser(user: User) {

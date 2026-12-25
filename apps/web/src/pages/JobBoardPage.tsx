@@ -11,7 +11,7 @@ import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/Availab
 
 export function JobBoardPage() {
   const { user } = useAuth();
-  const { items: alerts } = useAvailabilityAlerts();
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
   const navigate = useNavigate();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
@@ -98,7 +98,7 @@ export function JobBoardPage() {
       </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
-      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} /> : null}
+      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} /> : null}
       <form
         className="filters"
         onSubmit={(e) => {

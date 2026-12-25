@@ -188,7 +188,7 @@ export function CustomRequestDetailPage() {
             </div>
           )}
           {user && user.membershipActive && !user.offerServices && (
-            <p className="notice">Turn on Offer Services in your profile before sending an offer. <Link to="/profile">Open profile</Link></p>
+            <p className="notice">Turn on Offer Services in Account Settings before sending an offer. <Link to="/settings?offer=1">Open Account Settings</Link></p>
           )}
           {myOffer && <p className="notice">Your current offer: {myOffer.status} · {formatMoney(myOffer.proposedAmount || 0, request.currency)}</p>}
           {user?.membershipActive ? (

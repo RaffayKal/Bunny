@@ -153,9 +153,13 @@ export function JobDetailScreen({ route, navigation }: { route: any; navigation:
           {!user?.membershipActive ? (
             <Text>A hirer wants to hire you. Activate a {priceUsdWithTax} membership to message and accept this job.</Text>
           ) : null}
-          {user?.membershipActive ? (
+          {user?.membershipActive && user.offerServices ? (
             <Pressable style={ui.btn} onPress={() => guarded(async () => { await api(`/api/jobs/${job.id}/accept`, { method: "POST" }); })}>
               <Text style={ui.btnText}>Accept booking</Text>
+            </Pressable>
+          ) : user?.membershipActive ? (
+            <Pressable style={ui.btn} onPress={() => navigation.navigate("Settings")}>
+              <Text style={ui.btnText}>Turn on Offer Services to accept</Text>
             </Pressable>
           ) : (
             <Pressable style={ui.btn} onPress={() => navigation.navigate("Member")}>

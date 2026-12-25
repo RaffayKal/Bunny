@@ -70,6 +70,9 @@ async function createBooking(req: AuthedRequest, body: {
   if (helper.id === req.user.id) throw new HttpError(400, "You cannot book yourself");
   const category = (await resolveCategory(body.category)) || (body.serviceId ? CUSTOM_CATEGORY_NAME : "");
   if (!category) throw new HttpError(400, "Unknown or hidden category");
+  if (category === "Dating") {
+    throw new HttpError(400, "Dating matches use a private chat, not job bookings");
+  }
   const catalog = categoryByName(category);
   const service = body.serviceId
     ? helper.services.find((item) => item.id === body.serviceId)
@@ -242,7 +245,7 @@ jobsRouter.get(
     const jobs = await prisma.job.findMany({
       where: {
         OR: [{ posterId: userId }, { hiredHelperId: userId }],
-        NOT: { isCustomRequest: true, status: "open" },
+        NOT: [{ isCustomRequest: true, status: "open" }, { category: "Dating" }],
       },
       include: jobInclude,
       orderBy: { createdAt: "desc" },
@@ -454,6 +457,9 @@ jobsRouter.post(
       throw new HttpError(403, "Only the booked helper can accept");
     }
     if (job.status !== "pending_acceptance") throw new HttpError(400, "This booking is no longer waiting for a response");
+    if (!(req as AuthedRequest).user.offerServices) {
+      throw new HttpError(400, "Turn on Offer Services in Account Settings before accepting a job", "OFFER_SERVICES_REQUIRED");
+    }
     const updated = await prisma.job.update({
       where: { id: job.id },
       data: { status: "hired", checkInPin: generateCheckInPin(), acceptedAt: new Date() },

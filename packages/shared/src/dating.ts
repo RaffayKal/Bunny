@@ -16,7 +16,10 @@ export const DATING_PHOTO_GUIDELINES =
   "Upload up to 6 photos. JPEG, PNG, or WebP, each under 4.5 MB.";
 
 export const DATING_MEMBERSHIP_NOTE =
-  "Create a profile, browse, like, and see who liked you for free. Messaging uses the $0.99/month membership.";
+  "Create a profile, browse, like, and see who liked you for free. Matches open a private chat. Sending messages uses the $0.99/month membership.";
+
+export const DATING_CHAT_MEMBERSHIP_NOTE =
+  "You can open this private chat for free. Sending messages needs an active Bunny membership ($0.99 USD/month + applicable taxes).";
 
 export function isDatingIntentTag(value: string): value is DatingIntentTag {
   return (DATING_INTENT_TAGS as readonly string[]).includes(value);
@@ -39,6 +42,21 @@ export type DatingPhotoDto = {
   mimeType: string;
   isPrimary: boolean;
   sortOrder: number;
+};
+
+export type DatingMessageDto = {
+  id: string;
+  matchId: string;
+  body: string;
+  createdAt: string;
+  sender: { id: string; name: string };
+};
+
+export type DatingChatDto = {
+  matchId: string;
+  otherUser: DatingProfileDto;
+  messages: DatingMessageDto[];
+  canSend: boolean;
 };
 
 export type DatingProfileDto = {

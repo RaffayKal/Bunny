@@ -9,7 +9,7 @@ import { ui } from "./ui";
 
 export function MyJobsScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
-  const { items: alerts } = useAvailabilityAlerts();
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
 
   useFocusEffect(
@@ -26,7 +26,15 @@ export function MyJobsScreen({ navigation }: { navigation: any }) {
       ListHeaderComponent={
         <>
           <Text style={ui.title}>My bookings</Text>
-          {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
+          {user ? (
+            <AvailabilityAlerts
+              items={alerts.filter((item) => item.type !== "dating_interest" && item.type !== "dating_match")}
+              membershipActive={user.membershipActive}
+              navigation={navigation}
+              onDismiss={(id) => void dismiss(id)}
+              onDismissAll={() => void dismissAll()}
+            />
+          ) : null}
         </>
       }
       renderItem={({ item }) => (

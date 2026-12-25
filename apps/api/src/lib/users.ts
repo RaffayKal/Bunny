@@ -133,6 +133,8 @@ export async function toSessionUser(user: User): Promise<SessionUser> {
     verifiedBadge: user.verifiedBadge,
     backgroundCheckedBadge: user.backgroundCheckedBadge,
     backgroundCheckStatus: user.backgroundCheckStatus,
+    notifyEmail: user.notifyEmail,
+    notifyInApp: user.notifyInApp,
     services: services.map(serializeService),
   };
 }

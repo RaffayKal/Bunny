@@ -58,6 +58,10 @@ describe("Bunny API", () => {
     await prisma.message.deleteMany();
     await prisma.jobPhoto.deleteMany();
     await prisma.dispute.deleteMany();
+    await prisma.datingMessage.deleteMany();
+    await prisma.datingMatch.deleteMany();
+    await prisma.notificationDismissal.deleteMany();
+    await prisma.partnerInquiry.deleteMany();
     await prisma.datingReport.deleteMany();
     await prisma.datingBlock.deleteMany();
     await prisma.datingAction.deleteMany();
@@ -2073,11 +2077,10 @@ describe("Bunny API", () => {
     expect(switched.status).toBe(200);
     expect(switched.body.profiles.some((item: { userId: string }) => item.userId === jordan.user.id)).toBe(true);
 
-    const connectBlocked = await request(app)
+    const connectBeforeMatch = await request(app)
       .post(`/api/dating/${riley.user.id}/connect`)
       .set("Authorization", `Bearer ${alex.token}`);
-    expect(connectBlocked.status).toBe(402);
-    expect(connectBlocked.body.code).toBe("MEMBERSHIP_REQUIRED");
+    expect(connectBeforeMatch.status).toBe(404);
 
     const reported = await request(app)
       .post(`/api/dating/${jordan.user.id}/report`)

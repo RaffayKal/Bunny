@@ -60,6 +60,8 @@ model User {
   emailVerified        Boolean   @default(false)
   emailVerifiedAt      DateTime?
   stripeIdentitySessionId String?
+  notifyEmail          Boolean   @default(true)
+  notifyInApp          Boolean   @default(true)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -89,6 +91,11 @@ model User {
   datingReportsGot   DatingReport[]      @relation("DatingReported")
   datingBlocksMade   DatingBlock[]       @relation("DatingBlocker")
   datingBlocksGot    DatingBlock[]       @relation("DatingBlocked")
+  datingMatchesA     DatingMatch[]       @relation("DatingMatchA")
+  datingMatchesB     DatingMatch[]       @relation("DatingMatchB")
+  datingMessages     DatingMessage[]
+  notificationDismissals NotificationDismissal[]
+  partnerInquiries   PartnerInquiry[]
   marketplaceListings MarketplaceListing[]
   marketplacePhotos   MarketplaceListingPhoto[]
   marketplaceSaves    MarketplaceSave[]
@@ -512,6 +519,57 @@ model DatingBlock {
 
   @@unique([blockerId, blockedId])
   @@index([blockedId])
+}
+
+model DatingMatch {
+  id        String          @id @default(cuid())
+  userAId   String
+  userBId   String
+  userA     User            @relation("DatingMatchA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User            @relation("DatingMatchB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+  messages  DatingMessage[]
+
+  @@unique([userAId, userBId])
+  @@index([userAId])
+  @@index([userBId])
+}
+
+model DatingMessage {
+  id        String      @id @default(cuid())
+  matchId   String
+  match     DatingMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime    @default(now())
+
+  @@index([matchId, createdAt])
+}
+
+model NotificationDismissal {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notificationId String
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, notificationId])
+  @@index([userId])
+}
+
+model PartnerInquiry {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  email     String
+  company   String   @default("")
+  kind      String   @default("advertising")
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model MarketplaceListing {
