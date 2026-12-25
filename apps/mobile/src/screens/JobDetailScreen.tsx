@@ -61,7 +61,7 @@ function AuthPhoto({ photo }: { photo: JobPhotoDto }) {
 
 export function JobDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const { user } = useAuth();
-  const { priceMo } = useMembershipPrice();
+  const { priceMo, priceUsdWithTax } = useMembershipPrice();
   const [job, setJob] = useState<JobSummary | null>(null);
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
@@ -151,7 +151,7 @@ export function JobDetailScreen({ route, navigation }: { route: any; navigation:
       {isHelper && job.status === "pending_acceptance" ? (
         <>
           {!user?.membershipActive ? (
-            <Text>A hirer wants to hire you. Activate a {priceMo} + applicable tax membership to message and accept this job.</Text>
+            <Text>A hirer wants to hire you. Activate a {priceUsdWithTax} membership to message and accept this job.</Text>
           ) : null}
           {user?.membershipActive ? (
             <Pressable style={ui.btn} onPress={() => guarded(async () => { await api(`/api/jobs/${job.id}/accept`, { method: "POST" }); })}>
@@ -294,7 +294,7 @@ export function JobDetailScreen({ route, navigation }: { route: any; navigation:
       {user && !user.membershipActive ? (
         <>
           <Text style={ui.h2}>Messages</Text>
-          <Text>Activate a {priceMo} + applicable tax membership to message other users.</Text>
+          <Text>Activate a {priceUsdWithTax} membership to message other users.</Text>
           <Pressable style={ui.btn} onPress={() => navigation.navigate("Member")}>
             <Text style={ui.btnText}>Activate membership</Text>
           </Pressable>

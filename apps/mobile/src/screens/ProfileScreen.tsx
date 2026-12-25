@@ -457,7 +457,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
       </Pressable>
       <View style={ui.card}>
         <Text style={ui.h2}>Danger Zone — Delete Account</Text>
-        <Text style={ui.muted}>Deleting your account cancels any active $0.99/mo membership, permanently removes your account and listings, and signs you out. You cannot delete an account while you have active jobs, open disputes, or unsettled Protected Payments.</Text>
+        <Text style={ui.muted}>Deleting your account cancels any active $0.99 USD/month membership, permanently removes your account and listings, and signs you out. You cannot delete an account while you have active jobs, open disputes, or unsettled Protected Payments.</Text>
         {deleteError ? <Text style={ui.error}>{deleteError}</Text> : null}
         <TextInput style={ui.input} secureTextEntry value={deletePassword} onChangeText={setDeletePassword} placeholder="Current password" />
         <TextInput style={ui.input} autoCapitalize="characters" value={deleteConfirmation} onChangeText={setDeleteConfirmation} placeholder="Type DELETE to confirm" />

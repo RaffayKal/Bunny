@@ -41,7 +41,7 @@ export async function listNotifications(userId: string) {
       requestId: job.id,
       cta: membershipActive
         ? "Review offers"
-        : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and hire",
+        : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and hire",
     })),
     ...pendingBookings.map((job) => ({
       id: `booking:${job.id}`,
@@ -52,7 +52,7 @@ export async function listNotifications(userId: string) {
       jobId: job.id,
       cta: membershipActive
         ? "Review booking"
-        : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and accept the job",
+        : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and accept the job",
     })),
     ...hireInterests.map((interest) => ({
       id: `interest:${interest.id}`,
@@ -64,7 +64,7 @@ export async function listNotifications(userId: string) {
       helperId: interest.helperId,
       cta: membershipActive
         ? "A hirer wants to hire you. Ask them to complete booking after you both have membership if needed."
-        : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and accept the job",
+        : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and accept the job",
     })),
     ...datingLikes.map((like) => ({
       id: `dating:${like.id}`,
@@ -76,7 +76,7 @@ export async function listNotifications(userId: string) {
       href: "/dating",
       cta: membershipActive
         ? "View Dating"
-        : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and connect",
+        : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and connect",
     })),
   ];
 

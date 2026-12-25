@@ -174,7 +174,7 @@ export function MarketplaceDetailPage() {
       {!isSeller ? (
         <section className="card stack">
           <h2>Message Seller / Make Offer</h2>
-          <p className="muted">A Bunny membership ($0.99/month + applicable tax) unlocks buyer-to-seller messaging and offers.</p>
+          <p className="muted">A Bunny membership ($0.99 USD/month + applicable taxes) unlocks buyer-to-seller messaging and offers.</p>
           <form className="stack" onSubmit={(event) => void sendOffer(event)}>
             <div className="field"><label>Offer amount (USD)</label><input value={offerAmount} onChange={(event) => setOfferAmount(event.target.value)} /></div>
             <div className="field"><label>Offer note</label><input value={offerMessage} onChange={(event) => setOfferMessage(event.target.value)} /></div>

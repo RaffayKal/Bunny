@@ -63,7 +63,7 @@ export function JobsScreen({ navigation }: { navigation: any }) {
       {accountDeleted ? <Text style={ui.muted}>Your Bunny account was deleted.</Text> : null}
       {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
       <Text style={{ fontWeight: "700" }}>Need someone?</Text>
-      <Text style={{ fontWeight: "700" }}>Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.</Text>
+      <Text style={{ fontWeight: "700" }}>Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99 USD/month + applicable taxes) unlocks messaging, sending or accepting offers, and hiring.</Text>
       <Pressable style={ui.btn} onPress={() => navigation.navigate("Dating")}>
         <Text style={ui.btnText}>Open Dating</Text>
       </Pressable>

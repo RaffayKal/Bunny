@@ -273,9 +273,10 @@ export function ProfilePage() {
         {saved && <div className="notice">{saved}</div>}
         {error && <div className="error">{error}</div>}
         <label className="field">Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label className="field">Country
-          <CountrySelect value={form.country} onChange={(country) => setForm({ ...form, country })} />
-        </label>
+        <div className="field">
+          <span id="profile-country-label">Country</span>
+          <CountrySelect labelledBy="profile-country-label" value={form.country} onChange={(country) => setForm({ ...form, country })} />
+        </div>
         <label className="field">City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
         <label className="field">Postal code<input value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
         <label className="field">Bio<textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
@@ -566,7 +567,7 @@ export function ProfilePage() {
         }}
       >
         <h2>Danger Zone — Delete Account</h2>
-        <p>Deleting your account cancels any active $0.99/mo membership, permanently removes your account and listings, and signs you out. You cannot delete an account while you have active jobs, open disputes, or unsettled Protected Payments.</p>
+        <p>Deleting your account cancels any active $0.99 USD/month membership, permanently removes your account and listings, and signs you out. You cannot delete an account while you have active jobs, open disputes, or unsettled Protected Payments.</p>
         {deleteError && <div className="error">{deleteError}</div>}
         <label className="field">Current password<input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" required /></label>
         <label className="field">Type DELETE to confirm<input value={deleteConfirmation} onChange={(e) => setDeleteConfirmation(e.target.value)} autoComplete="off" required /></label>

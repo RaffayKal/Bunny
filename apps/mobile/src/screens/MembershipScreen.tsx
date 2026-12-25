@@ -39,7 +39,7 @@ export function MembershipScreen({ navigation }: { navigation: any }) {
 
   const priceLabel = livePrice.priceLabel || info?.priceLabel || "$0.99/month";
   const priceUsd = livePrice.priceUsd || priceLabel.replace("/month", " USD/month");
-  const priceUsdWithTax = livePrice.priceUsdWithTax || `${priceUsd} + applicable taxes and any legally required fees`;
+  const priceUsdWithTax = livePrice.priceUsdWithTax || `${priceUsd} + applicable taxes`;
 
   if (!user) {
     return (

@@ -2,9 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { setDocumentTitle, titleForPath } from "../lib/documentTitle";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { BunnyAssistant } from "./BunnyAssistant";
+
+function isDatingPath(pathname: string) {
+  return pathname.startsWith("/dating") || pathname === "/categories/dating";
+}
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -17,6 +22,12 @@ export function Layout() {
   const { count: alertCount, items: alerts } = useAvailabilityAlerts();
   const jobAlertCount = alerts.filter((item) => item.type === "offer").length;
   const serviceAlertCount = alerts.filter((item) => item.type !== "offer").length;
+  const datingRoute = isDatingPath(location.pathname);
+
+  useEffect(() => {
+    if (location.pathname.startsWith("/categories/") && location.pathname !== "/categories/dating") return;
+    setDocumentTitle(titleForPath(location.pathname));
+  }, [location.pathname]);
 
   useEffect(() => {
     const refresh = () => {
@@ -34,7 +45,7 @@ export function Layout() {
   }, [location.pathname]);
 
   return (
-    <div className={location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? "shell dating-shell" : "shell"}>
+    <div className={`${datingRoute ? "shell dating-shell" : "shell"}${datingRoute ? "" : " has-assistant"}`}>
       {banner ? <div className="banner">{banner}</div> : null}
       <header className="topbar">
         <div className="brand-lockup">
@@ -43,10 +54,10 @@ export function Layout() {
             Bunny
           </NavLink>
           <span className="brand-tagline">Jobs & Dating</span>
-          <NavLink to="/dating" className="nav-dating">Dating</NavLink>
+          {datingRoute ? <NavLink to="/dating" className="nav-dating">Dating</NavLink> : null}
         </div>
         <nav className="nav">
-          <NavLink to="/">
+          <NavLink to="/" end>
             Categories{alertCount > 0 ? <span className="badge warn" style={{ marginLeft: 6 }}>{alertCount}</span> : null}
           </NavLink>
           <NavLink to="/dating" className="nav-dating-text">Dating</NavLink>
@@ -90,10 +101,10 @@ export function Layout() {
         </nav>
       </header>
       {accountDeleted ? <div className="notice account-deleted-banner">Your Bunny account was deleted.</div> : null}
-      <main className={location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? "page dating-page" : "page"}>
+      <main className={datingRoute ? "page dating-page" : "page"}>
         <Outlet />
       </main>
-      <footer className={location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? "footer dating-footer" : "footer"}>
+      <footer className={datingRoute ? "footer dating-footer" : "footer"}>
         Bunny · Need someone? · {priceUsdWithTax} membership
         <div>
           <Link to="/terms">Terms</Link>
@@ -102,7 +113,7 @@ export function Layout() {
           <Link to="/safety">Safety</Link>
         </div>
       </footer>
-      {location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? null : <BunnyAssistant />}
+      {datingRoute ? null : <BunnyAssistant />}
     </div>
   );
 }

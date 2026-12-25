@@ -285,8 +285,8 @@ export function DatingPage() {
             }}
           >
             <CountrySelect value={country} onChange={setCountry} allowEmpty />
-            <input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
-            <input placeholder="County" value={county} onChange={(e) => setCounty(e.target.value)} />
+            <input aria-label="City" placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
+            <input aria-label="County" placeholder="County" value={county} onChange={(e) => setCounty(e.target.value)} />
             <button className="dating-filter-btn" type="submit">Filter</button>
           </form>
         )}
@@ -326,7 +326,10 @@ export function DatingPage() {
           <label className="field">Conversation prompt<input value={form.promptQuestion} onChange={(e) => setForm({ ...form, promptQuestion: e.target.value })} /></label>
           <label className="field">Prompt answer<textarea value={form.promptAnswer} onChange={(e) => setForm({ ...form, promptAnswer: e.target.value })} /></label>
           <div className="filters">
-            <label className="field">Country<CountrySelect value={form.country} onChange={(next) => setForm({ ...form, country: next })} /></label>
+            <div className="field">
+              <span id="dating-country-label">Country</span>
+              <CountrySelect labelledBy="dating-country-label" value={form.country} onChange={(next) => setForm({ ...form, country: next })} />
+            </div>
             <label className="field">City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
             <label className="field">County<input value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })} /></label>
           </div>
@@ -453,7 +456,7 @@ export function DatingPage() {
       {tab === "likes" && (
         <section>
           <h2>Likes You</h2>
-          <p className="muted">Every like is visible. Nothing is blurred. Messaging still uses the $0.99/month membership.</p>
+          <p className="muted">Every like is visible. Nothing is blurred. Messaging still uses the $0.99 USD/month + applicable taxes membership.</p>
           <div className="dating-grid">
             {likes.map((profile) => (
               <DatingGridCard

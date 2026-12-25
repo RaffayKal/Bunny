@@ -53,7 +53,7 @@ export async function createOfferForOpenJob(jobId: string, user: User, rawBody: 
       [
         `${user.name} is available for "${job.title}".`,
         "Open Bunny to review this offer.",
-        "Activate a Bunny membership ($0.99/mo + applicable tax) to message and hire this helper.",
+        "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and hire this helper.",
         "This alert does not include phone numbers, email addresses, or other contact details.",
       ].join("\n"),
     );
@@ -93,7 +93,7 @@ export async function markAvailableForOpenJob(jobId: string, user: User) {
       [
         `${user.name} is available for "${job.title}".`,
         "Open Bunny to review this helper.",
-        "Activate a Bunny membership ($0.99/mo + applicable tax) to message and hire this helper.",
+        "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and hire this helper.",
         "This alert does not include phone numbers, email addresses, or other contact details.",
       ].join("\n"),
     );
@@ -157,7 +157,7 @@ export async function acceptOfferOnOpenJob(jobId: string, offerId: string, user:
       `A booking was created: ${updated.title}. This is a Protected Payment held until the hirer approves.`,
       isMembershipActive(helper)
         ? "Open Bunny to review and accept the booking."
-        : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and accept the job.",
+        : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and accept the job.",
       "This alert does not include phone numbers, email addresses, or other contact details.",
     ].join("\n"),
   );

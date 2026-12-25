@@ -1,9 +1,15 @@
 import { useEffect, useState } from "react";
-import { formatMembershipPrice, formatMembershipPriceUsd, formatMembershipPriceWithTax, MEMBERSHIP_PRICE_CENTS } from "@bunny/shared";
+import { formatMembershipPrice, formatMembershipPriceUsd, MEMBERSHIP_PRICE_CENTS } from "@bunny/shared";
 import { api } from "./api";
 
 let cachedCents = MEMBERSHIP_PRICE_CENTS;
 let pending: Promise<number> | null = null;
+
+export const MEMBERSHIP_PRICE_WITH_TAX_SUFFIX = " + applicable taxes";
+
+export function formatMembershipPriceWithTaxes(cents = MEMBERSHIP_PRICE_CENTS) {
+  return `${formatMembershipPriceUsd(cents)}${MEMBERSHIP_PRICE_WITH_TAX_SUFFIX}`;
+}
 
 export async function loadMembershipPriceCents() {
   pending = api<{ membershipPriceCents?: number }>("/api/meta")
@@ -32,12 +38,14 @@ export function useMembershipPrice() {
   }, []);
 
   const priceLabel = formatMembershipPrice(cents);
+  const priceUsd = formatMembershipPriceUsd(cents);
+  const priceUsdWithTax = formatMembershipPriceWithTaxes(cents);
   return {
     cents,
     priceLabel,
-    priceUsd: formatMembershipPriceUsd(cents),
-    priceUsdWithTax: formatMembershipPriceWithTax(cents),
+    priceUsd,
+    priceUsdWithTax,
     priceMo: priceLabel.replace("/month", "/mo"),
-    priceMoWithTax: `${priceLabel.replace("/month", "/mo")} + applicable tax`,
+    priceMoWithTax: priceUsdWithTax,
   };
 }

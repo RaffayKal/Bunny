@@ -113,7 +113,7 @@ export function JobBoardPage() {
           aria-label="County"
         />
         <CountrySelect value={country} onChange={setCountry} allowEmpty />
-        <input placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
+        <input aria-label="City" placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
           {CATEGORY_GROUPS.map((group) => (
@@ -125,7 +125,7 @@ export function JobBoardPage() {
             </optgroup>
           ))}
         </select>
-        <input placeholder="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input aria-label="Search jobs" placeholder="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn" type="submit">Filter jobs</button>
       </form>
       <div className="county-chips">

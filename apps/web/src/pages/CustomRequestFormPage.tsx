@@ -201,12 +201,14 @@ export function CustomRequestFormPage() {
         </select>
       </label>
       <div className="filters">
-        <label className="field">Country
+        <div className="field">
+          <span id="custom-request-country-label">Country</span>
           <CountrySelect
+            labelledBy="custom-request-country-label"
             value={form.country}
             onChange={(country) => setForm({ ...form, country, currency: currencyForCountry(country) })}
           />
-        </label>
+        </div>
         <label className="field">City<input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
         <label className="field">County<input value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })} placeholder="Baltimore County, Greater London…" /></label>
         <label className="field">Neighborhood<input value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} placeholder="Optional neighborhood" /></label>

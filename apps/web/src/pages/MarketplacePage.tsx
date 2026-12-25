@@ -71,7 +71,7 @@ export function MarketplacePage() {
         <div>
           <p className="badge">$0 listing fees · $0 seller commissions · $0 paid boosts</p>
           <h1>Buy and sell locally on Bunny Marketplace</h1>
-          <p>Browse photo listings for free. Every item needs at least 3 real photos. Messaging and offers use the $0.99/month membership.</p>
+          <p>Browse photo listings for free. Every item needs at least 3 real photos. Messaging and offers use the $0.99 USD/month + applicable taxes membership.</p>
         </div>
         <div className="row">
           <Link className="btn" to="/marketplace/sell">Sell an Item</Link>
@@ -87,7 +87,7 @@ export function MarketplacePage() {
           void load().catch((err) => setError(err instanceof Error ? err.message : "Could not filter listings"));
         }}
       >
-        <input className="marketplace-search" placeholder="Search Marketplace" value={q} onChange={(event) => setQ(event.target.value)} />
+        <input className="marketplace-search" aria-label="Search Marketplace" placeholder="Search Marketplace" value={q} onChange={(event) => setQ(event.target.value)} />
         <div className="marketplace-pills">
           <button type="button" className={!category ? "active" : ""} onClick={() => setCategory("")}>All</button>
           {MARKETPLACE_CATEGORIES.map((item) => (
@@ -97,18 +97,18 @@ export function MarketplacePage() {
           ))}
         </div>
         <div className="marketplace-filters">
-          <input className="marketplace-pill-input" inputMode="decimal" placeholder="Min $" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} />
-          <input className="marketplace-pill-input" inputMode="decimal" placeholder="Max $" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} />
-          <select className="marketplace-pill-input" value={condition} onChange={(event) => setCondition(event.target.value)}>
+          <input className="marketplace-pill-input" aria-label="Minimum price" inputMode="decimal" placeholder="Min $" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} />
+          <input className="marketplace-pill-input" aria-label="Maximum price" inputMode="decimal" placeholder="Max $" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} />
+          <select className="marketplace-pill-input" aria-label="Condition" value={condition} onChange={(event) => setCondition(event.target.value)}>
             <option value="">Any condition</option>
             {MARKETPLACE_CONDITIONS.map((item) => (
               <option key={item} value={item}>{MARKETPLACE_CONDITION_LABELS[item]}</option>
             ))}
           </select>
           <CountrySelect value={country} onChange={setCountry} allowEmpty />
-          <input className="marketplace-pill-input" placeholder="County" value={county} onChange={(event) => setCounty(event.target.value)} />
-          <input className="marketplace-pill-input" placeholder="City" value={city} onChange={(event) => setCity(event.target.value)} />
-          <select className="marketplace-pill-input" value={sort} onChange={(event) => setSort(event.target.value)}>
+          <input className="marketplace-pill-input" aria-label="County" placeholder="County" value={county} onChange={(event) => setCounty(event.target.value)} />
+          <input className="marketplace-pill-input" aria-label="City" placeholder="City" value={city} onChange={(event) => setCity(event.target.value)} />
+          <select className="marketplace-pill-input" aria-label="Sort listings" value={sort} onChange={(event) => setSort(event.target.value)}>
             <option value="newest">Newest</option>
             <option value="price_asc">Price Low-High</option>
             <option value="price_desc">Price High-Low</option>

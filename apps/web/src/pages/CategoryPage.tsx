@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { setDocumentTitle } from "../lib/documentTitle";
 import { CUSTOM_CATEGORY_NAME, formatMoney, localeForCountry, locationLabel, type CategorySummary, type CustomServiceListing, type HelperListing } from "@bunny/shared";
 import { api } from "../lib/api";
 import { CountrySelect } from "../components/CountrySelect";
@@ -54,6 +55,10 @@ export function CategoryPage() {
     void load();
   }, [slug]);
 
+  useEffect(() => {
+    setDocumentTitle(category?.name ? `${category.name} — Bunny` : "Category — Bunny");
+  }, [category?.name]);
+
   if (missing) return <p>Category not found.</p>;
   if (!category) return <p>Loading category…</p>;
 
@@ -93,7 +98,7 @@ export function CategoryPage() {
         }}
       >
         <CountrySelect value={country} onChange={setCountry} allowEmpty />
-        <input placeholder="City, town, or region" value={city} onChange={(e) => setCity(e.target.value)} />
+        <input aria-label="City, town, or region" placeholder="City, town, or region" value={city} onChange={(e) => setCity(e.target.value)} />
         <label className="row"><input type="checkbox" checked={availableToday} onChange={(e) => setAvailableToday(e.target.checked)} /> Available Today</label>
         <label className="row"><input type="checkbox" checked={bringsOwnTools} onChange={(e) => setBringsOwnTools(e.target.checked)} /> Brings own tools</label>
         <label className="row"><input type="checkbox" checked={hasTruckVan} onChange={(e) => setHasTruckVan(e.target.checked)} /> Has truck/van</label>

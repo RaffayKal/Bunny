@@ -136,7 +136,7 @@ async function createBooking(req: AuthedRequest, body: {
       `A booking was created: ${job.title}. This is a Protected Payment held until the hirer approves.`,
       isMembershipActive(helper)
         ? "Open Bunny to review and accept the booking."
-        : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and accept the job.",
+        : "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and accept the job.",
       "This alert does not include phone numbers, email addresses, or other contact details.",
     ].join("\n"),
   );
@@ -189,7 +189,7 @@ bookingsRouter.post(
       });
       throw new HttpError(
         402,
-        "The helper was notified that you want to hire them. Activate a Bunny membership ($0.99/mo + applicable tax) to message and hire.",
+        "The helper was notified that you want to hire them. Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and hire.",
         "MEMBERSHIP_REQUIRED",
         { interestRecorded: true },
       );
@@ -292,7 +292,7 @@ jobsRouter.post(
         });
         throw new HttpError(
           402,
-          "The helper was notified that you want to hire them. Activate a Bunny membership ($0.99/mo + applicable tax) to message and hire.",
+          "The helper was notified that you want to hire them. Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and hire.",
           "MEMBERSHIP_REQUIRED",
           { interestRecorded: true },
         );

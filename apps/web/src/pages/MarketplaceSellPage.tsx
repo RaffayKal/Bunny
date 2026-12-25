@@ -215,7 +215,7 @@ export function MarketplaceSellPage() {
       </div>
 
       <div className="marketplace-filters">
-        <CountrySelect value={country} onChange={setCountry} />
+        <CountrySelect label="Country" value={country} onChange={setCountry} />
         <div className="field"><label>State / region</label><input value={state} onChange={(event) => setState(event.target.value)} /></div>
         <div className="field"><label>County</label><input value={county} onChange={(event) => setCounty(event.target.value)} /></div>
         <div className="field"><label>City</label><input value={city} onChange={(event) => setCity(event.target.value)} required /></div>

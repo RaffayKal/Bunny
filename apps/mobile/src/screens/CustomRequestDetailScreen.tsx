@@ -148,7 +148,7 @@ export function CustomRequestDetailScreen({ route, navigation }: { route: any; n
           {myOffer ? <Text style={ui.muted}>Your current offer: {myOffer.status}</Text> : null}
           {user && !user.membershipActive ? (
             <>
-              <Text>You can tell the hirer you are available without a membership. Messaging and custom offers require membership ($0.99/mo + applicable tax).</Text>
+              <Text>You can tell the hirer you are available without a membership. Messaging and custom offers require membership ($0.99 USD/month + applicable taxes).</Text>
               <Pressable
                 style={ui.btn}
                 onPress={() =>

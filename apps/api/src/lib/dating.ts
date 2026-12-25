@@ -411,7 +411,7 @@ export async function recordDatingAction(
           : `${fromUser.name} is interested in your Dating profile.`,
         icebreaker,
         "Open Bunny Dating to view the profile. Seeing who liked you is free.",
-        "Activate a Bunny membership ($0.99/mo + applicable tax) to message and connect.",
+        "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and connect.",
         "This alert does not include phone numbers, email addresses, or other contact details.",
       ].filter(Boolean).join("\n"),
     );
@@ -422,7 +422,7 @@ export async function recordDatingAction(
         [
           `${target.user.name} is also interested in connecting on Bunny Dating.`,
           reverse?.introNote ? `Their intro note: ${reverse.introNote}` : "",
-          "Activate a Bunny membership ($0.99/mo + applicable tax) to message and connect.",
+          "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and connect.",
         ].filter(Boolean).join("\n"),
       );
     }
