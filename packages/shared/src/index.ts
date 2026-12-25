@@ -20,10 +20,41 @@ export {
 
 export {
   CONTACT_INFO_BLOCKED_MESSAGE,
+  DATING_CONTACT_INFO_BLOCKED_MESSAGE,
   contactInfoError,
+  datingContactInfoError,
   containsContactInfo,
+  containsDatingSpam,
   findContactInfo,
+  findPromoSpam,
 } from "./contactFilter.js";
+
+export {
+  CUSTOM_JOB_POLICY_NOTE,
+  PROHIBITED_SERVICES_NOTE,
+  MARKETPLACE_POLICY_NOTE,
+  PROHIBITED_SERVICES_MESSAGE,
+  DATING_SFW_NOTE,
+  findProhibitedServices,
+  prohibitedServicesError,
+  containsProhibitedServices,
+} from "./marketplacePolicy.js";
+
+export {
+  DATING_PHOTO_LIMIT,
+  DATING_PHOTO_MAX_BYTES,
+  DATING_PHOTO_MIME_TYPES,
+  DATING_PHOTO_GUIDELINES,
+  DATING_MEMBERSHIP_NOTE,
+  DATING_INTRO_NOTE_MAX,
+  DATING_INACTIVE_HIDE_DAYS,
+  DATING_INTENT_TAGS,
+  isDatingIntentTag,
+  datingActivityLabel,
+  type DatingIntentTag,
+  type DatingPhotoDto,
+  type DatingProfileDto,
+} from "./dating.js";
 
 export {
   COUNTRIES,

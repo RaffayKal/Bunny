@@ -24,6 +24,7 @@ import { bookingRateLimit, uploadRateLimit } from "../lib/rateLimit.js";
 import { getSignOffWindowHours, resolveLiveCategory } from "../lib/settings.js";
 import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { assertNoContactInfo, isPreHireJob } from "../lib/contactFilter.js";
+import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
 import { isMembershipActive } from "../lib/users.js";
 import { optionalAuth, requireAuth, requireMember, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 
@@ -80,6 +81,7 @@ async function createBooking(req: AuthedRequest, body: {
       );
   if (!service) throw new HttpError(400, "This helper does not offer that category");
   assertNoContactInfo(body.description, body.neighborhood);
+  assertNoProhibitedServices(body.description, body.neighborhood);
   const hours = body.hours && body.hours > 0 ? body.hours : null;
   const amount =
     body.agreedAmount ||
@@ -310,6 +312,7 @@ jobsRouter.post(
     }
     const body = openJobSchema.parse(req.body);
     assertNoContactInfo(body.title, body.description, body.neighborhood);
+    assertNoProhibitedServices(body.title, body.description, body.neighborhood);
     const liveCategory = body.category ? await resolveCategory(body.category) : null;
     const categoryGroup = (body.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP).trim();
     if (!liveCategory && !isCustomServiceGroup(categoryGroup)) {

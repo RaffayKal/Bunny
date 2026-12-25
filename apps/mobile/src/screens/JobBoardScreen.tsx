@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { CATEGORY_GROUPS, contactInfoError, formatMoney, localeForCountry, locationLabel, type JobSummary } from "@bunny/shared";
+import { CATEGORY_GROUPS, contactInfoError, formatMoney, localeForCountry, locationLabel, type CategorySummary, type JobSummary } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ContactInfoWarning } from "./ContactInfoWarning";
@@ -19,6 +19,7 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
   const [category, setCategory] = useState("");
+  const [catalog, setCatalog] = useState<CategorySummary[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [offerJobId, setOfferJobId] = useState("");
@@ -43,6 +44,10 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
     setJobs(data.jobs);
     setCounties(data.counties || []);
   }, [q, county, country, city, category]);
+
+  useEffect(() => {
+    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -95,6 +100,11 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
         {CATEGORY_GROUPS.map((group) => (
           <Pressable key={group} style={category === group ? ui.btn : ui.btnSecondary} onPress={() => setCategory(group)}>
             <Text style={category === group ? ui.btnText : ui.btnSecondaryText}>{group}</Text>
+          </Pressable>
+        ))}
+        {catalog.map((item) => (
+          <Pressable key={item.slug} style={category === item.name ? ui.btn : ui.btnSecondary} onPress={() => setCategory(item.name)}>
+            <Text style={category === item.name ? ui.btnText : ui.btnSecondaryText}>{item.name}</Text>
           </Pressable>
         ))}
       </View>

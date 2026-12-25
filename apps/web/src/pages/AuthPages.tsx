@@ -77,7 +77,7 @@ export function SignupPage() {
       <label className="field">Postal code<input value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
       <label className="row">
         <input type="checkbox" checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} required />
-        I agree to the <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>
+        I agree to the <Link to="/terms">Terms of Service</Link>, <Link to="/guidelines">Community Guidelines</Link>, and <Link to="/privacy">Privacy Policy</Link>
       </label>
       <button className="btn" type="submit">Create account</button>
     </form>

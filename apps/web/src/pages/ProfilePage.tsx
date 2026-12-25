@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, NO_MINIMUM_HOURS_NOTE, contactInfoError, currencyForCountry, formatMoney, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
+import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 import { clearDraft, loadDraft } from "../lib/drafts";
 
@@ -127,7 +128,7 @@ export function ProfilePage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const blocked = contactInfoError(form.bio, form.serviceExperience);
+    const blocked = contactInfoError(form.name, form.bio, form.serviceExperience) || datingContactInfoError(form.bio) || prohibitedServicesError(form.bio, form.serviceExperience);
     if (blocked) {
       setError(blocked);
       return;
@@ -150,7 +151,8 @@ export function ProfilePage() {
 
   async function saveServices(e: FormEvent) {
     e.preventDefault();
-    const blocked = contactInfoError(form.serviceExperience, ...Object.values(selected).map((service) => service.experience));
+    const blocked = contactInfoError(form.serviceExperience, ...Object.values(selected).map((service) => service.experience))
+      || prohibitedServicesError(form.serviceExperience, ...Object.values(selected).map((service) => service.experience));
     if (blocked) {
       setError(blocked);
       return;
@@ -179,7 +181,7 @@ export function ProfilePage() {
 
   async function saveCustomService(e: FormEvent) {
     e.preventDefault();
-    const blocked = contactInfoError(customForm.title, customForm.description);
+    const blocked = contactInfoError(customForm.title, customForm.description) || prohibitedServicesError(customForm.title, customForm.description);
     if (blocked) {
       setError(blocked);
       return;
@@ -284,6 +286,7 @@ export function ProfilePage() {
       <form className="card" onSubmit={saveServices}>
         <h2>Offer Services</h2>
         <p className="muted">Turn this on to appear in category listings. Rates use your local currency ({user.currency}). {NO_MINIMUM_HOURS_NOTE}.</p>
+        <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
         {error && <div className="error">{error}</div>}
         {!user.membershipActive && <p className="notice">Listing services is free. An active membership is required to send offers or accept bookings.</p>}
         <label className="row">
@@ -341,12 +344,14 @@ export function ProfilePage() {
           </div>
         ))}
         <ContactInfoWarning values={[form.serviceExperience, ...Object.values(selected).map((service) => service.experience)]} />
+        <ProhibitedServicesWarning values={[form.serviceExperience, ...Object.values(selected).map((service) => service.experience)]} />
         <button className="btn" type="submit">Save services</button>
       </form>
 
       <form className="card" onSubmit={saveCustomService}>
         <h2>Custom Services / Custom Jobs I Can Help With</h2>
-        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. {NO_MINIMUM_HOURS_NOTE}.</p>
+        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. Custom services may include dating meetups. {NO_MINIMUM_HOURS_NOTE}.</p>
+        <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
         {!user.membershipActive && <p className="notice">Custom service listings are free. An active membership is required to send offers or accept bookings.</p>}
         {customServices.map((service) => (
           <div key={service.id} className="card" style={{ marginTop: 10 }}>
@@ -385,6 +390,7 @@ export function ProfilePage() {
         <label className="field">Custom title<input required minLength={3} value={customForm.title} onChange={(e) => setCustomForm({ ...customForm, title: e.target.value })} /></label>
         <label className="field">Description<textarea required minLength={10} value={customForm.description} onChange={(e) => setCustomForm({ ...customForm, description: e.target.value })} /></label>
         <ContactInfoWarning values={[customForm.title, customForm.description]} />
+        <ProhibitedServicesWarning values={[customForm.title, customForm.description]} />
         <div className="filters">
           <label className="field">Rate type
             <select value={customForm.rateType} onChange={(e) => setCustomForm({ ...customForm, rateType: e.target.value as "hourly" | "flat" })}>
@@ -515,7 +521,9 @@ export function ProfilePage() {
       <div className="card">
         <h2>Legal</h2>
         <div className="row">
+          <Link className="btn secondary" to="/dating">Dating profile</Link>
           <Link className="btn secondary" to="/terms">Terms of Service</Link>
+          <Link className="btn secondary" to="/guidelines">Community Guidelines</Link>
           <Link className="btn secondary" to="/privacy">Privacy Policy</Link>
           <Link className="btn secondary" to="/safety">Payment Protection & Safety</Link>
         </div>

@@ -31,12 +31,14 @@ function solidPng(width: number, height: number, rgb: [number, number, number], 
   const raw = Buffer.alloc((width * 3 + 1) * height);
   for (let y = 0; y < height; y += 1) {
     raw[y * (width * 3 + 1)] = 0;
+    const t = height <= 1 ? 0 : y / (height - 1);
     for (let x = 0; x < width; x += 1) {
       const i = y * (width * 3 + 1) + 1 + x * 3;
       const stripe = y < labelRows || y > height - labelRows;
-      raw[i] = stripe ? 255 : rgb[0];
-      raw[i + 1] = stripe ? 245 : rgb[1];
-      raw[i + 2] = stripe ? 248 : rgb[2];
+      const glow = Math.round(28 * Math.sin((x / Math.max(width, 1)) * Math.PI));
+      raw[i] = stripe ? 255 : Math.min(255, Math.round(rgb[0] * (1 - t * 0.28) + 255 * t * 0.22 + glow * 0.15));
+      raw[i + 1] = stripe ? 245 : Math.min(255, Math.round(rgb[1] * (1 - t * 0.18) + 236 * t * 0.28));
+      raw[i + 2] = stripe ? 248 : Math.min(255, Math.round(rgb[2] * (1 - t * 0.12) + 248 * t * 0.35));
     }
   }
   const ihdr = Buffer.alloc(13);
@@ -111,6 +113,11 @@ async function main() {
   await prisma.message.deleteMany();
   await prisma.jobPhoto.deleteMany();
   await prisma.dispute.deleteMany();
+  await prisma.datingReport.deleteMany();
+  await prisma.datingBlock.deleteMany();
+  await prisma.datingAction.deleteMany();
+  await prisma.datingPhoto.deleteMany();
+  await prisma.datingProfile.deleteMany();
   await prisma.favorite.deleteMany();
   await prisma.jobPayment.deleteMany();
   await prisma.offer.deleteMany();
@@ -447,8 +454,9 @@ async function main() {
       { name: "Tutoring & Homework Help", rateType: "hourly", rateAmount: 45, experience: "Primary school homework." },
       { name: "Fitness & Personal Training", rateType: "hourly", rateAmount: 60, experience: "Home workouts." },
     ], "OCBC", "7725"),
-    helper("amelia@bunny.app", "Amelia Grant", "AU", "Sydney", "2000", "Sydney helper for events, pets, assistant tasks, and custom jobs.", "Weekends", "Harbour-side events and weekday errands.", [
+    helper("amelia@bunny.app", "Amelia Grant", "AU", "Sydney", "2000", "Sydney helper for events, dating meetups, pets, assistant tasks, and custom jobs.", "Weekends", "Harbour-side events, casual dating meetups, and weekday errands.", [
       { name: "Event Setup & Staffing", rateType: "hourly", rateAmount: 38, experience: "Setup and pack-down." },
+      { name: "Dating", rateType: "hourly", rateAmount: 34, experience: "Casual coffee or dinner dates and social introductions." },
       { name: "Pet Care & Dog Walking", rateType: "flat", rateAmount: 30, experience: "Park walks." },
       { name: "Virtual / Personal Assistant", rateType: "hourly", rateAmount: 36, experience: "Admin and waiting in line." },
       { name: "Custom / Anything Else", rateType: "hourly", rateAmount: 34, experience: "Flexible local help." },
@@ -898,6 +906,22 @@ async function main() {
       budgetAmount: 95,
       currency: "USD",
     },
+    {
+      posterId: maya.id,
+      title: "Coffee date companion this Sunday",
+      description: "Looking for a dating companion for a casual coffee meetup and conversation in Austin.",
+      category: "Dating",
+      categoryGroup: "Events & Creative",
+      country: "US",
+      city: "Austin",
+      county: "Travis County",
+      postalCode: "78704",
+      preferredDate: "2026-12-27",
+      preferredTime: "11:00",
+      budgetType: "flat",
+      budgetAmount: 40,
+      currency: "USD",
+    },
   ];
 
   const createdRequests = [];
@@ -906,7 +930,7 @@ async function main() {
       await prisma.job.create({
         data: {
           ...item,
-          category: CUSTOM_CATEGORY_NAME,
+          category: "category" in item && item.category ? item.category : CUSTOM_CATEGORY_NAME,
           isCustomRequest: true,
           status: "open",
         },
@@ -968,6 +992,83 @@ async function main() {
       isPrimary: true,
     },
   });
+
+  const datingSeeds = [
+    {
+      email: "amelia@bunny.app",
+      age: 29,
+      bio: "Sydney local who likes harbour walks, live music, and easy Sunday coffee.",
+      interests: ["Coffee", "Live music", "Harbour walks"],
+      intentTags: ["Coffee / Casual Date", "Friends First"],
+      lookingFor: "Casual coffee or dinner dates and friendly social introductions.",
+      promptQuestion: "A perfect Sunday looks like",
+      promptAnswer: "A harbour walk, then coffee somewhere quiet.",
+      county: "City of Sydney",
+      colors: [[225, 29, 116], [236, 72, 153], [249, 168, 212]] as Array<[number, number, number]>,
+    },
+    {
+      email: "maya@bunny.app",
+      age: 31,
+      bio: "Austin homeowner who likes farmers markets, live music, and low-key first dates.",
+      interests: ["Farmers markets", "Tacos", "Live music"],
+      intentTags: ["Coffee / Casual Date", "Activity Date"],
+      lookingFor: "Casual dating meetups and coffee conversations.",
+      promptQuestion: "Ask me about",
+      promptAnswer: "The best breakfast taco within walking distance.",
+      county: "Travis County",
+      colors: [[190, 24, 93], [244, 114, 182], [253, 242, 248]] as Array<[number, number, number]>,
+    },
+    {
+      email: "lea@bunny.app",
+      age: 27,
+      bio: "Paris translator who likes galleries, bookshops, and evening walks.",
+      interests: ["Galleries", "Books", "Evening walks"],
+      intentTags: ["Long-Term Dating", "Friends First"],
+      lookingFor: "Social introductions and relaxed dinner dates.",
+      promptQuestion: "I geek out about",
+      promptAnswer: "Tiny bookshops and neighborhood galleries.",
+      county: "Paris",
+      colors: [[157, 23, 77], [251, 113, 133], [255, 241, 242]] as Array<[number, number, number]>,
+    },
+  ];
+  for (const item of datingSeeds) {
+    const person = [...createdHelpers, ...createdHirers].find((entry) => entry.email === item.email);
+    if (!person) continue;
+    const profile = await prisma.datingProfile.create({
+      data: {
+        userId: person.id,
+        bio: item.bio,
+        age: item.age,
+        interests: JSON.stringify(item.interests),
+        intentTags: JSON.stringify(item.intentTags),
+        lookingFor: item.lookingFor,
+        lastActiveAt: new Date(),
+        promptQuestion: item.promptQuestion,
+        promptAnswer: item.promptAnswer,
+        country: person.country,
+        city: person.city,
+        county: item.county,
+        active: true,
+      },
+    });
+    for (const [index, rgb] of item.colors.entries()) {
+      const filePath = await storePhotoObject({
+        jobId: `dating-${profile.id}`,
+        mimeType: "image/png",
+        buffer: solidPng(640, 800, rgb, 28),
+      });
+      await prisma.datingPhoto.create({
+        data: {
+          profileId: profile.id,
+          mimeType: "image/png",
+          filePath,
+          sortOrder: index,
+          isPrimary: index === 0,
+        },
+      });
+    }
+  }
+  await prisma.user.update({ where: { email: "amelia@bunny.app" }, data: { verifiedBadge: true } });
 
   await prisma.user.updateMany({ data: { emailVerified: true, emailVerifiedAt: new Date() } });
   await ensurePlatformDefaults();

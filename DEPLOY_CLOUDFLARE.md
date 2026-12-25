@@ -27,6 +27,7 @@ npx wrangler d1 migrations apply bunny-db --remote
 - `migrations/0002_add_county.sql` — county support on jobs
 - `migrations/0003_webhook_idempotency.sql` — Stripe webhook idempotency
 - `migrations/0004_hire_interest.sql` — free-account hire-interest and availability alerts
+- `migrations/0005_dating.sql` — Dating profiles, SFW photos, likes/passes, intro notes, blocks, and safety reports
 
 ## 3. Worker API (`bunny-api`)
 

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
-import { NO_MINIMUM_HOURS_NOTE, contactInfoError, formatMoney, localeForCountry, locationLabel, type CategorySummary, type HelperListing } from "@bunny/shared";
+import { MARKETPLACE_POLICY_NOTE, NO_MINIMUM_HOURS_NOTE, contactInfoError, formatMoney, localeForCountry, locationLabel, prohibitedServicesError, type CategorySummary, type HelperListing } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { ContactInfoWarning } from "./ContactInfoWarning";
+import { ProhibitedServicesWarning } from "./ProhibitedServicesWarning";
 import { CountryPicker } from "./CountryPicker";
 import { ui } from "./ui";
 
@@ -130,7 +131,9 @@ export function HelperScreen({ route, navigation }: { route: any; navigation: an
         </Pressable>
       ) : null}
       <TextInput style={ui.input} placeholder="What do you need done?" value={description} onChangeText={setDescription} />
+      <Text style={ui.muted}>{MARKETPLACE_POLICY_NOTE}</Text>
       <ContactInfoWarning values={[description, neighborhood]} />
+      <ProhibitedServicesWarning values={[description, neighborhood]} />
       <TextInput style={ui.input} placeholder="Date (YYYY-MM-DD)" value={preferredDate} onChangeText={setPreferredDate} />
       <TextInput style={ui.input} placeholder="Time (HH:MM)" value={preferredTime} onChangeText={setPreferredTime} />
       <TextInput style={ui.input} placeholder="Address" value={address} onChangeText={setAddress} />
@@ -174,7 +177,7 @@ export function HelperScreen({ route, navigation }: { route: any; navigation: an
             navigation.navigate("Login");
             return;
           }
-          const blocked = contactInfoError(description, neighborhood);
+          const blocked = contactInfoError(description, neighborhood) || prohibitedServicesError(description, neighborhood);
           if (blocked) {
             setError(blocked);
             return;

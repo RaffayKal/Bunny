@@ -6,7 +6,7 @@ export async function listNotifications(userId: string) {
   if (!user) return { count: 0, membershipActive: false, items: [] };
 
   const membershipActive = isMembershipActive(user);
-  const [openRequests, pendingBookings, hireInterests] = await Promise.all([
+  const [openRequests, pendingBookings, hireInterests, datingLikes] = await Promise.all([
     prisma.job.findMany({
       where: { posterId: userId, isCustomRequest: true, status: "open", offers: { some: { status: "pending" } } },
       include: {
@@ -22,6 +22,11 @@ export async function listNotifications(userId: string) {
     prisma.hireInterest.findMany({
       where: { helperId: userId, status: "pending" },
       include: { hirer: true },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.datingAction.findMany({
+      where: { toUserId: userId, action: "interested" },
+      include: { fromUser: true },
       orderBy: { updatedAt: "desc" },
     }),
   ]);
@@ -60,6 +65,18 @@ export async function listNotifications(userId: string) {
       cta: membershipActive
         ? "A hirer wants to hire you. Ask them to complete booking after you both have membership if needed."
         : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and accept the job",
+    })),
+    ...datingLikes.map((like) => ({
+      id: `dating:${like.id}`,
+      type: "dating_interest" as const,
+      title: "Someone is interested in your Dating profile",
+      body: like.introNote
+        ? `${like.fromUser.name} liked your Dating profile and left an intro note. Seeing who liked you is free.`
+        : `${like.fromUser.name} liked your Dating profile. Seeing who liked you is free.`,
+      href: "/dating",
+      cta: membershipActive
+        ? "View Dating"
+        : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and connect",
     })),
   ];
 

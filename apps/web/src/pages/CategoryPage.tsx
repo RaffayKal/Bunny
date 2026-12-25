@@ -69,7 +69,7 @@ export function CategoryPage() {
           <div className="spread">
             <div>
               <h2>Custom job requests</h2>
-              <p className="muted">Post a one-off job, or browse open custom requests and send an offer.</p>
+              <p className="muted">Post a one-off job, including dating meetups, or browse open custom requests and send an offer.</p>
             </div>
             <div className="row">
               <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>

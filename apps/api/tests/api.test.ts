@@ -52,6 +52,11 @@ describe("Bunny API", () => {
     await prisma.message.deleteMany();
     await prisma.jobPhoto.deleteMany();
     await prisma.dispute.deleteMany();
+    await prisma.datingReport.deleteMany();
+    await prisma.datingBlock.deleteMany();
+    await prisma.datingAction.deleteMany();
+    await prisma.datingPhoto.deleteMany();
+    await prisma.datingProfile.deleteMany();
     await prisma.hireInterest.deleteMany();
     await prisma.favorite.deleteMany();
     await prisma.jobPayment.deleteMany();
@@ -83,7 +88,11 @@ describe("Bunny API", () => {
     expect(meta.status).toBe(200);
     expect(meta.body.countries.length).toBeGreaterThanOrEqual(240);
     expect(meta.body.currencies).toEqual(expect.arrayContaining(["USD", "NGN", "KES", "BRL", "PHP", "SAR", "PLN", "COP", "ARS"]));
-    expect(meta.body.categories.length).toBeGreaterThanOrEqual(30);
+    expect(meta.body.categories.length).toBe(38);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Dating")).toBe(true);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Massage & Wellness")).toBe(false);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Chiropractor")).toBe(false);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Social & Event Companion")).toBe(false);
     expect(meta.body.categoryGroups.length).toBeGreaterThanOrEqual(6);
     expect(meta.body.membershipPrice).toBe(0.99);
     expect(meta.body.membershipPriceCents).toBe(99);
@@ -91,7 +100,7 @@ describe("Bunny API", () => {
 
     const categories = await request(app).get("/api/categories");
     expect(categories.status).toBe(200);
-    expect(categories.body.categories.length).toBeGreaterThanOrEqual(30);
+    expect(categories.body.categories.length).toBe(38);
     expect(categories.body.categories[0].group).toBeTruthy();
 
     const jobs = await request(app).get("/api/jobs");
@@ -1356,6 +1365,37 @@ describe("Bunny API", () => {
     expect(findContactInfo("pay with $BunnyHelper").blocked).toBe(true);
     expect(findContactInfo("Venmo @helper or Zelle or PayPal").blocked).toBe(true);
     expect(findContactInfo("see https://example.com/pay").blocked).toBe(true);
+    expect(findContactInfo("add me on snap").blocked).toBe(true);
+    expect(findContactInfo("sc: bunnydate").blocked).toBe(true);
+    expect(findContactInfo("👻 bunnydate").blocked).toBe(true);
+    expect(findContactInfo("find me on ig").blocked).toBe(true);
+    expect(findContactInfo("insta bunnydate").blocked).toBe(true);
+    expect(findContactInfo("tiktok @bunnydate").blocked).toBe(true);
+    expect(findContactInfo("tt bunnydate").blocked).toBe(true);
+    expect(findContactInfo("discord bunnydate").blocked).toBe(true);
+    expect(findContactInfo("kik me later").blocked).toBe(true);
+    expect(findContactInfo("signal me").blocked).toBe(true);
+    expect(findContactInfo("twitter.com/bunnydate").blocked).toBe(true);
+    expect(findContactInfo("facebook.com/bunnydate").blocked).toBe(true);
+    expect(findContactInfo("onlyfans.com/bunnydate").blocked).toBe(true);
+    expect(findContactInfo("linktr.ee is fine but linktree bunny").blocked).toBe(true);
+    expect(findContactInfo("follow @bunnydate").blocked).toBe(true);
+    expect(findContactInfo("see bunnydate.com").blocked).toBe(true);
+    expect(findContactInfo("s n a p c h a t bunny").blocked).toBe(true);
+    expect(findContactInfo("Coffee, hiking, and Sunday markets").blocked).toBe(false);
+    const { findPromoSpam, datingContactInfoError: datingPromoError } = await import("@bunny/shared");
+    expect(findPromoSpam("use code SAVE20").blocked).toBe(true);
+    expect(findPromoSpam("promo code BUNNY").blocked).toBe(true);
+    expect(findPromoSpam("referral discount for friends").blocked).toBe(true);
+    expect(findPromoSpam("visit my site for more").blocked).toBe(true);
+    expect(findPromoSpam("check out my store").blocked).toBe(true);
+    expect(findPromoSpam("check out my channel").blocked).toBe(true);
+    expect(findPromoSpam("link in bio").blocked).toBe(true);
+    expect(findPromoSpam("subscribe to my page").blocked).toBe(true);
+    expect(findPromoSpam("follow my page").blocked).toBe(true);
+    expect(findPromoSpam("affiliate marketing promo").blocked).toBe(true);
+    expect(findPromoSpam("Coffee, hiking, and Sunday markets").blocked).toBe(false);
+    expect(datingPromoError("use code SAVE20")).toMatch(/promotional spam/);
 
     const hirer = await signup("filter-hirer@example.com", "Filter Hirer", { city: "Towson", postalCode: "21228" });
     const helper = await signup("filter-helper@example.com", "Filter Helper", { city: "Towson", postalCode: "21228" });
@@ -1395,7 +1435,7 @@ describe("Bunny API", () => {
       .send({ ...cleanJob, title: "Call 410-555-1234", description: "Need help moving a sofa this afternoon." });
     expect(phoneJob.status).toBe(400);
     expect(phoneJob.body.code).toBe("CONTACT_INFO_BLOCKED");
-    expect(phoneJob.body.error).toMatch(/Phone numbers, emails, and outside contact links/);
+    expect(phoneJob.body.error).toMatch(/Phone numbers, emails, social handles, and outside contact links/);
 
     const spacedJob = await request(app)
       .post("/api/jobs")
@@ -1856,5 +1896,359 @@ describe("Bunny API", () => {
       .set("Authorization", `Bearer ${helper.token}`);
     expect(accepted.status).toBe(200);
     expect(accepted.body.job.status).toBe("hired");
+  });
+
+  it("adds Dating to existing catalogs and allows non-sexual dating custom jobs", async () => {
+    await prisma.platformCategory.deleteMany({ where: { slug: "dating" } });
+    await prisma.platformCategory.createMany({
+      data: [
+        { slug: "massage", name: "Massage & Wellness", icon: "💆", group: "Care, Learning & Lifestyle", description: "Old wellness row", active: true, sortOrder: 90 },
+        { slug: "chiropractor", name: "Chiropractor", icon: "🦴", group: "Care, Learning & Lifestyle", description: "Old chiropractor row", active: true, sortOrder: 91 },
+        { slug: "companion", name: "Social & Event Companion", icon: "🥂", group: "Events & Creative", description: "Old companion row", active: true, sortOrder: 92 },
+      ],
+    });
+    const restored = await request(app).get("/api/meta");
+    expect(restored.status).toBe(200);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "dating")).toBe(true);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "massage")).toBe(false);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "chiropractor")).toBe(false);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "companion")).toBe(false);
+    expect(restored.body.categories.length).toBe(38);
+
+    const helper = await signup("dating-helper@example.com", "Dating Helper");
+    const listed = await request(app)
+      .patch("/api/users/me/services")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        offerServices: true,
+        availability: "Weekends",
+        services: [
+          { category: "Dating", rateType: "hourly", rateAmount: 35, experience: "Casual coffee dates and social introductions." },
+        ],
+      });
+    expect(listed.status).toBe(200);
+
+    const hirer = await signup("dating-hirer@example.com", "Dating Hirer");
+    const datingJob = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Coffee date this Sunday",
+        description: "Looking for a strictly non-sexual dating companion for a casual coffee meetup.",
+        category: "Dating",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 40,
+      });
+    expect(datingJob.status).toBe(201);
+    expect(datingJob.body.request.category).toBe("Dating");
+    expect(datingJob.body.request.categoryGroup).toBe("Events & Creative");
+
+    const board = await request(app).get("/api/jobs/board?category=Dating");
+    expect(board.status).toBe(200);
+    expect(board.body.jobs.some((item: { id: string }) => item.id === datingJob.body.request.id)).toBe(true);
+
+    const blockedJob = await request(app)
+      .post("/api/custom-requests")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Erotic massage tonight",
+        description: "Looking for an erotic massage with a happy ending.",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 120,
+      });
+    expect(blockedJob.status).toBe(400);
+    expect(blockedJob.body.code).toBe("PROHIBITED_SERVICES");
+
+    const blockedService = await request(app)
+      .post("/api/users/me/custom-services")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        title: "Adult companion booking",
+        description: "Offering sexual services and prostitution.",
+        rateType: "hourly",
+        rateAmount: 200,
+      });
+    expect(blockedService.status).toBe(400);
+    expect(blockedService.body.code).toBe("PROHIBITED_SERVICES");
+  });
+
+  it("supports free Dating likes, rewind, who-liked-you, intro notes, activity, and report-and-block", async () => {
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const alex = await signup("dating-alex@example.com", "Alex Dating", { city: "Austin" });
+    const riley = await signup("dating-riley@example.com", "Riley Dating", { city: "Austin" });
+    const jordan = await signup("dating-jordan@example.com", "Jordan Dating", { city: "Dallas" });
+
+    for (const person of [alex, riley, jordan]) {
+      const saved = await request(app)
+        .put("/api/dating/me")
+        .set("Authorization", `Bearer ${person.token}`)
+        .send({
+          bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+          age: 28,
+          interests: ["Coffee", "Walks"],
+          intentTags: ["Coffee / Casual Date", "Friends First"],
+          lookingFor: "Casual dating meetups",
+          promptQuestion: "A perfect Sunday looks like",
+          promptAnswer: "Coffee and a neighborhood walk.",
+          country: "US",
+          city: person === jordan ? "Dallas" : "Austin",
+          county: person === jordan ? "Dallas County" : "Travis County",
+        });
+      expect(saved.status).toBe(200);
+      expect(saved.body.profile.intentTags).toEqual(["Coffee / Casual Date", "Friends First"]);
+      expect(saved.body.profile.activityLabel).toBe("Active recently");
+      const photo = await request(app)
+        .post("/api/dating/me/photos")
+        .set("Authorization", `Bearer ${person.token}`)
+        .send({ photos: [png], sfwConfirmed: true });
+      expect(photo.status).toBe(201);
+    }
+
+    const browse = await request(app)
+      .get("/api/dating?city=Austin")
+      .set("Authorization", `Bearer ${alex.token}`);
+    expect(browse.status).toBe(200);
+    expect(browse.body.profiles.some((item: { userId: string }) => item.userId === riley.user.id)).toBe(true);
+    expect(browse.body.profiles.every((item: { activityLabel: string }) => item.activityLabel)).toBe(true);
+
+    const liked = await request(app)
+      .post(`/api/dating/${riley.user.id}/interested`)
+      .set("Authorization", `Bearer ${alex.token}`)
+      .send({ introNote: "Want to grab coffee this weekend?" });
+    expect(liked.status).toBe(200);
+    expect(liked.body.matched).toBe(false);
+
+    const likes = await request(app)
+      .get("/api/dating/likes")
+      .set("Authorization", `Bearer ${riley.token}`);
+    expect(likes.status).toBe(200);
+    expect(likes.body.profiles[0].userId).toBe(alex.user.id);
+    expect(likes.body.profiles[0].introNote).toBe("Want to grab coffee this weekend?");
+    const afterLike = await request(app).get("/api/dating").set("Authorization", `Bearer ${alex.token}`);
+    expect(afterLike.body.profiles.some((item: { userId: string }) => item.userId === riley.user.id)).toBe(false);
+
+    const noProfile = await signup("dating-noprofile@example.com", "No Profile Liker");
+    const bareLike = await request(app)
+      .post(`/api/dating/${riley.user.id}/interested`)
+      .set("Authorization", `Bearer ${noProfile.token}`)
+      .send({ introNote: "Coffee this weekend?" });
+    expect(bareLike.status).toBe(200);
+    const likesWithBare = await request(app)
+      .get("/api/dating/likes")
+      .set("Authorization", `Bearer ${riley.token}`);
+    expect(likesWithBare.body.profiles.some((item: { userId: string; name: string }) => item.userId === noProfile.user.id && item.name === "No Profile Liker")).toBe(true);
+
+    const passed = await request(app)
+      .post(`/api/dating/${jordan.user.id}/pass`)
+      .set("Authorization", `Bearer ${alex.token}`);
+    expect(passed.status).toBe(200);
+    const afterPass = await request(app).get("/api/dating").set("Authorization", `Bearer ${alex.token}`);
+    expect(afterPass.body.profiles.some((item: { userId: string }) => item.userId === jordan.user.id)).toBe(false);
+
+    const rewind = await request(app)
+      .post("/api/dating/rewind")
+      .set("Authorization", `Bearer ${alex.token}`);
+    expect(rewind.status).toBe(200);
+    expect(rewind.body.undoneUserId).toBe(jordan.user.id);
+    const afterRewind = await request(app).get("/api/dating").set("Authorization", `Bearer ${alex.token}`);
+    expect(afterRewind.body.profiles.some((item: { userId: string }) => item.userId === jordan.user.id)).toBe(true);
+
+    const switched = await request(app)
+      .get("/api/dating?city=Dallas&county=Dallas%20County")
+      .set("Authorization", `Bearer ${alex.token}`);
+    expect(switched.status).toBe(200);
+    expect(switched.body.profiles.some((item: { userId: string }) => item.userId === jordan.user.id)).toBe(true);
+
+    const connectBlocked = await request(app)
+      .post(`/api/dating/${riley.user.id}/connect`)
+      .set("Authorization", `Bearer ${alex.token}`);
+    expect(connectBlocked.status).toBe(402);
+    expect(connectBlocked.body.code).toBe("MEMBERSHIP_REQUIRED");
+
+    const reported = await request(app)
+      .post(`/api/dating/${jordan.user.id}/report`)
+      .set("Authorization", `Bearer ${alex.token}`)
+      .send({ reason: "safety", block: true });
+    expect(reported.status).toBe(201);
+    expect(reported.body.blocked).toBe(true);
+    const afterBlock = await request(app).get("/api/dating").set("Authorization", `Bearer ${alex.token}`);
+    expect(afterBlock.body.profiles.some((item: { userId: string }) => item.userId === jordan.user.id)).toBe(false);
+  });
+
+  it("rejects off-platform contact info in Dating bios, prompts, interests, names, and intro notes", async () => {
+    const { findContactInfo, datingContactInfoError } = await import("@bunny/shared");
+    expect(findContactInfo("Add my snap bunnydate").blocked).toBe(true);
+    expect(datingContactInfoError("ig: bunnydate")).toMatch(/Dating bios/);
+    expect(datingContactInfoError("Coffee and a Sunday walk")).toBe("");
+
+    const owner = await signup("dating-safe@example.com", "Safe Dater");
+    const target = await signup("dating-target@example.com", "Target Dater");
+    await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${target.token}`)
+      .send({
+        bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+        age: 29,
+        interests: ["Coffee"],
+        intentTags: ["Coffee / Casual Date"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Coffee and a walk.",
+        country: "US",
+        city: "Austin",
+        county: "Travis County",
+      });
+
+    const blockedBio = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Add my snap bunnydate for faster replies.",
+        age: 28,
+        interests: ["Coffee"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Coffee.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedBio.status).toBe(400);
+    expect(blockedBio.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPrompt = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+        age: 28,
+        interests: ["Coffee"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Find me on ig bunnydate.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedPrompt.status).toBe(400);
+    expect(blockedPrompt.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedInterests = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+        age: 28,
+        interests: ["Coffee", "tiktok bunnydate"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Coffee.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedInterests.status).toBe(400);
+    expect(blockedInterests.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const renamed = await request(app)
+      .patch("/api/users/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ name: "@bunnydate" });
+    expect(renamed.status).toBe(400);
+    expect(renamed.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const saved = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+        age: 28,
+        interests: ["Coffee", "Walks"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Coffee and a walk.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(saved.status).toBe(200);
+
+    const blockedNote = await request(app)
+      .post(`/api/dating/${target.user.id}/interested`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ introNote: "Text me at 410-555-1234" });
+    expect(blockedNote.status).toBe(400);
+    expect(blockedNote.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedHandleNote = await request(app)
+      .post(`/api/dating/${target.user.id}/interested`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ introNote: "Add my snap bunnydate" });
+    expect(blockedHandleNote.status).toBe(400);
+    expect(blockedHandleNote.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPromoBio = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Use code SAVE20 and visit my site for more.",
+        age: 28,
+        interests: ["Coffee"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Coffee.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedPromoBio.status).toBe(400);
+    expect(blockedPromoBio.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPromoPrompt = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+        age: 28,
+        interests: ["Coffee"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Link in bio, subscribe to my channel.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedPromoPrompt.status).toBe(400);
+    expect(blockedPromoPrompt.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPromoInterests = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({
+        bio: "Looking for a strictly non-sexual coffee meetup and easy conversation.",
+        age: 28,
+        interests: ["Coffee", "promo code"],
+        lookingFor: "Casual dating meetups",
+        promptQuestion: "A perfect Sunday looks like",
+        promptAnswer: "Coffee.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(blockedPromoInterests.status).toBe(400);
+    expect(blockedPromoInterests.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedUserBio = await request(app)
+      .patch("/api/users/me")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ bio: "Check out my store and follow my page." });
+    expect(blockedUserBio.status).toBe(400);
+    expect(blockedUserBio.body.code).toBe("CONTACT_INFO_BLOCKED");
+
+    const blockedPromoNote = await request(app)
+      .post(`/api/dating/${target.user.id}/interested`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ introNote: "Use my referral code BUNNY" });
+    expect(blockedPromoNote.status).toBe(400);
+    expect(blockedPromoNote.body.code).toBe("CONTACT_INFO_BLOCKED");
   });
 });

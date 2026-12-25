@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { currencyForCountry, isSupportedCountry } from "@bunny/shared";
+import { assertNoContactInfo } from "../lib/contactFilter.js";
 import { prisma } from "../db.js";
 import { env, shouldAutoVerifyEmail } from "../env.js";
 import { sendEmail } from "../lib/email.js";
@@ -42,6 +43,7 @@ authRouter.post(
   signupRateLimit,
   asyncHandler(async (req, res) => {
     const body = signupSchema.parse(req.body);
+    assertNoContactInfo(body.name);
     if (body.agreedToTerms !== true) {
       throw new HttpError(400, "Please agree to the Terms of Service and Privacy Policy");
     }

@@ -6,7 +6,7 @@ import { HelperPage } from "./pages/HelperPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { LoginPage, SignupPage } from "./pages/AuthPages";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/AccountPages";
-import { PrivacyPage, SafetyPage, TermsPage } from "./pages/LegalPages";
+import { GuidelinesPage, PrivacyPage, SafetyPage, TermsPage } from "./pages/LegalPages";
 import { MembershipPage } from "./pages/MembershipPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { WalletPage } from "./pages/WalletPage";
@@ -18,12 +18,22 @@ import { CustomRequestFormPage } from "./pages/CustomRequestFormPage";
 import { CustomRequestDetailPage } from "./pages/CustomRequestDetailPage";
 import { FavoritesPage } from "./pages/FavoritesPage";
 import { JobBoardPage } from "./pages/JobBoardPage";
+import { DatingPage, DatingProfilePage } from "./pages/DatingPage";
+import { useParams } from "react-router-dom";
+
+function DatingProfileRoute() {
+  const { userId } = useParams();
+  return <DatingProfilePage userId={userId || ""} />;
+}
 
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/dating" element={<DatingPage />} />
+        <Route path="/dating/:userId" element={<DatingProfileRoute />} />
+        <Route path="/categories/dating" element={<DatingPage />} />
         <Route path="/categories/:slug" element={<CategoryPage />} />
         <Route path="/helpers/:id" element={<HelperPage />} />
         <Route path="/jobs/:id" element={<JobDetailPage />} />
@@ -40,6 +50,7 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/guidelines" element={<GuidelinesPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/safety" element={<SafetyPage />} />
         <Route path="/membership" element={<MembershipPage />} />

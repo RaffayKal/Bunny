@@ -1,4 +1,5 @@
 import { ScrollView, Text } from "react-native";
+import { CUSTOM_JOB_POLICY_NOTE, PROHIBITED_SERVICES_NOTE } from "@bunny/shared";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { ui } from "./ui";
 
@@ -16,6 +17,25 @@ export function TermsScreen() {
       <Text>If a helper declines, cancels, or is a no-show before PIN check-in, the held payment is refunded.</Text>
       <Text style={ui.h2}>Disputes</Text>
       <Text>A hirer can freeze the Protected Payment. Bunny reviews the booking and can release payment, issue a partial refund, or refund the hirer in full.</Text>
+      <Text style={ui.h2}>Allowed services</Text>
+      <Text>Dating is for meeting local people for coffee, dinner, and social introductions. See Community Guidelines for photo and conduct rules.</Text>
+      <Text style={ui.h2}>Acceptable use</Text>
+      <Text>Do not use Bunny for illegal work, harassment, or fraud. See Community Guidelines for what you can post.</Text>
+    </ScrollView>
+  );
+}
+
+export function GuidelinesScreen() {
+  return (
+    <ScrollView contentContainerStyle={ui.page}>
+      <Text style={ui.title}>Community Guidelines</Text>
+      <Text>Bunny is a local-help marketplace for lawful, everyday jobs. These guidelines apply to category listings, custom services, custom job requests, bookings, profiles, and messages.</Text>
+      <Text style={ui.h2}>What you can post</Text>
+      <Text>{CUSTOM_JOB_POLICY_NOTE}</Text>
+      <Text style={ui.h2}>What is not allowed</Text>
+      <Text>{PROHIBITED_SERVICES_NOTE} Do not use a listed category or a custom job to disguise adult, erotic, or sexual services.</Text>
+      <Text>Do not use Bunny for illegal work, harassment, fraud, or sharing contact details or outside payment links before a booking is protected in the app.</Text>
+      <Text>Dating photos must be safe for work. Do not upload nudity, explicit content, or photos of anyone under 18.</Text>
     </ScrollView>
   );
 }
@@ -39,6 +59,7 @@ export function SafetyScreen() {
       <Text style={ui.title}>Payment Protection & Safety</Text>
       <Text>Protected Payment holds the job amount until the hirer approves. Helpers remain independent contractors.</Text>
       <Text>The helper checks in with the arrival PIN, uploads completion proof, and the hirer has 48 hours to sign off or report an issue. A no-show before check-in is refunded. Disputes freeze payment until the owner resolves them.</Text>
+      <Text>See Community Guidelines for Dating photo and conduct rules.</Text>
     </ScrollView>
   );
 }

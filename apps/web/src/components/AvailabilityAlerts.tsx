@@ -6,7 +6,7 @@ import { withReturnTo } from "../lib/drafts";
 
 export type AvailabilityNotice = {
   id: string;
-  type: "offer" | "booking_request" | "hire_interest";
+  type: "offer" | "booking_request" | "hire_interest" | "dating_interest";
   title: string;
   body: string;
   href: string;

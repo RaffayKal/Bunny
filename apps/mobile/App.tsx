@@ -17,13 +17,14 @@ import { WalletScreen } from "./src/screens/WalletScreen";
 import { AdminScreen } from "./src/screens/AdminScreen";
 import { LoginScreen, SignupScreen } from "./src/screens/AuthScreens";
 import { ForgotPasswordScreen, ResetPasswordScreen, VerifyEmailScreen } from "./src/screens/AccountScreens";
-import { PrivacyScreen, SafetyScreen, TermsScreen } from "./src/screens/LegalScreens";
+import { GuidelinesScreen, PrivacyScreen, SafetyScreen, TermsScreen } from "./src/screens/LegalScreens";
 import { MyJobsScreen } from "./src/screens/MyJobsScreen";
 import { CustomRequestsScreen } from "./src/screens/CustomRequestsScreen";
 import { CustomRequestDetailScreen } from "./src/screens/CustomRequestDetailScreen";
 import { PostCustomRequestScreen } from "./src/screens/PostCustomRequestScreen";
 import { FavoritesScreen } from "./src/screens/FavoritesScreen";
 import { JobBoardScreen } from "./src/screens/JobBoardScreen";
+import { DatingScreen } from "./src/screens/DatingScreen";
 import { useAvailabilityAlerts } from "./src/screens/AvailabilityAlerts";
 import { BunnyAssistant } from "./src/screens/BunnyAssistant";
 import { navigationRef } from "./src/lib/navigation";
@@ -44,7 +45,8 @@ function Tabs() {
         tabBarStyle: { backgroundColor: colors.card },
       }}
     >
-      <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
+      <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny · Jobs & Dating", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
+      <Tab.Screen name="DatingTab" component={DatingScreen} options={{ title: "Dating" }} />
       <Tab.Screen name="JobBoard" component={JobBoardScreen} options={{ title: "Job Board", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
       <Tab.Screen name="Custom" component={CustomRequestsScreen} options={{ title: "Custom Requests", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
       <Tab.Screen name="Member" component={MembershipScreen} options={{ title: "Membership" }} />
@@ -89,6 +91,7 @@ function Root() {
     <Stack.Navigator screenOptions={{ headerStyle: { backgroundColor: colors.paper } }}>
       <Stack.Screen name="Home" component={Tabs} options={{ headerShown: false }} />
       <Stack.Screen name="Category" component={CategoryScreen} options={{ title: "Helpers" }} />
+      <Stack.Screen name="Dating" component={DatingScreen} options={{ title: "Dating" }} />
       <Stack.Screen name="Helper" component={HelperScreen} options={{ title: "Book Helper" }} />
       <Stack.Screen name="JobDetail" component={JobDetailScreen} options={{ title: "Booking" }} />
       <Stack.Screen name="MyJobs" component={MyJobsScreen} options={{ title: "My bookings" }} />
@@ -102,6 +105,7 @@ function Root() {
       <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} options={{ title: "Reset password" }} />
       <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} options={{ title: "Verify email" }} />
       <Stack.Screen name="Terms" component={TermsScreen} options={{ title: "Terms of Service" }} />
+      <Stack.Screen name="Guidelines" component={GuidelinesScreen} options={{ title: "Community Guidelines" }} />
       <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: "Privacy Policy" }} />
       <Stack.Screen name="Safety" component={SafetyScreen} options={{ title: "Payment Protection & Safety" }} />
     </Stack.Navigator>

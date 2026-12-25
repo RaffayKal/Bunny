@@ -2,15 +2,15 @@
 
 Live web app: **[https://playbunny.app](https://playbunny.app)**
 
-Bunny is a worldwide local-help marketplace for hirers and workers. Compared with TaskRabbit, Thumbtack, and Angi, Bunny is built around a simpler deal:
+Bunny is a worldwide marketplace for local helpers, everyday jobs, and Dating. Compared with TaskRabbit, Thumbtack, and Angi, Bunny is built around a simpler deal:
 
 - **$0 job fees, $0 lead fees, and no minimum hours**
 - **Free to join and post** jobs or services for both hirers and workers, with free match notifications when a worker or employer is available
 - **$0.99/month (+ applicable tax)** membership to unlock user-to-user messaging, sending/accepting offers, and hiring
 - **Protected Payment** release with a 4-digit arrival PIN check-in, completion proof photos, hirer sign-off, and dispute freeze
-- **37 worldwide categories**, a county-filterable Worker Job Board, optional Checkr background checks for workers, and in-app account deletion
+- **38 worldwide categories**, including Dating, a county-filterable Worker Job Board, optional Checkr background checks for workers, and in-app account deletion
 
-Legal pages: [Terms](https://playbunny.app/terms), [Privacy](https://playbunny.app/privacy), and [Safety](https://playbunny.app/safety).
+Legal pages: [Terms](https://playbunny.app/terms), [Community Guidelines](https://playbunny.app/guidelines), [Privacy](https://playbunny.app/privacy), and [Safety](https://playbunny.app/safety).
 
 ## Architecture
 
@@ -86,7 +86,7 @@ Scan the QR code with Expo Go, or press `i` / `a` for a simulator. On a physical
 
 ## How Bunny works
 
-Hirers browse 37 categories, compare nearby helpers, or post a custom job request. Workers list services, browse the Job Board, and filter open jobs by county, country, city, and category.
+Hirers browse 38 categories, compare nearby helpers, or post a custom job request. Dating is for meeting local people for coffee, dinner, and social introductions. Dating profiles can include up to 6 photos, a primary photo, intent tags such as Coffee / Casual Date, Long-Term Dating, Activity Date, and Friends First, interests, and conversation prompts. Anyone can join, create a Dating profile, browse, like without a daily cap, rewind a pass, switch counties or cities, see who liked them, attach a short intro note, and get match notifications for free. Profiles show recent activity and sort by freshness and location. There are no paid boosts, super-likes, or Gold tiers. A $0.99/month (+ applicable tax) membership unlocks messaging and connecting. Custom jobs may cover dating meetups. See the Community Guidelines for conduct rules. Workers list services, browse the Job Board, and filter open jobs by county, country, city, and category.
 
 Anyone can join and post for free. Free hirers and workers still get in-app and email match notifications when a helper is available or an employer wants to hire. Contact details stay hidden. Membership unlocks messaging, offers, and hiring.
 

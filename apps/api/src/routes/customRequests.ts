@@ -12,6 +12,8 @@ import { prisma } from "../db.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { serializeJob, serializeOffer } from "../lib/jobs.js";
 import { assertNoContactInfo } from "../lib/contactFilter.js";
+import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
+import { resolveLiveCategory } from "../lib/settings.js";
 import { acceptOfferOnOpenJob, createOfferForOpenJob, markAvailableForOpenJob } from "../lib/offers.js";
 import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 
@@ -26,6 +28,7 @@ const jobInclude = {
 const requestSchema = z.object({
   title: z.string().min(3).max(80),
   description: z.string().min(10).max(1200),
+  category: z.string().max(80).optional(),
   categoryGroup: z.string().optional(),
   country: z.string().length(2).refine((code) => isSupportedCountry(code), "Unknown country"),
   city: z.string().min(2),
@@ -44,6 +47,14 @@ function normalizeGroup(value?: string) {
   const group = (value || CUSTOM_SERVICE_DEFAULT_GROUP).trim();
   if (!isCustomServiceGroup(group)) throw new HttpError(400, "Unknown category group");
   return group;
+}
+
+async function normalizeCategory(value?: string) {
+  const requested = (value || CUSTOM_CATEGORY_NAME).trim();
+  if (!requested || requested === CUSTOM_CATEGORY_NAME) return { name: CUSTOM_CATEGORY_NAME, group: "" };
+  const live = await resolveLiveCategory(requested);
+  if (!live || !live.active) throw new HttpError(400, "Unknown or hidden category");
+  return { name: live.name, group: live.group };
 }
 
 function normalizeCurrency(value: string | undefined, country: string) {
@@ -80,6 +91,7 @@ customRequestsRouter.get(
           ? [
               { title: { contains: q } },
               { description: { contains: q } },
+              { category: { contains: q } },
               { categoryGroup: { contains: q } },
               { city: { contains: q } },
               { county: { contains: q } },
@@ -115,12 +127,14 @@ customRequestsRouter.post(
     const user = (req as AuthedRequest).user;
     const body = requestSchema.parse(req.body);
     assertNoContactInfo(body.title, body.description, body.neighborhood);
+    assertNoProhibitedServices(body.title, body.description, body.neighborhood);
+    const liveCategory = await normalizeCategory(body.category);
     const job = await prisma.job.create({
       data: {
         posterId: user.id,
         title: body.title.trim(),
-        category: CUSTOM_CATEGORY_NAME,
-        categoryGroup: normalizeGroup(body.categoryGroup),
+        category: liveCategory.name,
+        categoryGroup: liveCategory.group || normalizeGroup(body.categoryGroup),
         isCustomRequest: true,
         description: body.description.trim(),
         country: body.country.toUpperCase(),
@@ -172,13 +186,16 @@ customRequestsRouter.patch(
     if (job.status !== "open") throw new HttpError(400, "Only open custom requests can be edited");
     const body = requestSchema.partial().parse(req.body);
     assertNoContactInfo(body.title, body.description, body.neighborhood);
+    assertNoProhibitedServices(body.title ?? job.title, body.description ?? job.description, body.neighborhood ?? job.neighborhood);
     const country = (body.country || job.country).toUpperCase();
+    const liveCategory = body.category ? await normalizeCategory(body.category) : null;
     const updated = await prisma.job.update({
       where: { id: job.id },
       data: {
         title: body.title?.trim(),
         description: body.description?.trim(),
-        categoryGroup: body.categoryGroup ? normalizeGroup(body.categoryGroup) : undefined,
+        category: liveCategory?.name,
+        categoryGroup: liveCategory?.group || (body.categoryGroup ? normalizeGroup(body.categoryGroup) : undefined),
         country: body.country ? country : undefined,
         city: body.city?.trim(),
         county: body.county?.trim(),

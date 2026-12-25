@@ -2,11 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   CURRENCIES,
+  CUSTOM_CATEGORY_NAME,
   CUSTOM_SERVICE_DEFAULT_GROUP,
   CUSTOM_SERVICE_GROUPS,
   NO_MINIMUM_HOURS_NOTE,
+  categoryByName,
   contactInfoError,
   currencyForCountry,
+  prohibitedServicesError,
+  type CategorySummary,
   type JobSummary,
 } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
@@ -15,6 +19,7 @@ import { clearDraft, loadDraft, saveDraft, withReturnTo } from "../lib/drafts";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 
 export function CustomRequestFormPage() {
   const { id } = useParams();
@@ -25,37 +30,47 @@ export function CustomRequestFormPage() {
   const draftKey = `bunny_custom_request_draft_${id || "new"}`;
   const returnTo = `${location.pathname}${location.search}`;
   const [error, setError] = useState("");
-  const [form, setForm] = useState(() => loadDraft<{
-    title: string;
-    description: string;
-    categoryGroup: string;
-    country: string;
-    city: string;
-    county: string;
-    neighborhood: string;
-    postalCode: string;
-    preferredDate: string;
-    preferredTime: string;
-    budgetType: "flat" | "hourly";
-    budgetAmount: number;
-    currency: string;
-    hours: string;
-  }>(draftKey) || {
-    title: "",
-    description: "",
-    categoryGroup: CUSTOM_SERVICE_DEFAULT_GROUP,
-    country: user?.country || "US",
-    city: user?.city || "",
-    county: "",
-    neighborhood: "",
-    postalCode: user?.postalCode || "",
-    preferredDate: "",
-    preferredTime: "",
-    budgetType: "flat" as "flat" | "hourly",
-    budgetAmount: 40,
-    currency: user?.currency || "USD",
-    hours: "",
+  const [catalog, setCatalog] = useState<CategorySummary[]>([]);
+  const [form, setForm] = useState(() => {
+    const draft = loadDraft<{
+      title: string;
+      description: string;
+      category?: string;
+      categoryGroup: string;
+      country: string;
+      city: string;
+      county: string;
+      neighborhood: string;
+      postalCode: string;
+      preferredDate: string;
+      preferredTime: string;
+      budgetType: "flat" | "hourly";
+      budgetAmount: number;
+      currency: string;
+      hours: string;
+    }>(draftKey);
+    return {
+      title: draft?.title || "",
+      description: draft?.description || "",
+      category: draft?.category || CUSTOM_CATEGORY_NAME,
+      categoryGroup: draft?.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP,
+      country: draft?.country || user?.country || "US",
+      city: draft?.city || user?.city || "",
+      county: draft?.county || "",
+      neighborhood: draft?.neighborhood || "",
+      postalCode: draft?.postalCode || user?.postalCode || "",
+      preferredDate: draft?.preferredDate || "",
+      preferredTime: draft?.preferredTime || "",
+      budgetType: draft?.budgetType || "flat",
+      budgetAmount: draft?.budgetAmount || 40,
+      currency: draft?.currency || user?.currency || "USD",
+      hours: draft?.hours || "",
+    };
   });
+
+  useEffect(() => {
+    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+  }, []);
 
   useEffect(() => {
     if (id) return;
@@ -71,6 +86,7 @@ export function CustomRequestFormPage() {
         ...current,
         title: draft.title,
         description: draft.description,
+        category: draft.category || current.category,
         categoryGroup: draft.categoryGroup || current.categoryGroup,
         budgetType: draft.budgetType || current.budgetType,
         budgetAmount: draft.budgetAmount || current.budgetAmount,
@@ -99,6 +115,7 @@ export function CustomRequestFormPage() {
         setForm({
           title: data.request.title,
           description: data.request.description,
+          category: data.request.category || CUSTOM_CATEGORY_NAME,
           categoryGroup: data.request.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP,
           country: data.request.country,
           city: data.request.city,
@@ -123,7 +140,7 @@ export function CustomRequestFormPage() {
       navigate(withReturnTo("/login", returnTo));
       return;
     }
-    const blocked = contactInfoError(form.title, form.description, form.neighborhood);
+    const blocked = contactInfoError(form.title, form.description, form.neighborhood) || prohibitedServicesError(form.title, form.description, form.neighborhood);
     if (blocked) {
       setError(blocked);
       return;
@@ -154,9 +171,30 @@ export function CustomRequestFormPage() {
       {!user && <p className="notice">Sign in to post a custom job for free. <Link to={withReturnTo("/login", returnTo)}>Sign in</Link></p>}
       {user && !user.membershipActive && <p className="notice">Posting is free. An active {priceLabel} membership is required later to hire a helper.</p>}
       {error && <div className="error">{error}</div>}
+      <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
       <ContactInfoWarning values={[form.title, form.description, form.neighborhood]} />
+      <ProhibitedServicesWarning values={[form.title, form.description, form.neighborhood]} />
       <label className="field">Title<input required minLength={3} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
       <label className="field">Description<textarea required minLength={10} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+      <label className="field">Category
+        <select
+          value={form.category}
+          onChange={(e) => {
+            const category = e.target.value;
+            const match = catalog.find((item) => item.name === category) || categoryByName(category);
+            setForm({
+              ...form,
+              category,
+              categoryGroup: match && match.name !== CUSTOM_CATEGORY_NAME ? match.group : form.categoryGroup,
+            });
+          }}
+        >
+          <option value={CUSTOM_CATEGORY_NAME}>{CUSTOM_CATEGORY_NAME}</option>
+          {catalog.filter((item) => item.name !== CUSTOM_CATEGORY_NAME).map((item) => (
+            <option key={item.slug} value={item.name}>{item.name}</option>
+          ))}
+        </select>
+      </label>
       <label className="field">Category group
         <select value={form.categoryGroup} onChange={(e) => setForm({ ...form, categoryGroup: e.target.value })}>
           {CUSTOM_SERVICE_GROUPS.map((group) => <option key={group} value={group}>{group}</option>)}

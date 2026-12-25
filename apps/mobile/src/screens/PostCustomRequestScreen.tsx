@@ -2,17 +2,23 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import {
   CURRENCIES,
+  CUSTOM_CATEGORY_NAME,
   CUSTOM_SERVICE_DEFAULT_GROUP,
   CUSTOM_SERVICE_GROUPS,
+  MARKETPLACE_POLICY_NOTE,
   NO_MINIMUM_HOURS_NOTE,
+  categoryByName,
   contactInfoError,
   currencyForCountry,
+  prohibitedServicesError,
+  type CategorySummary,
   type JobSummary,
 } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { ContactInfoWarning } from "./ContactInfoWarning";
+import { ProhibitedServicesWarning } from "./ProhibitedServicesWarning";
 import { CountryPicker } from "./CountryPicker";
 import { ui } from "./ui";
 
@@ -23,7 +29,9 @@ export function PostCustomRequestScreen({ route, navigation }: { route: any; nav
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState(CUSTOM_CATEGORY_NAME);
   const [categoryGroup, setCategoryGroup] = useState(CUSTOM_SERVICE_DEFAULT_GROUP);
+  const [catalog, setCatalog] = useState<CategorySummary[]>([]);
   const [country, setCountry] = useState(user?.country || "US");
   const [city, setCity] = useState(user?.city || "");
   const [county, setCounty] = useState("");
@@ -35,6 +43,10 @@ export function PostCustomRequestScreen({ route, navigation }: { route: any; nav
   const [budgetAmount, setBudgetAmount] = useState("40");
   const [currency, setCurrency] = useState(user?.currency || "USD");
   const [hours, setHours] = useState("");
+
+  useEffect(() => {
+    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+  }, []);
 
   useEffect(() => {
     if (id) return;
@@ -58,6 +70,7 @@ export function PostCustomRequestScreen({ route, navigation }: { route: any; nav
       .then((data) => {
         setTitle(data.request.title);
         setDescription(data.request.description);
+        setCategory(data.request.category || CUSTOM_CATEGORY_NAME);
         setCategoryGroup(data.request.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP);
         setCountry(data.request.country);
         setCity(data.request.city);
@@ -79,7 +92,7 @@ export function PostCustomRequestScreen({ route, navigation }: { route: any; nav
       navigation.navigate("Login");
       return;
     }
-    const blocked = contactInfoError(title, description, neighborhood);
+    const blocked = contactInfoError(title, description, neighborhood) || prohibitedServicesError(title, description, neighborhood);
     if (blocked) {
       setError(blocked);
       return;
@@ -89,6 +102,7 @@ export function PostCustomRequestScreen({ route, navigation }: { route: any; nav
       const payload = {
         title,
         description,
+        category,
         categoryGroup,
         country,
         city,
@@ -118,9 +132,26 @@ export function PostCustomRequestScreen({ route, navigation }: { route: any; nav
       {!user ? <Text style={ui.muted}>Sign in to post a custom job for free.</Text> : null}
       {user && !user.membershipActive ? <Text style={ui.muted}>Posting is free. An active {priceLabel} membership is required later to hire a helper.</Text> : null}
       {error ? <Text style={ui.error}>{error}</Text> : null}
+      <Text style={ui.muted}>{MARKETPLACE_POLICY_NOTE}</Text>
+      <Pressable onPress={() => navigation.navigate("Guidelines")}><Text style={ui.muted}>Read Community Guidelines</Text></Pressable>
       <ContactInfoWarning values={[title, description, neighborhood]} />
+      <ProhibitedServicesWarning values={[title, description, neighborhood]} />
       <TextInput style={ui.input} placeholder="Title" value={title} onChangeText={setTitle} />
       <TextInput style={ui.input} placeholder="Description" value={description} onChangeText={setDescription} multiline />
+      <Text style={ui.muted}>Category</Text>
+      {[CUSTOM_CATEGORY_NAME, ...catalog.filter((item) => item.name !== CUSTOM_CATEGORY_NAME).map((item) => item.name)].map((name) => (
+        <Pressable
+          key={name}
+          style={category === name ? ui.btn : ui.btnSecondary}
+          onPress={() => {
+            setCategory(name);
+            const match = catalog.find((item) => item.name === name) || categoryByName(name);
+            if (match && match.name !== CUSTOM_CATEGORY_NAME) setCategoryGroup(match.group);
+          }}
+        >
+          <Text style={category === name ? ui.btnText : ui.btnSecondaryText}>{name}</Text>
+        </Pressable>
+      ))}
       <Text style={ui.muted}>Category group</Text>
       {CUSTOM_SERVICE_GROUPS.map((group) => (
         <Pressable key={group} style={categoryGroup === group ? ui.btn : ui.btnSecondary} onPress={() => setCategoryGroup(group)}>

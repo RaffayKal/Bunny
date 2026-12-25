@@ -82,6 +82,13 @@ model User {
   hireInterestsGot   HireInterest[]      @relation("HireInterestHelper")
   auditLogs          AdminAuditLog[]
   authTokens         AuthToken[]
+  datingProfile      DatingProfile?
+  datingActionsSent  DatingAction[]      @relation("DatingActionFrom")
+  datingActionsGot   DatingAction[]      @relation("DatingActionTo")
+  datingReportsFiled DatingReport[]      @relation("DatingReporter")
+  datingReportsGot   DatingReport[]      @relation("DatingReported")
+  datingBlocksMade   DatingBlock[]       @relation("DatingBlocker")
+  datingBlocksGot    DatingBlock[]       @relation("DatingBlocked")
 }
 
 model AuthToken {
@@ -392,4 +399,81 @@ model HireInterest {
 
   @@unique([hirerId, helperId, category])
   @@index([helperId, status])
+}
+
+model DatingProfile {
+  id             String        @id @default(cuid())
+  userId         String        @unique
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio            String        @default("")
+  age            Int           @default(0)
+  interests      String        @default("[]")
+  intentTags     String        @default("[]")
+  lookingFor     String        @default("")
+  promptQuestion String        @default("")
+  promptAnswer   String        @default("")
+  country        String        @default("US")
+  city           String        @default("")
+  county         String        @default("")
+  active         Boolean       @default(true)
+  lastActiveAt   DateTime      @default(now())
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  photos         DatingPhoto[]
+
+  @@index([lastActiveAt])
+}
+
+model DatingPhoto {
+  id        String        @id @default(cuid())
+  profileId String
+  profile   DatingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  mimeType  String        @default("image/jpeg")
+  filePath  String
+  sortOrder Int           @default(0)
+  isPrimary Boolean       @default(false)
+  createdAt DateTime      @default(now())
+
+  @@index([profileId, sortOrder])
+}
+
+model DatingAction {
+  id         String   @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  fromUser   User     @relation("DatingActionFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User     @relation("DatingActionTo", fields: [toUserId], references: [id], onDelete: Cascade)
+  action     String
+  introNote  String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId, action])
+}
+
+model DatingReport {
+  id         String   @id @default(cuid())
+  reporterId String
+  reportedId String
+  reporter   User     @relation("DatingReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported   User     @relation("DatingReported", fields: [reportedId], references: [id], onDelete: Cascade)
+  reason     String
+  details    String   @default("")
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+
+  @@index([reportedId, status])
+}
+
+model DatingBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  blocker   User     @relation("DatingBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("DatingBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }

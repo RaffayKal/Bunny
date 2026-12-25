@@ -46,7 +46,8 @@ export const JOB_CATEGORY_CATALOG = [
   { slug: "photo", name: "Photography & Video", icon: "📷", group: "Events & Creative", description: "Portraits, events, product shots, and short videos." },
   { slug: "music", name: "Music / DJ & Entertainment", icon: "🎧", group: "Events & Creative", description: "DJs, musicians, hosts, and party entertainment." },
   { slug: "grooming", name: "Hair, Makeup & Grooming", icon: "💇", group: "Events & Creative", description: "Hair, makeup, grooming, and at-home styling." },
-  { slug: "other", name: "Custom / Anything Else", icon: "⭐", group: "Events & Creative", description: "Any other local help that does not fit a listed category." },
+  { slug: "dating", name: "Dating", icon: "☕", group: "Events & Creative", description: "Meet local people for coffee, dinner, and easy first dates." },
+  { slug: "other", name: "Custom / Anything Else", icon: "⭐", group: "Events & Creative", description: "Any other local help that does not fit a listed category, including dating meetups." },
 ] as const;
 
 export const JOB_CATEGORIES = JOB_CATEGORY_CATALOG.map((category) => category.name) as unknown as readonly [
@@ -86,6 +87,7 @@ export const JOB_CATEGORIES = JOB_CATEGORY_CATALOG.map((category) => category.na
   "Photography & Video",
   "Music / DJ & Entertainment",
   "Hair, Makeup & Grooming",
+  "Dating",
   "Custom / Anything Else",
 ];
 

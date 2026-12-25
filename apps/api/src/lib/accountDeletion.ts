@@ -3,6 +3,7 @@ import type { User } from "@prisma/client";
 import { prisma } from "../db.js";
 import { HttpError } from "./http.js";
 import { getStripe } from "./stripe.js";
+import { removeDatingData } from "./dating.js";
 
 export const DELETED_EMAIL_DOMAIN = "deleted.bunny.invalid";
 export const ACCOUNT_DELETE_CONFIRMATION = "DELETE";
@@ -93,6 +94,7 @@ async function removeOpenListings(userId: string) {
   await prisma.helperService.deleteMany({ where: { userId } });
   await prisma.favorite.deleteMany({ where: { OR: [{ hirerId: userId }, { helperId: userId }] } });
   await prisma.hireInterest.deleteMany({ where: { OR: [{ hirerId: userId }, { helperId: userId }] } });
+  await removeDatingData(userId);
   await prisma.savedPaymentMethod.deleteMany({ where: { userId } });
   await prisma.authToken.deleteMany({ where: { userId } });
 }
