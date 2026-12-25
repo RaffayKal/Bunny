@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
+import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, findAdvertisingSpam, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
@@ -128,7 +128,7 @@ export function ProfilePage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const blocked = contactInfoError(form.name, form.bio, form.serviceExperience) || datingContactInfoError(form.bio) || prohibitedServicesError(form.bio, form.serviceExperience);
+    const blocked = contactInfoError(form.name, form.bio, form.serviceExperience) || (findAdvertisingSpam(form.bio).blocked ? MARKETPLACE_CONTENT_BLOCKED_MESSAGE : "") || datingContactInfoError(form.bio) || prohibitedServicesError(form.bio, form.serviceExperience);
     if (blocked) {
       setError(blocked);
       return;

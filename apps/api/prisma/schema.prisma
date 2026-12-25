@@ -89,6 +89,13 @@ model User {
   datingReportsGot   DatingReport[]      @relation("DatingReported")
   datingBlocksMade   DatingBlock[]       @relation("DatingBlocker")
   datingBlocksGot    DatingBlock[]       @relation("DatingBlocked")
+  marketplaceListings MarketplaceListing[]
+  marketplacePhotos   MarketplaceListingPhoto[]
+  marketplaceSaves    MarketplaceSave[]
+  marketplaceOffers   MarketplaceOffer[]
+  marketplaceReports  MarketplaceReport[]
+  marketplaceMessagesSent MarketplaceMessage[] @relation("MarketplaceMessageSender")
+  marketplaceMessagesGot  MarketplaceMessage[] @relation("MarketplaceMessageRecipient")
 }
 
 model AuthToken {
@@ -476,4 +483,114 @@ model DatingBlock {
 
   @@unique([blockerId, blockedId])
   @@index([blockedId])
+}
+
+model MarketplaceListing {
+  id          String   @id @default(cuid())
+  sellerId    String
+  seller      User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  priceCents  Int      @default(0)
+  negotiable  Boolean  @default(false)
+  category    String
+  condition   String
+  fulfillment String
+  country     String   @default("US")
+  state       String   @default("")
+  county      String   @default("")
+  city        String   @default("")
+  sellerNote  String   @default("")
+  status      String   @default("draft")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  photos   MarketplaceListingPhoto[]
+  saves    MarketplaceSave[]
+  offers   MarketplaceOffer[]
+  reports  MarketplaceReport[]
+  messages MarketplaceMessage[]
+
+  @@index([status, createdAt])
+  @@index([category])
+  @@index([country, city])
+  @@index([county])
+  @@index([sellerId])
+  @@map("marketplace_listings")
+}
+
+model MarketplaceListingPhoto {
+  id           String   @id @default(cuid())
+  listingId    String
+  listing      MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  mimeType     String   @default("image/jpeg")
+  filePath     String
+  sortOrder    Int      @default(0)
+  isCover      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([listingId, sortOrder])
+  @@map("marketplace_listing_photos")
+}
+
+model MarketplaceSave {
+  id        String   @id @default(cuid())
+  userId    String
+  listingId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, listingId])
+  @@index([userId, createdAt])
+  @@map("marketplace_saves")
+}
+
+model MarketplaceOffer {
+  id          String   @id @default(cuid())
+  listingId   String
+  buyerId     String
+  listing     MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyer       User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  amountCents Int
+  message     String   @default("")
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([listingId, buyerId])
+  @@index([listingId, status])
+  @@map("marketplace_offers")
+}
+
+model MarketplaceReport {
+  id         String   @id @default(cuid())
+  listingId  String
+  reporterId String
+  listing    MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String
+  details    String   @default("")
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+
+  @@index([listingId, status])
+  @@map("marketplace_reports")
+}
+
+model MarketplaceMessage {
+  id          String   @id @default(cuid())
+  listingId   String
+  senderId    String
+  recipientId String
+  listing     MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  sender      User     @relation("MarketplaceMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User     @relation("MarketplaceMessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@index([listingId, createdAt])
+  @@map("marketplace_messages")
 }

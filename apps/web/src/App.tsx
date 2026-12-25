@@ -20,6 +20,11 @@ import { FavoritesPage } from "./pages/FavoritesPage";
 import { JobBoardPage } from "./pages/JobBoardPage";
 import { DatingPage, DatingProfilePage } from "./pages/DatingPage";
 import { useParams } from "react-router-dom";
+import { MarketplacePage } from "./pages/MarketplacePage";
+import { MarketplaceSellPage } from "./pages/MarketplaceSellPage";
+import { MarketplaceDetailPage } from "./pages/MarketplaceDetailPage";
+import { MarketplaceMinePage } from "./pages/MarketplaceMinePage";
+import { MarketplaceSavedPage } from "./pages/MarketplaceSavedPage";
 
 function DatingProfileRoute() {
   const { userId } = useParams();
@@ -40,6 +45,11 @@ export default function App() {
         <Route path="/jobs" element={<Navigate to="/" replace />} />
         <Route path="/post" element={<Navigate to="/custom-requests/new" replace />} />
         <Route path="/job-board" element={<JobBoardPage />} />
+        <Route path="/marketplace" element={<MarketplacePage />} />
+        <Route path="/marketplace/sell" element={<MarketplaceSellPage />} />
+        <Route path="/marketplace/mine" element={<MarketplaceMinePage />} />
+        <Route path="/marketplace/saved" element={<MarketplaceSavedPage />} />
+        <Route path="/marketplace/:id" element={<MarketplaceDetailPage />} />
         <Route path="/custom-requests" element={<CustomRequestsPage />} />
         <Route path="/custom-requests/new" element={<CustomRequestFormPage />} />
         <Route path="/custom-requests/:id/edit" element={<CustomRequestFormPage />} />

@@ -50,6 +50,7 @@ export function Layout() {
             Categories{alertCount > 0 ? <span className="badge warn" style={{ marginLeft: 6 }}>{alertCount}</span> : null}
           </NavLink>
           <NavLink to="/dating" className="nav-dating-text">Dating</NavLink>
+          <NavLink to="/marketplace">Marketplace</NavLink>
           <NavLink to="/job-board">
             Job Board{jobAlertCount > 0 ? <span className="badge warn" style={{ marginLeft: 6 }}>{jobAlertCount}</span> : null}
           </NavLink>
@@ -93,7 +94,7 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className={location.pathname.startsWith("/dating") || location.pathname === "/categories/dating" ? "footer dating-footer" : "footer"}>
-        Bunny · {priceUsdWithTax} membership · Local jobs, helpers, and Dating
+        Bunny · Need someone? · {priceUsdWithTax} membership
         <div>
           <Link to="/terms">Terms</Link>
           <Link to="/guidelines">Guidelines</Link>

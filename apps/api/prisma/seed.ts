@@ -109,6 +109,12 @@ async function main() {
     return;
   }
   await prisma.authToken.deleteMany();
+  await prisma.marketplaceMessage.deleteMany();
+  await prisma.marketplaceReport.deleteMany();
+  await prisma.marketplaceOffer.deleteMany();
+  await prisma.marketplaceSave.deleteMany();
+  await prisma.marketplaceListingPhoto.deleteMany();
+  await prisma.marketplaceListing.deleteMany();
   await prisma.review.deleteMany();
   await prisma.message.deleteMany();
   await prisma.jobPhoto.deleteMany();
@@ -1064,6 +1070,76 @@ async function main() {
           filePath,
           sortOrder: index,
           isPrimary: index === 0,
+        },
+      });
+    }
+  }
+
+  const marketplaceSeeds = [
+    {
+      sellerId: jordan.id,
+      title: "Oak dining table with 6 chairs",
+      description: "Solid oak dining set in good condition. Small wear on one chair leg. Pickup in Austin.",
+      priceCents: 22000,
+      category: "Furniture",
+      condition: "good",
+      county: "Travis",
+      city: "Austin",
+      rgb: [196, 149, 106] as [number, number, number],
+    },
+    {
+      sellerId: maya.id,
+      title: "Mirrorless camera kit",
+      description: "Camera body, 35mm lens, and bag. Lightly used, includes original strap.",
+      priceCents: 48000,
+      category: "Electronics",
+      condition: "like_new",
+      county: "Travis",
+      city: "Austin",
+      rgb: [80, 90, 110] as [number, number, number],
+    },
+    {
+      sellerId: jordan.id,
+      title: "Kids bike, free pickup",
+      description: "Kids bike ready for a new rider. Free stuff, pickup only this weekend.",
+      priceCents: 0,
+      category: "Free Stuff",
+      condition: "fair",
+      county: "Travis",
+      city: "Austin",
+      rgb: [225, 29, 116] as [number, number, number],
+    },
+  ];
+
+  for (const item of marketplaceSeeds) {
+    const listing = await prisma.marketplaceListing.create({
+      data: {
+        sellerId: item.sellerId,
+        title: item.title,
+        description: item.description,
+        priceCents: item.priceCents,
+        negotiable: item.priceCents > 0,
+        category: item.category,
+        condition: item.condition,
+        fulfillment: "pickup",
+        country: "US",
+        state: "TX",
+        county: item.county,
+        city: item.city,
+        status: "active",
+      },
+    });
+    for (let index = 0; index < 3; index += 1) {
+      const buffer = solidPng(640, 420, item.rgb);
+      const filePath = await storePhotoObject({ jobId: `market-${listing.id}`, mimeType: "image/png", buffer });
+      await prisma.marketplaceListingPhoto.create({
+        data: {
+          listingId: listing.id,
+          uploadedById: item.sellerId,
+          mimeType: "image/png",
+          filePath,
+          sortOrder: index,
+          isCover: index === 0,
         },
       });
     }

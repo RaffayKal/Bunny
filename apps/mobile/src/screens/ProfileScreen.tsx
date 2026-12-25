@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_POLICY_NOTE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
+import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, MARKETPLACE_POLICY_NOTE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, findAdvertisingSpam, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ContactInfoWarning } from "./ContactInfoWarning";
@@ -149,7 +149,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
       <Pressable
         style={ui.btn}
         onPress={async () => {
-          const blocked = contactInfoError(name, bio, serviceExperience) || datingContactInfoError(bio);
+          const blocked = contactInfoError(name, bio, serviceExperience) || (findAdvertisingSpam(bio).blocked ? MARKETPLACE_CONTENT_BLOCKED_MESSAGE : "") || datingContactInfoError(bio);
           if (blocked) {
             setError(blocked);
             return;
