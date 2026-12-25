@@ -7,6 +7,7 @@ type AuthState = {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (payload: { email: string; password: string; name: string; country?: string; city?: string; postalCode?: string; agreedToTerms?: boolean }) => Promise<void>;
+  applySession: (token: string, user: SessionUser) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   setUser: (user: SessionUser | null) => void;
@@ -49,6 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout: async () => {
         await setToken(null);
         setUser(null);
+      },
+      applySession: async (token, nextUser) => {
+        await setToken(token);
+        setUser(nextUser);
       },
       login: async (email, password) => {
         const data = await api<{ token: string; user: SessionUser }>("/api/auth/signin", {

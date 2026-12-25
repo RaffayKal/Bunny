@@ -3,9 +3,10 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, AppState, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, Text, View } from "react-native";
 import { AuthProvider, useAuth } from "./src/lib/auth";
 import { api } from "./src/lib/api";
+import type { SessionUser } from "@bunny/shared";
 import { colors } from "./src/theme";
 import { JobsScreen } from "./src/screens/JobsScreen";
 import { CategoryScreen } from "./src/screens/CategoryScreen";
@@ -66,8 +67,29 @@ function Tabs() {
 }
 
 function Root() {
-  const { loading } = useAuth();
+  const { loading, applySession } = useAuth();
   const [banner, setBanner] = useState("");
+
+  useEffect(() => {
+    async function handleUrl(url: string | null | undefined) {
+      if (!url) return;
+      try {
+        const parsed = new URL(url);
+        const code = parsed.searchParams.get("code");
+        if (!code || !url.includes("oauth/callback")) return;
+        const data = await api<{ token: string; user: SessionUser }>("/api/auth/oauth/exchange", {
+          method: "POST",
+          body: JSON.stringify({ code }),
+        });
+        await applySession(data.token, data.user);
+      } catch {
+        // The sign-in screen shows provider errors after the browser returns.
+      }
+    }
+    void Linking.getInitialURL().then((url) => void handleUrl(url));
+    const sub = Linking.addEventListener("url", ({ url }) => void handleUrl(url));
+    return () => sub.remove();
+  }, [applySession]);
 
   useEffect(() => {
     const refresh = () => {

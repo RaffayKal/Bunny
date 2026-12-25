@@ -12,6 +12,7 @@ const EXACT_TITLES: Record<string, string> = {
   "/custom-requests/new": "Post a Custom Job — Bunny",
   "/login": "Sign In — Bunny",
   "/signup": "Sign Up — Bunny",
+  "/oauth/callback": "Signing In — Bunny",
   "/forgot-password": "Forgot Password — Bunny",
   "/reset-password": "Reset Password — Bunny",
   "/verify-email": "Verify Email — Bunny",

@@ -10,7 +10,11 @@ export function createRawToken() {
   return crypto.randomBytes(32).toString("hex");
 }
 
-export async function issueAuthToken(userId: string, type: "email_verify" | "password_reset", hours = 24) {
+export async function issueAuthToken(
+  userId: string,
+  type: "email_verify" | "password_reset" | "oauth_exchange",
+  hours = 24,
+) {
   await prisma.authToken.updateMany({
     where: { userId, type, usedAt: null },
     data: { usedAt: new Date() },
@@ -27,7 +31,10 @@ export async function issueAuthToken(userId: string, type: "email_verify" | "pas
   return token;
 }
 
-export async function consumeAuthToken(token: string, type: "email_verify" | "password_reset") {
+export async function consumeAuthToken(
+  token: string,
+  type: "email_verify" | "password_reset" | "oauth_exchange",
+) {
   const row = await prisma.authToken.findFirst({
     where: { tokenHash: hashToken(token), type },
     include: { user: true },

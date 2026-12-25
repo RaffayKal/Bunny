@@ -96,6 +96,35 @@ model User {
   marketplaceReports  MarketplaceReport[]
   marketplaceMessagesSent MarketplaceMessage[] @relation("MarketplaceMessageSender")
   marketplaceMessagesGot  MarketplaceMessage[] @relation("MarketplaceMessageRecipient")
+  socialAccounts     SocialAccount[]
+}
+
+model SocialAccount {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       String
+  providerUserId String
+  email          String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model OAuthState {
+  id            String   @id
+  provider      String
+  codeVerifier  String   @default("")
+  redirectPath  String   @default("/")
+  webOrigin     String   @default("")
+  mode          String   @default("signin")
+  agreedToTerms Boolean  @default(false)
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 model AuthToken {

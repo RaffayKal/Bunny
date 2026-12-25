@@ -13,8 +13,11 @@ import { consumeAuthToken, issueAuthToken } from "../lib/tokens.js";
 import { toSessionUser } from "../lib/users.js";
 import { requireAuth, requireAuthAllowSuspended, signToken, type AuthedRequest } from "../middleware/auth.js";
 import { ACCOUNT_DELETE_CONFIRMATION, deleteUserAccount } from "../lib/accountDeletion.js";
+import { oauthRouter } from "./oauth.js";
+import { isPlaceholderOAuthEmail, userHasSocialAccount } from "../lib/oauth.js";
 
 export const authRouter = Router();
+authRouter.use(oauthRouter);
 
 const signupSchema = z.object({
   email: z.string().email(),
@@ -193,15 +196,18 @@ authRouter.post(
     const user = (req as AuthedRequest).user;
     const body = z
       .object({
-        password: z.string().min(1),
+        password: z.string().optional(),
         confirmation: z.string().optional(),
       })
       .parse(req.body);
     if (body.confirmation !== ACCOUNT_DELETE_CONFIRMATION) {
       throw new HttpError(400, "Type DELETE to confirm account deletion", "DELETE_CONFIRMATION_REQUIRED");
     }
-    if (!(await bcrypt.compare(body.password, user.passwordHash))) {
-      throw new HttpError(401, "Email or password is incorrect");
+    const socialOnly = isPlaceholderOAuthEmail(user.email) && (await userHasSocialAccount(user.id));
+    if (!socialOnly) {
+      if (!body.password || !(await bcrypt.compare(body.password, user.passwordHash))) {
+        throw new HttpError(401, "Email or password is incorrect");
+      }
     }
     const result = await deleteUserAccount(user);
     res.json({ ok: true, deleted: true, mode: result.mode });

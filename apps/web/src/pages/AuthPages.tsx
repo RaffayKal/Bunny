@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { consumeReturnTo, readReturnTo } from "../lib/drafts";
 import { CountrySelect } from "../components/CountrySelect";
+import { OAuthButtons } from "../components/OAuthButtons";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -13,6 +14,7 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const returnTo = params.get("returnTo") || readReturnTo();
   const showDemoAccounts = import.meta.env.DEV;
+  const oauthError = params.get("oauthError") || params.get("error") || "";
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -29,7 +31,8 @@ export function LoginPage() {
     <form className="card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
       <h1>Sign in</h1>
       {showDemoAccounts ? <p className="muted">Demo accounts use password123. Try maya@bunny.app, emma@bunny.app, naledi@bunny.app, or admin@bunny.app.</p> : null}
-      {error && <div className="error">{error}</div>}
+      {(error || oauthError) && <div className="error">{error || oauthError}</div>}
+      <OAuthButtons mode="signin" agreedToTerms redirectTo={returnTo || "/"} onError={setError} />
       <label className="field">Email<input value={email} onChange={(e) => setEmail(e.target.value)} placeholder={showDemoAccounts ? "maya@bunny.app" : "you@example.com"} autoComplete="username" /></label>
       <label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={showDemoAccounts ? "password123" : undefined} autoComplete="current-password" /></label>
       <button className="btn" type="submit">Sign in</button>
@@ -67,6 +70,12 @@ export function SignupPage() {
     <form className="card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
       <h1>Join Bunny</h1>
       {error && <div className="error">{error}</div>}
+      <OAuthButtons
+        mode="signup"
+        agreedToTerms={agreedToTerms}
+        redirectTo={returnTo ? `/membership?returnTo=${encodeURIComponent(returnTo)}` : "/membership"}
+        onError={setError}
+      />
       <label className="field">Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
       <label className="field">Email<input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
       <label className="field">Password<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>

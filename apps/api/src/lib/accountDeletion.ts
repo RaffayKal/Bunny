@@ -106,6 +106,7 @@ async function removeOpenListings(userId: string) {
   await prisma.marketplaceListing.deleteMany({ where: { sellerId: userId } });
   await prisma.savedPaymentMethod.deleteMany({ where: { userId } });
   await prisma.authToken.deleteMany({ where: { userId } });
+  await prisma.socialAccount.deleteMany({ where: { userId } });
 }
 
 async function anonymizeUser(user: User) {
@@ -268,6 +269,7 @@ export async function permanentlyDeleteUserAccount(user: User) {
   await prisma.savedPaymentMethod.deleteMany({ where: { userId: user.id } });
   await prisma.membershipPayment.deleteMany({ where: { userId: user.id } });
   await prisma.authToken.deleteMany({ where: { userId: user.id } });
+  await prisma.socialAccount.deleteMany({ where: { userId: user.id } });
   await prisma.datingAction.deleteMany({
     where: { OR: [{ fromUserId: user.id }, { toUserId: user.id }] },
   });

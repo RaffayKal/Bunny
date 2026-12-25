@@ -75,6 +75,8 @@ describe("Bunny API", () => {
     await prisma.ownerBankAccount.deleteMany();
     await prisma.adminAuditLog.deleteMany();
     await prisma.authToken.deleteMany();
+    await prisma.socialAccount.deleteMany();
+    await prisma.oAuthState.deleteMany();
     await prisma.user.deleteMany();
     await prisma.platformCategory.deleteMany();
     await prisma.appSetting.deleteMany();

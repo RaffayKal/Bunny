@@ -5,6 +5,7 @@ import { CategoryPage } from "./pages/CategoryPage";
 import { HelperPage } from "./pages/HelperPage";
 import { JobDetailPage } from "./pages/JobDetailPage";
 import { LoginPage, SignupPage } from "./pages/AuthPages";
+import { OAuthCallbackPage } from "./pages/OAuthCallbackPage";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/AccountPages";
 import { GuidelinesPage, PrivacyPage, SafetyPage, TermsPage } from "./pages/LegalPages";
 import { MembershipPage } from "./pages/MembershipPage";
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="/custom-requests/:id" element={<CustomRequestDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+        <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
