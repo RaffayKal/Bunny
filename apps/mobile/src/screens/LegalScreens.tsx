@@ -44,7 +44,7 @@ export function PrivacyScreen() {
   return (
     <ScrollView contentContainerStyle={ui.page}>
       <Text style={ui.title}>Privacy Policy</Text>
-      <Text>Bunny collects account, booking, payment, message, and photo records needed to run the marketplace. Stripe processes card and bank payments. Bunny stores masked payment metadata only. Helpers may complete Stripe Identity and an optional Checkr background check.</Text>
+      <Text>Bunny collects account, booking, payment, message, and photo records needed to run the marketplace. Stripe processes card and bank payments. Bunny stores masked payment metadata only. Helpers may complete Quick Selfie Verification with an email or phone number and a live selfie, or complete Stripe Identity, and may complete an optional Checkr background check. Selfie photos are used to complete verification and are not stored as profile photos.</Text>
       <Text>We use this information to verify email, process payments, send booking notifications, and resolve disputes. We do not sell personal information.</Text>
       <Text style={ui.h2}>Photo retention</Text>
       <Text>Completion proof and dispute photos are kept only for the minimum 180-day payment and dispute window, or longer while a dispute or legal hold is active. After that window ends and no legal hold remains, Bunny purges the photos.</Text>

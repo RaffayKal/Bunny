@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, MARKETPLACE_POLICY_NOTE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, findAdvertisingSpam, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
+import * as ImagePicker from "expo-image-picker";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ContactInfoWarning } from "./ContactInfoWarning";
@@ -53,6 +54,13 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [contactMethod, setContactMethod] = useState<"email" | "phone">("email");
+  const [contactValue, setContactValue] = useState(user?.email || "");
+  const [selfiePreview, setSelfiePreview] = useState("");
+  const [selfieBusy, setSelfieBusy] = useState(false);
+  const [stripeBusy, setStripeBusy] = useState(false);
+  const [refreshingIdentity, setRefreshingIdentity] = useState(false);
+  const [saved, setSaved] = useState("");
 
   useEffect(() => {
     void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
@@ -101,7 +109,8 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
     );
     setCustomServices((user.services || []).filter((service) => service.isCustom));
     setCustomCurrency(user.currency || "USD");
-  }, [user]);
+    setContactValue((current) => (contactMethod === "email" ? user.email || current : current));
+  }, [user, contactMethod]);
 
   if (loading) {
     return (
@@ -391,23 +400,163 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
         <Text style={ui.btnText}>{customId ? "Update custom service" : "Add custom service"}</Text>
       </Pressable>
       <Text style={ui.h2}>Identity verification</Text>
-      <Text style={ui.muted}>Complete Stripe Identity to receive a Verified badge. Local test mode simulates verification when Stripe is not configured.</Text>
+      <Text style={ui.muted}>Verify with a free, instant phone or email check plus a live selfie, or use Stripe Identity. A Verified badge appears on your profile after verification.</Text>
+      {saved ? <Text style={ui.muted}>{saved}</Text> : null}
+      {error ? <Text style={ui.error}>{error}</Text> : null}
       {user.verifiedBadge ? <Text style={ui.badge}>Verified</Text> : (
-        <Pressable
-          style={ui.btn}
-          onPress={async () => {
-            setError("");
-            try {
-              const data = await api<{ simulated: boolean; url?: string; user?: SessionUser }>("/api/verification/stripe-identity", { method: "POST" });
-              if (data.user) setUser(data.user);
-            } catch (err) {
-              setError(err instanceof Error ? err.message : "Could not start identity verification");
-            }
-          }}
-        >
-          <Text style={ui.btnText}>Verify with Stripe Identity</Text>
-        </Pressable>
+        <>
+          <Text style={ui.h2}>Quick Selfie Verification (Free & Instant)</Text>
+          <Text style={ui.muted}>Confirm an email or phone number, then take or upload a live selfie. No membership is required.</Text>
+          <View style={ui.row}>
+            <Pressable
+              style={contactMethod === "email" ? ui.btn : ui.btnSecondary}
+              onPress={() => {
+                setContactMethod("email");
+                setContactValue(user.email || "");
+              }}
+            >
+              <Text style={contactMethod === "email" ? ui.btnText : ui.btnSecondaryText}>Email</Text>
+            </Pressable>
+            <Pressable
+              style={contactMethod === "phone" ? ui.btn : ui.btnSecondary}
+              onPress={() => {
+                setContactMethod("phone");
+                setContactValue("");
+              }}
+            >
+              <Text style={contactMethod === "phone" ? ui.btnText : ui.btnSecondaryText}>Phone</Text>
+            </Pressable>
+          </View>
+          <TextInput
+            style={ui.input}
+            value={contactValue}
+            onChangeText={setContactValue}
+            placeholder={contactMethod === "email" ? "Email" : "Phone number"}
+            keyboardType={contactMethod === "email" ? "email-address" : "phone-pad"}
+            autoCapitalize="none"
+          />
+          <Pressable
+            style={ui.btnSecondary}
+            onPress={async () => {
+              setError("");
+              try {
+                const permission = await ImagePicker.requestCameraPermissionsAsync();
+                if (!permission.granted) throw new Error("Camera permission is required for a live selfie");
+                const result = await ImagePicker.launchCameraAsync({
+                  mediaTypes: ["images"],
+                  cameraType: ImagePicker.CameraType.front,
+                  quality: 0.6,
+                  base64: true,
+                });
+                const asset = result.canceled ? null : result.assets[0];
+                if (!asset?.base64) return;
+                setSelfiePreview(`data:${asset.mimeType || "image/jpeg"};base64,${asset.base64}`);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not capture a selfie");
+              }
+            }}
+          >
+            <Text style={ui.btnSecondaryText}>Take live selfie</Text>
+          </Pressable>
+          <Pressable
+            style={ui.btnSecondary}
+            onPress={async () => {
+              setError("");
+              try {
+                const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                if (!permission.granted) throw new Error("Photo library permission is required");
+                const result = await ImagePicker.launchImageLibraryAsync({
+                  mediaTypes: ["images"],
+                  quality: 0.6,
+                  base64: true,
+                });
+                const asset = result.canceled ? null : result.assets[0];
+                if (!asset?.base64) return;
+                setSelfiePreview(`data:${asset.mimeType || "image/jpeg"};base64,${asset.base64}`);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not read that selfie photo");
+              }
+            }}
+          >
+            <Text style={ui.btnSecondaryText}>Upload selfie photo</Text>
+          </Pressable>
+          {selfiePreview ? <Image source={{ uri: selfiePreview }} style={{ width: 128, height: 128, borderRadius: 16 }} /> : null}
+          <Pressable
+            style={ui.btn}
+            disabled={selfieBusy}
+            onPress={async () => {
+              setError("");
+              setSaved("");
+              if (!selfiePreview) {
+                setError("Take or upload a live selfie to verify");
+                return;
+              }
+              setSelfieBusy(true);
+              try {
+                const data = await api<{ verified: boolean; method: string; user: SessionUser }>("/api/verification/selfie", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    contactMethod,
+                    contactValue,
+                    selfieDataUrl: selfiePreview,
+                  }),
+                });
+                setUser(data.user);
+                setSaved("Identity verified");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not complete selfie verification");
+              } finally {
+                setSelfieBusy(false);
+              }
+            }}
+          >
+            <Text style={ui.btnText}>{selfieBusy ? "Verifying…" : "Verify identity now"}</Text>
+          </Pressable>
+          <Text style={ui.h2}>Verify with Stripe Identity</Text>
+          <Text style={ui.muted}>Use Stripe Identity as an alternative document check.</Text>
+          <Pressable
+            style={ui.btnSecondary}
+            disabled={stripeBusy}
+            onPress={async () => {
+              setError("");
+              setSaved("");
+              setStripeBusy(true);
+              try {
+                const data = await api<{ simulated: boolean; url?: string; user?: SessionUser }>("/api/verification/stripe-identity", { method: "POST" });
+                if (data.url) await Linking.openURL(data.url);
+                if (data.user) setUser(data.user);
+                if (!data.url) setSaved("Identity verification started");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not start identity verification");
+              } finally {
+                setStripeBusy(false);
+              }
+            }}
+          >
+            <Text style={ui.btnSecondaryText}>{stripeBusy ? "Starting Stripe Identity…" : "Verify with Stripe Identity"}</Text>
+          </Pressable>
+        </>
       )}
+      <Pressable
+        style={ui.btnSecondary}
+        disabled={refreshingIdentity}
+        onPress={async () => {
+          setError("");
+          setSaved("");
+          setRefreshingIdentity(true);
+          try {
+            const data = await api<{ user: SessionUser }>("/api/verification/stripe-identity/sync", { method: "POST" });
+            setUser(data.user);
+            setSaved(data.user.verifiedBadge ? "Verification status refreshed" : "Verification is not complete yet");
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Could not refresh verification status");
+          } finally {
+            setRefreshingIdentity(false);
+          }
+        }}
+      >
+        <Text style={ui.btnSecondaryText}>{refreshingIdentity ? "Refreshing…" : "Refresh verification status"}</Text>
+      </Pressable>
       {user.offerServices ? (
         <>
           <Text style={ui.h2}>Background check</Text>
