@@ -35,6 +35,31 @@ export function assertNoRawBankNumbers(body: Record<string, unknown> | undefined
   }
 }
 
+export function assertNoRawCardNumbers(body: Record<string, unknown> | undefined) {
+  if (!body) return;
+  const banned = [
+    "cardNumber",
+    "fullCardNumber",
+    "pan",
+    "number",
+    "cvc",
+    "cvv",
+    "expiry",
+    "expMonth",
+    "expYear",
+    "expiration",
+  ];
+  for (const key of banned) {
+    if (key in body && body[key]) {
+      throw new Error("RAW_CARD_NUMBERS");
+    }
+  }
+  const last4 = typeof body.last4 === "string" ? body.last4.replace(/\s+/g, "") : "";
+  if (last4 && !/^\d{4}$/.test(last4)) {
+    throw new Error("RAW_CARD_NUMBERS");
+  }
+}
+
 export function normalizeCashtag(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return "";

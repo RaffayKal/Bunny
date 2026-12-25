@@ -4,14 +4,85 @@ import { bankRailForCountry, stripeBankMethodForCountry } from "@bunny/shared";
 import { prisma } from "../db.js";
 import { env, stripeEnabled } from "../env.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
-import { assertNoRawBankNumbers, demoBankToken, normalizeCashtag } from "../lib/ids.js";
-import { serializePaymentMethod } from "../lib/methods.js";
+import { assertNoRawBankNumbers, assertNoRawCardNumbers, demoBankToken, normalizeCashtag } from "../lib/ids.js";
+import { ensureDefaultPaymentMethod, saveStripePaymentMethod, serializePaymentMethod } from "../lib/methods.js";
 import { releaseHeldPaymentsForWorker, serializeJobPayment } from "../lib/payments.js";
-import { getStripe, stripeConnectError } from "../lib/stripe.js";
+import { getStripe, stripeConnectError, stripeSetupError } from "../lib/stripe.js";
 import { toSessionUser } from "../lib/users.js";
 import { requireAuth, requireMember, type AuthedRequest } from "../middleware/auth.js";
 
 export const paymentsRouter = Router();
+
+type SetupMethodType = "card" | "cashapp" | "us_bank_account" | "bacs_debit" | "sepa_debit" | "acss_debit";
+
+const SETUP_MODE_TYPES = new Set<SetupMethodType>([
+  "card",
+  "cashapp",
+  "us_bank_account",
+  "bacs_debit",
+  "sepa_debit",
+  "acss_debit",
+]);
+
+function setupCurrency(user: { currency?: string | null }) {
+  return (user.currency || "usd").toLowerCase();
+}
+
+function validSetupMethodTypes(types: string[]): SetupMethodType[] {
+  const filtered = types.filter((type): type is SetupMethodType => SETUP_MODE_TYPES.has(type as SetupMethodType));
+  return filtered.length ? Array.from(new Set(filtered)) : ["card"];
+}
+
+async function ensureStripeCustomer(user: AuthedRequest["user"]) {
+  const stripe = getStripe();
+  if (!stripe) throw new HttpError(400, "Stripe is not configured");
+  if (user.stripeCustomerId) return { stripe, customerId: user.stripeCustomerId };
+  const customer = await stripe.customers.create({
+    email: user.email,
+    name: user.name,
+    metadata: { userId: user.id },
+  });
+  await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId: customer.id } });
+  return { stripe, customerId: customer.id };
+}
+
+async function createSetupCheckoutSession(opts: {
+  user: AuthedRequest["user"];
+  methodTypes: string[];
+  metadata?: Record<string, string>;
+  bankMethod?: string;
+}) {
+  const { stripe, customerId } = await ensureStripeCustomer(opts.user);
+  const methodTypes = validSetupMethodTypes(opts.methodTypes);
+  const currency = setupCurrency(opts.user);
+  const createSession = (types: SetupMethodType[]) =>
+    stripe.checkout.sessions.create({
+      mode: "setup",
+      customer: customerId,
+      currency,
+      payment_method_types: types,
+      payment_method_options:
+        opts.bankMethod === "us_bank_account" || types.includes("us_bank_account")
+          ? { us_bank_account: { financial_connections: { permissions: ["payment_method"] } } }
+          : undefined,
+      success_url: `${env.appUrl}/wallet?setup=success`,
+      cancel_url: `${env.appUrl}/wallet?setup=cancel`,
+      metadata: { userId: opts.user.id, ...(opts.metadata || {}) },
+    });
+
+  try {
+    return await createSession(methodTypes);
+  } catch (err) {
+    if (methodTypes.includes("cashapp")) {
+      try {
+        return await createSession(methodTypes.filter((type) => type !== "cashapp"));
+      } catch (retryErr) {
+        throw stripeSetupError(retryErr);
+      }
+    }
+    throw stripeSetupError(err);
+  }
+}
 
 paymentsRouter.get(
   "/methods",
@@ -103,73 +174,74 @@ paymentsRouter.post(
 paymentsRouter.post(
   "/methods/setup",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
-    const stripe = getStripe();
-    if (!stripe) throw new HttpError(400, "Stripe is not configured");
     const user = (req as AuthedRequest).user;
-    let customerId = user.stripeCustomerId;
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: user.email,
-        name: user.name,
-        metadata: { userId: user.id },
+    try {
+      const bankMethod = stripeBankMethodForCountry(user.country);
+      const methodTypes = Array.from(
+        new Set(["card", ...(user.country === "US" ? ["cashapp", "us_bank_account"] : [bankMethod])]),
+      );
+      const session = await createSetupCheckoutSession({
+        user,
+        methodTypes,
+        bankMethod: user.country === "US" ? "us_bank_account" : bankMethod,
       });
-      customerId = customer.id;
-      await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId: customerId } });
+      res.json({ url: session.url });
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw stripeSetupError(err);
     }
-    const bankMethod = stripeBankMethodForCountry(user.country);
-    const methodTypes = Array.from(
-      new Set(["card", ...(user.country === "US" ? ["cashapp", "us_bank_account"] : [bankMethod])]),
-    ) as Array<"card" | "cashapp" | "us_bank_account" | "bacs_debit" | "sepa_debit" | "acss_debit">;
-    const session = await stripe.checkout.sessions.create({
-      mode: "setup",
-      customer: customerId,
-      payment_method_types: methodTypes,
-      payment_method_options:
-        user.country === "US"
-          ? { us_bank_account: { financial_connections: { permissions: ["payment_method"] } } }
-          : undefined,
-      success_url: `${env.appUrl}/wallet?setup=success`,
-      cancel_url: `${env.appUrl}/wallet?setup=cancel`,
-      metadata: { userId: user.id },
-    });
-    res.json({ url: session.url });
   }),
 );
 
 paymentsRouter.post(
   "/methods/bank/setup",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    try {
+      const bankMethod = stripeBankMethodForCountry(user.country);
+      const session = await createSetupCheckoutSession({
+        user,
+        methodTypes: [bankMethod === "card" ? "card" : bankMethod],
+        metadata: { purpose: "bank_link" },
+        bankMethod,
+      });
+      res.json({ url: session.url });
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw stripeSetupError(err);
+    }
+  }),
+);
+
+paymentsRouter.post(
+  "/methods/sync",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
     const stripe = getStripe();
     if (!stripe) throw new HttpError(400, "Stripe is not configured");
-    const user = (req as AuthedRequest).user;
-    let customerId = user.stripeCustomerId;
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: user.email,
-        name: user.name,
-        metadata: { userId: user.id },
-      });
-      customerId = customer.id;
-      await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId: customerId } });
+    if (user.stripeCustomerId) {
+      try {
+        const listed = await stripe.paymentMethods.list({
+          customer: user.stripeCustomerId,
+          limit: 100,
+        });
+        for (const pm of listed.data) {
+          await saveStripePaymentMethod(user.id, pm, { makeDefault: false });
+        }
+        await ensureDefaultPaymentMethod(user.id);
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        throw stripeSetupError(err);
+      }
     }
-    const bankMethod = stripeBankMethodForCountry(user.country);
-    const session = await stripe.checkout.sessions.create({
-      mode: "setup",
-      customer: customerId,
-      payment_method_types: [bankMethod === "card" ? "card" : bankMethod],
-      payment_method_options:
-        bankMethod === "us_bank_account"
-          ? { us_bank_account: { financial_connections: { permissions: ["payment_method"] } } }
-          : undefined,
-      success_url: `${env.appUrl}/wallet?setup=success`,
-      cancel_url: `${env.appUrl}/wallet?setup=cancel`,
-      metadata: { userId: user.id, purpose: "bank_link" },
+    const methods = await prisma.savedPaymentMethod.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
     });
-    res.json({ url: session.url });
+    res.json({ methods: methods.map(serializePaymentMethod) });
   }),
 );
 
@@ -241,6 +313,72 @@ paymentsRouter.get(
       orderBy: { createdAt: "desc" },
     });
     res.json({ receipts: payments.map(serializeJobPayment) });
+  }),
+);
+
+paymentsRouter.post(
+  "/payouts/method",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    try {
+      assertNoRawBankNumbers(req.body);
+      assertNoRawCardNumbers(req.body);
+    } catch {
+      throw new HttpError(400, "Enter only display details such as bank or card name and last 4 digits");
+    }
+    const body = z
+      .discriminatedUnion("methodType", [
+        z.object({
+          methodType: z.literal("bank"),
+          bankName: z.string().min(2).max(80),
+          accountType: z.enum(["checking", "savings"]),
+          last4: z.string().regex(/^\d{4}$/, "Last 4 digits must be exactly 4 numbers"),
+          country: z.string().length(2).optional(),
+          rail: z.enum(["ach", "sort_code", "sepa", "eft", "other"]).optional(),
+          cashtag: z.string().optional(),
+        }),
+        z.object({
+          methodType: z.literal("card"),
+          cardBrand: z.string().min(2).max(40),
+          last4: z.string().regex(/^\d{4}$/, "Last 4 digits must be exactly 4 numbers"),
+          country: z.string().length(2).optional(),
+          cashtag: z.string().optional(),
+        }),
+      ])
+      .parse(req.body);
+    const current = (req as AuthedRequest).user;
+    const country = (body.country || current.country || "US").toUpperCase();
+    const cashtag =
+      country === "US" && body.cashtag ? normalizeCashtag(body.cashtag) : body.cashtag ? normalizeCashtag(body.cashtag) : current.payoutCashtag;
+    const user = await prisma.user.update({
+      where: { id: current.id },
+      data:
+        body.methodType === "bank"
+          ? {
+              payoutAccountStatus: "active",
+              payoutBankName: body.bankName.trim(),
+              payoutAccountType: body.accountType,
+              payoutLast4: body.last4,
+              payoutCountry: country,
+              payoutRail: body.rail || bankRailForCountry(country),
+              payoutBankNickname: `${body.bankName.trim()} ${body.rail || bankRailForCountry(country)}`,
+              payoutBankToken: demoBankToken(),
+              payoutCashtag: cashtag,
+            }
+          : {
+              payoutAccountStatus: "active",
+              payoutBankName: body.cardBrand.trim(),
+              payoutAccountType: "debit",
+              payoutLast4: body.last4,
+              payoutCountry: country,
+              payoutRail: "card",
+              payoutBankNickname: `${body.cardBrand.trim()} debit`,
+              payoutBankToken: demoBankToken(),
+              payoutCashtag: cashtag,
+            },
+    });
+    await releaseHeldPaymentsForWorker(user.id);
+    res.json({ user: await toSessionUser(user) });
   }),
 );
 

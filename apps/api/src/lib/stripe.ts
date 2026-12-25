@@ -18,6 +18,20 @@ export function setStripeForTests(next: Stripe | null | undefined) {
   testClient = next;
 }
 
+export function stripeErrorMessage(err: unknown) {
+  const stripeErr = err as { message?: string; raw?: { message?: string } };
+  return String(stripeErr?.message || stripeErr?.raw?.message || "").trim();
+}
+
+export function stripeSetupError(err: unknown) {
+  if (err instanceof HttpError) return err;
+  const message = stripeErrorMessage(err);
+  if (message) {
+    return new HttpError(400, message, "STRIPE_SETUP_ERROR");
+  }
+  return new HttpError(400, "Could not save that payment method with Stripe. Please try again.", "STRIPE_SETUP_ERROR");
+}
+
 export function stripeConnectError(err: unknown) {
   const stripeErr = err as { type?: string; code?: string; message?: string; raw?: { message?: string } };
   const message = String(stripeErr?.message || stripeErr?.raw?.message || "").trim();
