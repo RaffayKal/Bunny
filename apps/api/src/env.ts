@@ -50,7 +50,10 @@ export const env = {
     return process.env.APP_URL || "http://localhost:5173";
   },
   get apiUrl() {
-    return process.env.API_URL || "http://localhost:4000";
+    return process.env.API_PUBLIC_URL || process.env.API_URL || "http://localhost:4000";
+  },
+  get webUrl() {
+    return process.env.WEB_PUBLIC_URL || process.env.APP_URL || "http://localhost:5173";
   },
   get databaseUrl() {
     return process.env.DATABASE_URL || "file:./dev.db";
@@ -144,6 +147,36 @@ export const env = {
   },
   get xaiApiKey() {
     return readEnv("XAI_API_KEY");
+  },
+  get googleClientId() {
+    return readEnv("GOOGLE_CLIENT_ID");
+  },
+  get googleClientSecret() {
+    return readEnv("GOOGLE_CLIENT_SECRET");
+  },
+  get xClientId() {
+    return readEnv("X_CLIENT_ID");
+  },
+  get xClientSecret() {
+    return readEnv("X_CLIENT_SECRET");
+  },
+  get facebookClientId() {
+    return readEnv("FACEBOOK_CLIENT_ID");
+  },
+  get facebookClientSecret() {
+    return readEnv("FACEBOOK_CLIENT_SECRET");
+  },
+  get redditClientId() {
+    return readEnv("REDDIT_CLIENT_ID");
+  },
+  get redditClientSecret() {
+    return readEnv("REDDIT_CLIENT_SECRET");
+  },
+  get githubClientId() {
+    return readEnv("GITHUB_CLIENT_ID");
+  },
+  get githubClientSecret() {
+    return readEnv("GITHUB_CLIENT_SECRET");
   },
   // Underground / stealth helper flags. Not exposed on public status or marketing surfaces.
   get bunnyAiProjectType() {

@@ -29,6 +29,7 @@ npx wrangler d1 migrations apply bunny-db --remote
 - `migrations/0004_hire_interest.sql` — free-account hire-interest and availability alerts
 - `migrations/0005_dating.sql` — Dating profiles, SFW photos, likes/passes, intro notes, blocks, and safety reports
 - `migrations/0006_buy_sell_marketplace.sql` — Buy & Sell Marketplace listings, photos, saves, offers, reports, and messages
+- `migrations/0007_oauth_social_accounts.sql` — linked Google, X, Facebook, Reddit, and GitHub accounts plus short-lived OAuth state
 
 ## 3. Worker API (`bunny-api`)
 
@@ -54,6 +55,31 @@ npx wrangler secret put RESEND_API_KEY
 ```
 
 Optional secrets: `STRIPE_PUBLISHABLE_KEY`, `STRIPE_CONNECT_CLIENT_ID`, `REVENUECAT_API_KEY`, `STORE_BILLING_WEBHOOK_SECRET`, `CHECKR_API_KEY`, `CHECKR_WEBHOOK_SECRET`.
+
+Social sign-in secrets, set only for the providers you enable:
+
+```bash
+npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+npx wrangler secret put X_CLIENT_ID
+npx wrangler secret put X_CLIENT_SECRET
+npx wrangler secret put FACEBOOK_CLIENT_ID
+npx wrangler secret put FACEBOOK_CLIENT_SECRET
+npx wrangler secret put REDDIT_CLIENT_ID
+npx wrangler secret put REDDIT_CLIENT_SECRET
+npx wrangler secret put GITHUB_CLIENT_ID
+npx wrangler secret put GITHUB_CLIENT_SECRET
+```
+
+Authorized OAuth callback URLs:
+
+- `https://api.playbunny.app/api/auth/oauth/google/callback`
+- `https://api.playbunny.app/api/auth/oauth/x/callback`
+- `https://api.playbunny.app/api/auth/oauth/facebook/callback`
+- `https://api.playbunny.app/api/auth/oauth/reddit/callback`
+- `https://api.playbunny.app/api/auth/oauth/github/callback`
+
+Start URLs are `/api/auth/oauth/{google|x|facebook|reddit|github}/start`. Unconfigured providers stay unavailable and never return a 500.
 
 Build the Worker bundle without deploying:
 

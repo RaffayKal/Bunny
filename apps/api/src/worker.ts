@@ -30,6 +30,18 @@ declare global {
     GROQ_API_KEY?: string;
     OPENROUTER_API_KEY?: string;
     XAI_API_KEY?: string;
+    GOOGLE_CLIENT_ID?: string;
+    GOOGLE_CLIENT_SECRET?: string;
+    X_CLIENT_ID?: string;
+    X_CLIENT_SECRET?: string;
+    FACEBOOK_CLIENT_ID?: string;
+    FACEBOOK_CLIENT_SECRET?: string;
+    REDDIT_CLIENT_ID?: string;
+    REDDIT_CLIENT_SECRET?: string;
+    GITHUB_CLIENT_ID?: string;
+    GITHUB_CLIENT_SECRET?: string;
+    API_PUBLIC_URL?: string;
+    WEB_PUBLIC_URL?: string;
     BUNNY_AI_PROJECT_TYPE?: string;
     BUNNY_AI_STEALTH?: string;
     ALLOWED_ORIGINS?: string;
