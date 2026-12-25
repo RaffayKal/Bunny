@@ -306,6 +306,7 @@ export function AdminPage() {
             </select>
             <button className="btn" type="submit">Filter</button>
           </form>
+          <div className="table-wrap">
           <table className="table">
             <thead><tr><th>User</th><th>Location</th><th>Membership</th><th>Reliability</th><th>Status</th></tr></thead>
             <tbody>
@@ -320,6 +321,7 @@ export function AdminPage() {
               ))}
             </tbody>
           </table>
+          </div>
           <div className="row">
             <button className="btn secondary" disabled={userPage <= 1} onClick={() => setUserPage(userPage - 1)}>Previous</button>
             <span className="muted">Page {userPage} · {userTotal} users</span>

@@ -1,13 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, NO_MINIMUM_HOURS_NOTE, contactInfoError, currencyForCountry, formatMoney, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
+import { clearDraft, loadDraft } from "../lib/drafts";
 
 export function ProfilePage() {
-  const { user, loading, setUser } = useAuth();
+  const { user, loading, setUser, logout } = useAuth();
+  const navigate = useNavigate();
+  const { items: alerts } = useAvailabilityAlerts();
   const [form, setForm] = useState({
     name: user?.name || "",
     country: user?.country || "US",
@@ -46,9 +50,32 @@ export function ProfilePage() {
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
   const [catalog, setCatalog] = useState<CategorySummary[]>([]);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+  }, []);
+
+  useEffect(() => {
+    const applyDraft = () => {
+      const draft = loadDraft<{ title: string; description: string; rateAmount: number; categoryGroup: string }>("bunny_custom_service_draft");
+      if (!draft) return;
+      setCustomForm((current) => ({
+        ...current,
+        id: "",
+        title: draft.title,
+        description: draft.description,
+        rateAmount: draft.rateAmount || current.rateAmount,
+        categoryGroup: draft.categoryGroup || current.categoryGroup,
+      }));
+      clearDraft("bunny_custom_service_draft");
+    };
+    applyDraft();
+    window.addEventListener("bunny-assistant-draft", applyDraft);
+    return () => window.removeEventListener("bunny-assistant-draft", applyDraft);
   }, []);
 
   useEffect(() => {
@@ -218,6 +245,7 @@ export function ProfilePage() {
 
   return (
     <div className="stack">
+      {user ? <AvailabilityAlerts items={alerts.filter((item) => item.type !== "offer")} membershipActive={user.membershipActive} /> : null}
       <form className="card" onSubmit={onSubmit}>
         <div className="spread">
           <h1>{user.name}</h1>
@@ -505,6 +533,37 @@ export function ProfilePage() {
           <Link className="btn secondary" to="/custom-requests">Custom Requests</Link>
         </div>
       </div>
+      <form
+        className="card danger-zone"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setDeleteError("");
+          if (deleteConfirmation !== "DELETE") {
+            setDeleteError("Type DELETE to confirm account deletion");
+            return;
+          }
+          setDeleting(true);
+          try {
+            await api("/api/auth/delete-account", {
+              method: "POST",
+              body: JSON.stringify({ password: deletePassword, confirmation: deleteConfirmation }),
+            });
+            logout();
+            navigate("/?accountDeleted=1");
+          } catch (err) {
+            setDeleteError(err instanceof Error ? err.message : "Could not delete account");
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      >
+        <h2>Danger Zone — Delete Account</h2>
+        <p>Deleting your account cancels any active $0.99/mo membership, permanently removes your account and listings, and signs you out. You cannot delete an account while you have active jobs, open disputes, or unsettled Protected Payments.</p>
+        {deleteError && <div className="error">{deleteError}</div>}
+        <label className="field">Current password<input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" required /></label>
+        <label className="field">Type DELETE to confirm<input value={deleteConfirmation} onChange={(e) => setDeleteConfirmation(e.target.value)} autoComplete="off" required /></label>
+        <button className="btn danger" type="submit" disabled={deleting}>{deleting ? "Deleting…" : "Delete Account"}</button>
+      </form>
     </div>
   );
 }

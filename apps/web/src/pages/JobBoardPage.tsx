@@ -7,9 +7,11 @@ import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { contactInfoError } from "@bunny/shared";
 import { withReturnTo } from "../lib/drafts";
+import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 export function JobBoardPage() {
   const { user } = useAuth();
+  const { items: alerts } = useAvailabilityAlerts();
   const navigate = useNavigate();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
@@ -91,6 +93,7 @@ export function JobBoardPage() {
       </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
+      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} /> : null}
       <form
         className="filters"
         onSubmit={(e) => {
@@ -144,18 +147,34 @@ export function JobBoardPage() {
             </p>
             <div className="row">
               <Link className="btn secondary" to={`/custom-requests/${job.id}`}>View job</Link>
-              <button
-                className="btn"
-                type="button"
-                onClick={() => {
-                  setOfferJobId(job.id);
-                  setProposedAmount(job.budgetAmount);
-                  setMessage("");
-                  setNotice("");
-                }}
-              >
-                Offer to Help
-              </button>
+              {user && !user.membershipActive ? (
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setNotice("");
+                    void api(`/api/jobs/${job.id}/available`, { method: "POST" })
+                      .then(() => setNotice(`The hirer was notified that you are available for ${job.title}.`))
+                      .catch((err) => setError(err instanceof Error ? err.message : "Could not notify the hirer"));
+                  }}
+                >
+                  I'm available
+                </button>
+              ) : (
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => {
+                    setOfferJobId(job.id);
+                    setProposedAmount(job.budgetAmount);
+                    setMessage("");
+                    setNotice("");
+                  }}
+                >
+                  Offer to Help
+                </button>
+              )}
             </div>
             {offerJobId === job.id && (
               <form className="stack" style={{ marginTop: 12 }} onSubmit={(e) => void sendOffer(e, job)}>

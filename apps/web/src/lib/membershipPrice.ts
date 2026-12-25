@@ -38,6 +38,6 @@ export function useMembershipPrice() {
     priceUsd: formatMembershipPriceUsd(cents),
     priceUsdWithTax: formatMembershipPriceWithTax(cents),
     priceMo: priceLabel.replace("/month", "/mo"),
-    priceMoWithTax: `${priceLabel.replace("/month", "/mo")} + taxes & legal fees`,
+    priceMoWithTax: `${priceLabel.replace("/month", "/mo")} + applicable tax`,
   };
 }

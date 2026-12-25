@@ -4,14 +4,18 @@ import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, type Cat
 import { api } from "../lib/api";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { CountrySelect } from "../components/CountrySelect";
+import { useAuth } from "../lib/auth";
+import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 export function HomePage() {
+  const { user } = useAuth();
+  const { items: alerts } = useAvailabilityAlerts();
   const [categories, setCategories] = useState<CategorySummary[]>([]);
   const [customServices, setCustomServices] = useState<CustomServiceListing[]>([]);
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
-  const { priceUsdWithTax } = useMembershipPrice();
+  const { priceMoWithTax } = useMembershipPrice();
 
   async function load() {
     const params = new URLSearchParams();
@@ -39,9 +43,13 @@ export function HomePage() {
 
   return (
     <div className="stack">
+      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} /> : null}
       <section className="hero">
         <div>
-          <p className="badge gold">Worldwide helpers, {priceUsdWithTax}</p>
+          <p className="badge gold">Worldwide helpers, {priceMoWithTax}</p>
+          <p className="hero-free-posting" style={{ fontWeight: 700, fontSize: 18 }}>
+            Join and post jobs or services for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.
+          </p>
           <h1>Pick a category, then book a nearby helper.</h1>
           <p>
             Browse every kind of local help, compare rates in local currency, and book in-app from anywhere.
@@ -124,6 +132,8 @@ export function HomePage() {
                   <span style={{ fontSize: 28 }}>{category.icon}</span>
                   {category.helperCount ? (
                     <span className="badge">{category.helperCount} {category.helperCount === 1 ? "helper" : "helpers"}</span>
+                  ) : category.helperCount === 0 ? (
+                    <span className="badge">Post a request</span>
                   ) : null}
                 </div>
                 <h3 style={{ marginTop: 12 }}>{category.name}</h3>

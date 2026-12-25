@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { formatMoney, localeForCountry, locationLabel, type JobSummary, type OfferDto } from "@bunny/shared";
+import { formatMoney, localeForCountry, locationLabel, type JobSummary } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
-import { OfferInterestBanner } from "../components/OfferInterestBanner";
+import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 export function CustomRequestsPage() {
   const { user } = useAuth();
+  const { items: alerts } = useAvailabilityAlerts();
   const [requests, setRequests] = useState<JobSummary[]>([]);
   const [mine, setMine] = useState<JobSummary[]>([]);
-  const [mineOffers, setMineOffers] = useState<Record<string, OfferDto[]>>({});
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
@@ -27,14 +27,8 @@ export function CustomRequestsPage() {
     if (user) {
       const mineData = await api<{ requests: JobSummary[] }>("/api/custom-requests/mine");
       setMine(mineData.requests);
-      const withOffers = mineData.requests.filter((request) => request.status === "open" && request.offerCount > 0);
-      const details = await Promise.all(
-        withOffers.map((request) => api<{ request: JobSummary; offers: OfferDto[] }>(`/api/custom-requests/${request.id}`)),
-      );
-      setMineOffers(Object.fromEntries(details.map((detail) => [detail.request.id, detail.offers])));
     } else {
       setMine([]);
-      setMineOffers({});
     }
   }
 
@@ -52,14 +46,7 @@ export function CustomRequestsPage() {
         <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
       </div>
       {error && <div className="error">{error}</div>}
-      {user && !user.membershipActive && mine.filter((request) => request.status === "open" && request.offerCount > 0).map((request) => (
-        <OfferInterestBanner
-          key={request.id}
-          request={request}
-          offers={mineOffers[request.id] || []}
-          membershipActive={user.membershipActive}
-        />
-      ))}
+      {user ? <AvailabilityAlerts items={alerts.filter((item) => item.type === "offer")} membershipActive={user.membershipActive} /> : null}
       <form
         className="filters"
         onSubmit={(e) => {
@@ -87,6 +74,7 @@ export function CustomRequestsPage() {
                 <p className="muted">{locationLabel(request)}</p>
                 <p>{request.description.slice(0, 110)}{request.description.length > 110 ? "…" : ""}</p>
                 <span className="badge">{request.status.replace("_", " ")}</span>
+                {request.offerCount > 0 ? <span className="badge warn">{request.offerCount} {request.offerCount === 1 ? "helper available" : "helpers available"}</span> : null}
               </Link>
             ))}
           </div>

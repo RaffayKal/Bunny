@@ -1,35 +1,20 @@
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, Text } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import type { JobSummary, OfferDto } from "@bunny/shared";
+import type { JobSummary } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { OfferInterestBanner } from "./OfferInterestBanner";
+import { AvailabilityAlerts, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { ui } from "./ui";
 
 export function MyJobsScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
+  const { items: alerts } = useAvailabilityAlerts();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
-  const [openRequests, setOpenRequests] = useState<JobSummary[]>([]);
-  const [offersByRequest, setOffersByRequest] = useState<Record<string, OfferDto[]>>({});
 
   useFocusEffect(
     useCallback(() => {
       api<{ jobs: JobSummary[] }>("/api/jobs/mine").then((data) => setJobs(data.jobs)).catch(() => setJobs([]));
-      if (!user) return;
-      api<{ requests: JobSummary[] }>("/api/custom-requests/mine")
-        .then(async (data) => {
-          const pending = data.requests.filter((request) => request.status === "open" && request.offerCount > 0);
-          setOpenRequests(pending);
-          const details = await Promise.all(
-            pending.map((request) => api<{ request: JobSummary; offers: OfferDto[] }>(`/api/custom-requests/${request.id}`)),
-          );
-          setOffersByRequest(Object.fromEntries(details.map((detail) => [detail.request.id, detail.offers])));
-        })
-        .catch(() => {
-          setOpenRequests([]);
-          setOffersByRequest({});
-        });
     }, [user?.id]),
   );
 
@@ -41,17 +26,7 @@ export function MyJobsScreen({ navigation }: { navigation: any }) {
       ListHeaderComponent={
         <>
           <Text style={ui.title}>My bookings</Text>
-          {user && !user.membershipActive
-            ? openRequests.map((request) => (
-                <OfferInterestBanner
-                  key={request.id}
-                  request={request}
-                  offers={offersByRequest[request.id] || []}
-                  membershipActive={user.membershipActive}
-                  onJoin={() => navigation.navigate("Member")}
-                />
-              ))
-            : null}
+          {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
         </>
       }
       renderItem={({ item }) => (

@@ -15,7 +15,8 @@ import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { helperOffersServices } from "../lib/helpers.js";
 import { listJobBoard } from "../lib/jobBoard.js";
 import { generateCheckInPin, serializeJob } from "../lib/jobs.js";
-import { acceptOfferOnOpenJob, createOfferForOpenJob } from "../lib/offers.js";
+import { acceptOfferOnOpenJob, createOfferForOpenJob, markAvailableForOpenJob } from "../lib/offers.js";
+import { markHireInterestConverted, recordHireInterest } from "../lib/hireInterest.js";
 import { authorizeJobPayment, freezeJobPayment, refundJobPayment, releaseJobPayment, serializeJobPayment } from "../lib/payments.js";
 import { enableLegalHoldForJob, saveIncomingPhotos, serializePhoto } from "../lib/photos.js";
 import { notifyUsers } from "../lib/email.js";
@@ -24,7 +25,7 @@ import { getSignOffWindowHours, resolveLiveCategory } from "../lib/settings.js";
 import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { assertNoContactInfo, isPreHireJob } from "../lib/contactFilter.js";
 import { isMembershipActive } from "../lib/users.js";
-import { optionalAuth, requireAuth, requireMember, type AuthedRequest } from "../middleware/auth.js";
+import { optionalAuth, requireAuth, requireMember, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 
 export const jobsRouter = Router();
 export const bookingsRouter = Router();
@@ -129,8 +130,15 @@ async function createBooking(req: AuthedRequest, body: {
   await notifyUsers(
     [hirer?.email || "", helper.email],
     "New Bunny booking created",
-    `A booking was created: ${job.title}. This is a Protected Payment held until the hirer approves.`,
+    [
+      `A booking was created: ${job.title}. This is a Protected Payment held until the hirer approves.`,
+      isMembershipActive(helper)
+        ? "Open Bunny to review and accept the booking."
+        : "Activate a Bunny membership ($0.99/mo + applicable tax) to message and accept the job.",
+      "This alert does not include phone numbers, email addresses, or other contact details.",
+    ].join("\n"),
   );
+  await markHireInterestConverted(req.user.id, helper.id, category);
   return job;
 }
 
@@ -158,8 +166,8 @@ bookingsRouter.post(
   "/",
   bookingRateLimit,
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
     const body = bookingSchema.parse(req.body);
     const liveCategory = await resolveCategory(body.category);
     if (!body.serviceId && !liveCategory) {
@@ -168,8 +176,24 @@ bookingsRouter.post(
     if (body.serviceId && !liveCategory) {
       body.category = CUSTOM_CATEGORY_NAME;
     }
+    if (!isMembershipActive(user)) {
+      await recordHireInterest({
+        hirer: user,
+        helperId: body.helperId,
+        category: body.category,
+        serviceId: body.serviceId,
+        city: body.city,
+        country: body.country,
+      });
+      throw new HttpError(
+        402,
+        "The helper was notified that you want to hire them. Activate a Bunny membership ($0.99/mo + applicable tax) to message and hire.",
+        "MEMBERSHIP_REQUIRED",
+        { interestRecorded: true },
+      );
+    }
     const job = await createBooking(req as AuthedRequest, body);
-    const serialized = await serializeJob(job, (req as AuthedRequest).user.id);
+    const serialized = await serializeJob(job, user.id);
     res.status(201).json({ booking: serialized, job: serialized });
   }),
 );
@@ -255,7 +279,21 @@ jobsRouter.post(
       "";
     if (hiredHelperId) {
       if (!isMembershipActive(user)) {
-        throw new HttpError(402, "An active Bunny membership is required to hire a helper", "MEMBERSHIP_REQUIRED");
+        const bookingBody = bookingSchema.parse({ ...req.body, helperId: hiredHelperId });
+        await recordHireInterest({
+          hirer: user,
+          helperId: hiredHelperId,
+          category: bookingBody.category,
+          serviceId: bookingBody.serviceId,
+          city: bookingBody.city,
+          country: bookingBody.country,
+        });
+        throw new HttpError(
+          402,
+          "The helper was notified that you want to hire them. Activate a Bunny membership ($0.99/mo + applicable tax) to message and hire.",
+          "MEMBERSHIP_REQUIRED",
+          { interestRecorded: true },
+        );
       }
       const bookingBody = bookingSchema.parse({ ...req.body, helperId: hiredHelperId });
       const liveCategory = await resolveCategory(bookingBody.category);
@@ -308,9 +346,18 @@ jobsRouter.post(
 );
 
 jobsRouter.post(
+  "/:id/available",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const offer = await markAvailableForOpenJob(routeParam(req.params.id), (req as AuthedRequest).user);
+    res.status(201).json({ offer });
+  }),
+);
+
+jobsRouter.post(
   "/:id/offers",
   requireAuth,
-  requireMember,
+  requireMemberToCommunicate,
   asyncHandler(async (req, res) => {
     const offer = await createOfferForOpenJob(routeParam(req.params.id), (req as AuthedRequest).user, req.body);
     res.status(201).json({ offer });
@@ -320,7 +367,7 @@ jobsRouter.post(
 jobsRouter.post(
   "/:id/offers/:offerId/accept",
   requireAuth,
-  requireMember,
+  requireMemberToCommunicate,
   asyncHandler(async (req, res) => {
     res.json(
       await acceptOfferOnOpenJob(routeParam(req.params.id), routeParam(req.params.offerId), (req as AuthedRequest).user),
@@ -357,6 +404,10 @@ jobsRouter.get(
     });
     const dispute = await prisma.dispute.findUnique({ where: { jobId: job.id } });
     const serialized = await serializeJob(job, viewer?.id);
+    if (viewer && !viewer.isAdmin && !isMembershipActive(viewer) && job.status === "pending_acceptance") {
+      serialized.address = "";
+      serialized.neighborhood = "";
+    }
     res.json({
       job: serialized,
       booking: serialized,
@@ -413,7 +464,6 @@ jobsRouter.post(
 jobsRouter.post(
   "/:id/decline",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     const job = await prisma.job.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!job) throw new HttpError(404, "Booking not found");
@@ -693,7 +743,7 @@ jobsRouter.post(
 jobsRouter.get(
   "/:id/messages",
   requireAuth,
-  requireMember,
+  requireMemberToCommunicate,
   asyncHandler(async (req, res) => {
     const job = await prisma.job.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!job) throw new HttpError(404, "Booking not found");
@@ -721,7 +771,7 @@ jobsRouter.get(
 jobsRouter.post(
   "/:id/messages",
   requireAuth,
-  requireMember,
+  requireMemberToCommunicate,
   asyncHandler(async (req, res) => {
     const job = await prisma.job.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!job) throw new HttpError(404, "Booking not found");

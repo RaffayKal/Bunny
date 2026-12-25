@@ -6,10 +6,12 @@ import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ContactInfoWarning } from "./ContactInfoWarning";
 import { CountryPicker } from "./CountryPicker";
+import { AvailabilityAlerts, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { ui } from "./ui";
 
 export function JobBoardScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
+  const { items: alerts } = useAvailabilityAlerts();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
   const [q, setQ] = useState("");
@@ -81,6 +83,7 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
       <Text style={ui.muted}>Browse open jobs hirers need help with. Filter by any county, country, city, or category.</Text>
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {notice ? <Text style={ui.muted}>{notice}</Text> : null}
+      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
       <TextInput style={ui.input} placeholder="Search any county" value={county} onChangeText={setCounty} />
       <CountryPicker value={country} onChange={setCountry} allowEmpty />
       <TextInput style={ui.input} placeholder="City" value={city} onChangeText={setCity} />
@@ -141,17 +144,32 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
           <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("CustomRequestDetail", { id: job.id })}>
             <Text style={ui.btnSecondaryText}>View job</Text>
           </Pressable>
-          <Pressable
-            style={ui.btn}
-            onPress={() => {
-              setOfferJobId(job.id);
-              setProposedAmount(String(job.budgetAmount));
-              setMessage("");
-              setNotice("");
-            }}
-          >
-            <Text style={ui.btnText}>Offer to Help</Text>
-          </Pressable>
+          {user && !user.membershipActive ? (
+            <Pressable
+              style={ui.btn}
+              onPress={() => {
+                setError("");
+                setNotice("");
+                void api(`/api/jobs/${job.id}/available`, { method: "POST" })
+                  .then(() => setNotice(`The hirer was notified that you are available for ${job.title}.`))
+                  .catch((err) => setError(err instanceof Error ? err.message : "Could not notify the hirer"));
+              }}
+            >
+              <Text style={ui.btnText}>I'm available</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              style={ui.btn}
+              onPress={() => {
+                setOfferJobId(job.id);
+                setProposedAmount(String(job.budgetAmount));
+                setMessage("");
+                setNotice("");
+              }}
+            >
+              <Text style={ui.btnText}>Offer to Help</Text>
+            </Pressable>
+          )}
           {offerJobId === job.id ? (
             <>
               <TextInput style={ui.input} placeholder="Short note" value={message} onChangeText={setMessage} multiline />

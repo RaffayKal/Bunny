@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PAGES_ORIGIN = "https://bunny-web-dgc.pages.dev";
+const PAGES_ORIGIN = "https://playbunny.app";
 const SANDBOX_STRIPE_PRICE_ID = "price_1UqLYxRtVH6lDm1ardmAZLaA";
 
 function runningOnCloudflareWorkers() {
@@ -133,6 +133,25 @@ export const env = {
   get revenueCatApiKey() {
     return readEnv("REVENUECAT_API_KEY");
   },
+  get geminiApiKey() {
+    return readEnv("GEMINI_API_KEY");
+  },
+  get groqApiKey() {
+    return readEnv("GROQ_API_KEY");
+  },
+  get openRouterApiKey() {
+    return readEnv("OPENROUTER_API_KEY");
+  },
+  get xaiApiKey() {
+    return readEnv("XAI_API_KEY");
+  },
+  // Underground / stealth helper flags. Not exposed on public status or marketing surfaces.
+  get bunnyAiProjectType() {
+    return (process.env.BUNNY_AI_PROJECT_TYPE || "underground").toLowerCase();
+  },
+  get bunnyAiStealth() {
+    return process.env.BUNNY_AI_STEALTH !== "false";
+  },
 };
 
 export function checkrApiKey() {
@@ -174,6 +193,8 @@ function parseOrigins(raw: string | undefined) {
         .map((item) => item.trim())
         .filter(Boolean);
   if (!origins.includes(PAGES_ORIGIN)) origins.push(PAGES_ORIGIN);
+  if (!origins.includes("https://www.playbunny.app")) origins.push("https://www.playbunny.app");
+  if (!origins.includes("https://bunny-web-dgc.pages.dev")) origins.push("https://bunny-web-dgc.pages.dev");
   return origins;
 }
 
