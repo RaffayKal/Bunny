@@ -12,7 +12,7 @@ import { clearDraft, loadDraft } from "../lib/drafts";
 export function ProfilePage() {
   const { user, loading, setUser, logout } = useAuth();
   const navigate = useNavigate();
-  const { items: alerts } = useAvailabilityAlerts();
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
   const [form, setForm] = useState({
     name: user?.name || "",
     country: user?.country || "US",
@@ -247,7 +247,15 @@ export function ProfilePage() {
 
   return (
     <div className="stack">
-      {user ? <AvailabilityAlerts items={alerts.filter((item) => item.type !== "offer")} membershipActive={user.membershipActive} /> : null}
+      {user ? (
+        <AvailabilityAlerts
+          items={alerts.filter((item) => item.type !== "offer")}
+          membershipActive={user.membershipActive}
+          onDismiss={(id) => void dismiss(id)}
+          onDismissAll={() => void dismissAll()}
+        />
+      ) : null}
+      <p><Link className="btn secondary" to="/settings">Account Settings</Link></p>
       <form className="card" onSubmit={onSubmit}>
         <div className="spread">
           <h1>{user.name}</h1>

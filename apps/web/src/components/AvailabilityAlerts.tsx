@@ -1,18 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import type { NotificationItemDto } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { withReturnTo } from "../lib/drafts";
 
-export type AvailabilityNotice = {
-  id: string;
-  type: "offer" | "booking_request" | "hire_interest" | "dating_interest";
-  title: string;
-  body: string;
-  href: string;
-  cta: string;
-  interestId?: string;
-};
+export type AvailabilityNotice = NotificationItemDto;
 
 export function useAvailabilityAlerts() {
   const { user } = useAuth();
@@ -30,34 +23,68 @@ export function useAvailabilityAlerts() {
     setItems(data.items);
   }
 
-  useEffect(() => {
-    void refresh().catch(() => {
-      setCount(0);
-      setItems([]);
-    });
-  }, [user?.id, user?.membershipActive]);
+  async function dismiss(id: string) {
+    await api(`/api/notifications/${encodeURIComponent(id)}/dismiss`, { method: "POST" });
+    window.dispatchEvent(new Event("bunny-notifications"));
+  }
 
-  return { count, items, refresh };
+  async function dismissAll() {
+    await api("/api/notifications/dismiss-all", { method: "POST" });
+    window.dispatchEvent(new Event("bunny-notifications"));
+  }
+
+  useEffect(() => {
+    const load = () => {
+      void refresh().catch(() => {
+        setCount(0);
+        setItems([]);
+      });
+    };
+    load();
+    window.addEventListener("bunny-notifications", load);
+    return () => window.removeEventListener("bunny-notifications", load);
+  }, [user?.id, user?.membershipActive, user?.notifyInApp]);
+
+  return { count, items, refresh, dismiss, dismissAll };
 }
 
 export function AvailabilityAlerts({
   items,
   membershipActive,
+  onDismiss,
+  onDismissAll,
 }: {
   items: AvailabilityNotice[];
   membershipActive: boolean;
+  onDismiss?: (id: string) => void;
+  onDismissAll?: () => void;
 }) {
   if (items.length === 0) return null;
   return (
     <div className="stack">
+      {onDismissAll ? (
+        <div className="spread">
+          <strong>Notifications</strong>
+          <button className="btn secondary" type="button" onClick={onDismissAll}>Dismiss all</button>
+        </div>
+      ) : null}
       {items.map((item) => (
         <div key={item.id} className="offer-banner">
           <div className="spread">
             <strong>{item.title}</strong>
-            <span className="badge warn">New</span>
+            <div className="row">
+              <span className="badge warn">New</span>
+              {onDismiss ? (
+                <button className="btn secondary" type="button" onClick={() => onDismiss(item.id)}>Dismiss</button>
+              ) : null}
+            </div>
           </div>
           <p>{item.body}</p>
-          <p className="muted">Contact details stay hidden until both sides can message in Bunny.</p>
+          <p className="muted">
+            {item.type === "dating_interest" || item.type === "dating_match"
+              ? "Dating stays in a private chat. Contact details stay hidden."
+              : "Contact details stay hidden until both sides can message in Bunny."}
+          </p>
           <div className="row">
             <Link className="btn secondary" to={item.href}>View details</Link>
             {!membershipActive ? (

@@ -141,5 +141,5 @@ npm run worker:build # Bundle the API Worker without deploying
 - Web: [https://playbunny.app](https://playbunny.app)
 - API: [https://api.playbunny.app](https://api.playbunny.app)
 - Copy production values from `.env.production.example` and set Worker secrets with Wrangler
-- Apply every file in `migrations/` to D1 database `bunny-db`
+- Apply every file in `migrations/` to D1 database `bunny-db`, including `migrations/0008_dating_chat_settings_offers_partners.sql`
 - Never commit `.env`, `.env.local`, database files, private keys, or live API keys

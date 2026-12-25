@@ -71,6 +71,12 @@ export const uploadRateLimit = createRateLimiter({
   message: "Too many photo uploads. Please wait and try again.",
 });
 
+export const partnerInquiryRateLimit = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 8,
+  message: "Too many partnership inquiries. Please wait and try again.",
+});
+
 export const aiRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 20,

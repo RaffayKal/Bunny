@@ -46,6 +46,8 @@ model User {
   availableToday       Boolean   @default(false)
   bringsOwnTools       Boolean   @default(false)
   hasTruckVan          Boolean   @default(false)
+  notifyEmail          Boolean   @default(true)
+  notifyInApp          Boolean   @default(true)
   noShowCount          Int       @default(0)
   helperCancelCount    Int       @default(0)
   suspended            Boolean   @default(false)
@@ -97,6 +99,11 @@ model User {
   marketplaceMessagesSent MarketplaceMessage[] @relation("MarketplaceMessageSender")
   marketplaceMessagesGot  MarketplaceMessage[] @relation("MarketplaceMessageRecipient")
   socialAccounts     SocialAccount[]
+  datingChatsAsA     DatingChat[]        @relation("DatingChatUserA")
+  datingChatsAsB     DatingChat[]        @relation("DatingChatUserB")
+  datingMessages     DatingMessage[]
+  helpOffers         HelpOffer[]
+  notificationDismissals NotificationDismissal[]
 }
 
 model SocialAccount {
@@ -512,6 +519,79 @@ model DatingBlock {
 
   @@unique([blockerId, blockedId])
   @@index([blockedId])
+}
+
+model DatingChat {
+  id        String          @id @default(cuid())
+  userAId   String
+  userBId   String
+  userA     User            @relation("DatingChatUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB     User            @relation("DatingChatUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  messages  DatingMessage[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+}
+
+model DatingMessage {
+  id        String     @id @default(cuid())
+  chatId    String
+  chat      DatingChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User       @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime   @default(now())
+
+  @@index([chatId, createdAt])
+}
+
+model NotificationDismissal {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notificationId String
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, notificationId])
+  @@index([userId])
+}
+
+model HelpOffer {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  description   String
+  category      String   @default("Custom")
+  categoryGroup String   @default("")
+  country       String   @default("US")
+  city          String
+  county        String   @default("")
+  postalCode    String   @default("")
+  rateType      String   @default("flat")
+  rateAmount    Float
+  currency      String   @default("USD")
+  status        String   @default("open")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([country, city])
+}
+
+model PartnerInquiry {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  company     String   @default("")
+  inquiryType String   @default("advertising")
+  message     String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model MarketplaceListing {

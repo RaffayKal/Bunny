@@ -5,7 +5,7 @@ import { prisma } from "../db.js";
 import { env, stripeEnabled } from "../env.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { assertNoRawBankNumbers, demoBankToken, normalizeCashtag } from "../lib/ids.js";
-import { serializePaymentMethod } from "../lib/methods.js";
+import { persistStripePaymentMethod, serializePaymentMethod } from "../lib/methods.js";
 import { releaseHeldPaymentsForWorker, serializeJobPayment } from "../lib/payments.js";
 import { getStripe } from "../lib/stripe.js";
 import { toSessionUser } from "../lib/users.js";
@@ -33,7 +33,6 @@ paymentsRouter.get(
 paymentsRouter.post(
   "/methods/demo",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     if (stripeEnabled() && !env.demoMembership) {
       throw new HttpError(403, "Demo payment methods are disabled");
@@ -58,7 +57,6 @@ paymentsRouter.post(
 paymentsRouter.post(
   "/methods/demo/bank",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     if (stripeEnabled() && !env.demoMembership) {
       throw new HttpError(403, "Demo payment methods are disabled");
@@ -101,9 +99,33 @@ paymentsRouter.post(
 );
 
 paymentsRouter.post(
+  "/methods/sync",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const stripe = getStripe();
+    const user = (req as AuthedRequest).user;
+    if (!stripe || !user.stripeCustomerId) {
+      const methods = await prisma.savedPaymentMethod.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+      });
+      return res.json({ methods: methods.map(serializePaymentMethod) });
+    }
+    const listed = await stripe.paymentMethods.list({ customer: user.stripeCustomerId, limit: 20 });
+    for (const pm of listed.data) {
+      await persistStripePaymentMethod(user.id, pm);
+    }
+    const methods = await prisma.savedPaymentMethod.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+    });
+    res.json({ methods: methods.map(serializePaymentMethod) });
+  }),
+);
+
+paymentsRouter.post(
   "/methods/setup",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     const stripe = getStripe();
     if (!stripe) throw new HttpError(400, "Stripe is not configured");
@@ -141,7 +163,6 @@ paymentsRouter.post(
 paymentsRouter.post(
   "/methods/bank/setup",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     const stripe = getStripe();
     if (!stripe) throw new HttpError(400, "Stripe is not configured");
@@ -157,10 +178,13 @@ paymentsRouter.post(
       await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId: customerId } });
     }
     const bankMethod = stripeBankMethodForCountry(user.country);
+    if (bankMethod === "card") {
+      throw new HttpError(400, "Bank account linking is not available for this country yet. Save a card instead.");
+    }
     const session = await stripe.checkout.sessions.create({
       mode: "setup",
       customer: customerId,
-      payment_method_types: [bankMethod === "card" ? "card" : bankMethod],
+      payment_method_types: [bankMethod],
       payment_method_options:
         bankMethod === "us_bank_account"
           ? { us_bank_account: { financial_connections: { permissions: ["payment_method"] } } }

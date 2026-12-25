@@ -55,6 +55,8 @@ export {
   type DatingIntentTag,
   type DatingPhotoDto,
   type DatingProfileDto,
+  type DatingMessageDto,
+  type DatingChatDto,
   type DatingReportStatus,
   type AdminDatingProfileDto,
   type AdminDatingReportDto,
@@ -378,7 +380,40 @@ export type SessionUser = PublicUser & {
   verifiedBadge: boolean;
   backgroundCheckedBadge: boolean;
   backgroundCheckStatus: string;
+  notifyEmail: boolean;
+  notifyInApp: boolean;
   services: HelperServiceDto[];
+};
+
+export type HelpOfferDto = {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  categoryGroup: string;
+  country: string;
+  city: string;
+  county: string;
+  postalCode: string;
+  rateType: "flat" | "hourly";
+  rateAmount: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+  helper: { id: string; name: string; city: string; country: string; offerServices: boolean };
+};
+
+export type NotificationItemDto = {
+  id: string;
+  type: "offer" | "booking_request" | "hire_interest" | "dating_interest" | "dating_match";
+  title: string;
+  body: string;
+  href: string;
+  cta: string;
+  interestId?: string;
+  requestId?: string;
+  jobId?: string;
+  helperId?: string;
 };
 
 export function paymentStatusLabel(status: string) {

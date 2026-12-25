@@ -22,6 +22,10 @@ const EXACT_TITLES: Record<string, string> = {
   "/safety": "Safety — Bunny",
   "/membership": "Membership — Bunny",
   "/profile": "Profile — Bunny",
+  "/settings": "Account Settings — Bunny",
+  "/partners": "Advertise / Partners — Bunny",
+  "/advertise": "Advertise / Partners — Bunny",
+  "/help-offers/new": "Post Help Offered — Bunny",
   "/wallet": "Wallet — Bunny",
   "/admin": "Command Center — Bunny",
   "/my-jobs": "My Bookings — Bunny",
@@ -30,7 +34,9 @@ const EXACT_TITLES: Record<string, string> = {
 
 export function titleForPath(pathname: string) {
   if (EXACT_TITLES[pathname]) return EXACT_TITLES[pathname];
+  if (pathname.startsWith("/dating/chat/")) return "Dating Chat — Bunny";
   if (pathname.startsWith("/dating/")) return "Dating Profile — Bunny";
+  if (pathname.startsWith("/help-offers/")) return "Help Offered — Bunny";
   if (pathname.startsWith("/marketplace/")) return "Marketplace Listing — Bunny";
   if (pathname.startsWith("/categories/")) return "Category — Bunny";
   if (pathname.startsWith("/helpers/")) return "Helper — Bunny";

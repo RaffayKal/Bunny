@@ -155,7 +155,7 @@ export function BunnyAssistant() {
               <div className="card assistant-result">
                 <div className="spread">
                   <strong>Answer</strong>
-                  <span className="badge assistant-provider">{result.providerLabel}</span>
+                  <span className="badge assistant-provider">Bunny Assistant</span>
                 </div>
                 <p>{result.reply}</p>
                 {result.draft ? (

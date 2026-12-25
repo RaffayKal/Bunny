@@ -44,7 +44,10 @@ export function CustomRequestsScreen({ navigation }: { navigation: any }) {
       <Text style={ui.title}>Custom Requests</Text>
       <Text style={ui.muted}>Hirers post one-off jobs. Helpers browse and send offers.</Text>
       <Pressable style={ui.btn} onPress={() => navigation.navigate("PostCustomRequest")}>
-        <Text style={ui.btnText}>Post Custom Job</Text>
+        <Text style={ui.btnText}>Request Help</Text>
+      </Pressable>
+      <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("HelpOfferForm")}>
+        <Text style={ui.btnSecondaryText}>Offer Help</Text>
       </Pressable>
       {user ? <AvailabilityAlerts items={alerts.filter((item) => item.type === "offer")} membershipActive={user.membershipActive} navigation={navigation} /> : null}
       <TextInput style={ui.input} placeholder="Search custom requests" value={q} onChangeText={setQ} />

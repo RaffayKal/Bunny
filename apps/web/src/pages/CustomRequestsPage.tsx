@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { formatMoney, localeForCountry, locationLabel, type JobSummary } from "@bunny/shared";
+import { Link, useSearchParams } from "react-router-dom";
+import { formatMoney, localeForCountry, locationLabel, type HelpOfferDto, type JobSummary } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
@@ -8,9 +8,13 @@ import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/Availab
 
 export function CustomRequestsPage() {
   const { user } = useAuth();
-  const { items: alerts } = useAvailabilityAlerts();
+  const [params, setParams] = useSearchParams();
+  const mode = params.get("mode") === "offer" ? "offer" : "request";
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
   const [requests, setRequests] = useState<JobSummary[]>([]);
   const [mine, setMine] = useState<JobSummary[]>([]);
+  const [offers, setOffers] = useState<HelpOfferDto[]>([]);
+  const [myOffers, setMyOffers] = useState<HelpOfferDto[]>([]);
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
@@ -18,17 +22,22 @@ export function CustomRequestsPage() {
   const openRequests = requests.filter((request) => request.poster.id !== user?.id);
 
   async function load(nextQ = q, nextCountry = country, nextCity = city) {
-    const params = new URLSearchParams();
-    if (nextQ) params.set("q", nextQ);
-    if (nextCountry) params.set("country", nextCountry);
-    if (nextCity) params.set("city", nextCity);
-    const data = await api<{ requests: JobSummary[] }>(`/api/custom-requests?${params.toString()}`);
+    const query = new URLSearchParams();
+    if (nextQ) query.set("q", nextQ);
+    if (nextCountry) query.set("country", nextCountry);
+    if (nextCity) query.set("city", nextCity);
+    const data = await api<{ requests: JobSummary[] }>(`/api/custom-requests?${query.toString()}`);
     setRequests(data.requests);
+    const offerData = await api<{ offers: HelpOfferDto[] }>(`/api/help-offers?${query.toString()}`);
+    setOffers(offerData.offers);
     if (user) {
       const mineData = await api<{ requests: JobSummary[] }>("/api/custom-requests/mine");
       setMine(mineData.requests);
+      const mineOffers = await api<{ offers: HelpOfferDto[] }>("/api/help-offers/mine");
+      setMyOffers(mineOffers.offers);
     } else {
       setMine([]);
+      setMyOffers([]);
     }
   }
 
@@ -41,12 +50,26 @@ export function CustomRequestsPage() {
       <div className="spread">
         <div>
           <h1>Custom Requests</h1>
-          <p className="muted">Hirers post one-off jobs, including dating meetups. Helpers browse open requests and send an offer.</p>
+          <p className="muted">Request help for a one-off job, or post help you can offer so others can hire you.</p>
         </div>
-        <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
+        <div className="row">
+          <Link className="btn" to="/custom-requests/new">Request Help</Link>
+          <Link className="btn secondary" to="/help-offers/new">Offer Help</Link>
+        </div>
+      </div>
+      <div className="dating-tabs" role="tablist" aria-label="Custom request modes">
+        <button type="button" className={mode === "request" ? "active" : ""} onClick={() => setParams({})}>Request Help</button>
+        <button type="button" className={mode === "offer" ? "active" : ""} onClick={() => setParams({ mode: "offer" })}>Offer Help</button>
       </div>
       {error && <div className="error">{error}</div>}
-      {user ? <AvailabilityAlerts items={alerts.filter((item) => item.type === "offer")} membershipActive={user.membershipActive} /> : null}
+      {user ? (
+        <AvailabilityAlerts
+          items={alerts.filter((item) => item.type === "offer")}
+          membershipActive={user.membershipActive}
+          onDismiss={(id) => void dismiss(id)}
+          onDismissAll={() => void dismissAll()}
+        />
+      ) : null}
       <form
         className="filters"
         onSubmit={(e) => {
@@ -60,6 +83,47 @@ export function CustomRequestsPage() {
         <button className="btn" type="submit">Filter</button>
       </form>
 
+      {mode === "offer" ? (
+        <>
+          {myOffers.length > 0 && (
+            <section>
+              <h2>My help offers</h2>
+              <div className="grid jobs">
+                {myOffers.map((offer) => (
+                  <Link key={offer.id} className="card" to={`/help-offers/${offer.id}`}>
+                    <div className="spread">
+                      <span className="badge">{offer.categoryGroup || offer.category}</span>
+                      <strong>{formatMoney(offer.rateAmount, offer.currency, localeForCountry(offer.country))}{offer.rateType === "hourly" ? "/hr" : " flat"}</strong>
+                    </div>
+                    <h3 style={{ marginTop: 12 }}>{offer.title}</h3>
+                    <p className="muted">{[offer.city, offer.county].filter(Boolean).join(", ")}</p>
+                    <p>{offer.description.slice(0, 110)}{offer.description.length > 110 ? "…" : ""}</p>
+                    <span className="badge">{offer.status}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+          <section>
+            <h2>Help being offered</h2>
+            <div className="grid jobs">
+              {offers.map((offer) => (
+                <Link key={offer.id} className="card" to={`/help-offers/${offer.id}`}>
+                  <div className="spread">
+                    <span className="badge">{offer.categoryGroup || offer.category}</span>
+                    <strong>{formatMoney(offer.rateAmount, offer.currency, localeForCountry(offer.country))}{offer.rateType === "hourly" ? "/hr" : " flat"}</strong>
+                  </div>
+                  <h3 style={{ marginTop: 12 }}>{offer.title}</h3>
+                  <p className="muted">{offer.helper.name} · {[offer.city, offer.county].filter(Boolean).join(", ")}</p>
+                  <p>{offer.description.slice(0, 120)}{offer.description.length > 120 ? "…" : ""}</p>
+                </Link>
+              ))}
+            </div>
+            {offers.length === 0 && <p className="muted">No help offers yet. Post help offered so people nearby can hire you.</p>}
+          </section>
+        </>
+      ) : (
+        <>
       {mine.length > 0 && (
         <section>
           <h2>My custom requests</h2>
@@ -102,6 +166,8 @@ export function CustomRequestsPage() {
         </div>
         {openRequests.length === 0 && <p className="muted">No open custom requests match those filters.</p>}
       </section>
+        </>
+      )}
     </div>
   );
 }

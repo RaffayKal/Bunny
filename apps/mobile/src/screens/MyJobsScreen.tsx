@@ -9,12 +9,13 @@ import { ui } from "./ui";
 
 export function MyJobsScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
-  const { items: alerts } = useAvailabilityAlerts();
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
+  const bookingAlerts = alerts.filter((item) => item.type !== "dating_interest" && item.type !== "dating_match");
   const [jobs, setJobs] = useState<JobSummary[]>([]);
 
   useFocusEffect(
     useCallback(() => {
-      api<{ jobs: JobSummary[] }>("/api/jobs/mine").then((data) => setJobs(data.jobs)).catch(() => setJobs([]));
+      api<{ jobs: JobSummary[] }>("/api/jobs/mine").then((data) => setJobs(data.jobs.filter((job) => job.category !== "Dating"))).catch(() => setJobs([]));
     }, [user?.id]),
   );
 
@@ -26,7 +27,7 @@ export function MyJobsScreen({ navigation }: { navigation: any }) {
       ListHeaderComponent={
         <>
           <Text style={ui.title}>My bookings</Text>
-          {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
+          {user ? <AvailabilityAlerts items={bookingAlerts} membershipActive={user.membershipActive} navigation={navigation} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} /> : null}
         </>
       }
       renderItem={({ item }) => (

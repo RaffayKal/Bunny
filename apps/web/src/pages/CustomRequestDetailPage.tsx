@@ -44,6 +44,7 @@ export function CustomRequestDetailPage() {
         navigate(withReturnTo("/membership", `/custom-requests/${id}`));
       }
       else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigate("/wallet");
+      else if (err instanceof ApiError && err.code === "OFFER_SERVICES_REQUIRED") navigate("/settings");
       else setError(err instanceof Error ? err.message : "Something went wrong");
     }
   }
@@ -188,7 +189,7 @@ export function CustomRequestDetailPage() {
             </div>
           )}
           {user && user.membershipActive && !user.offerServices && (
-            <p className="notice">Turn on Offer Services in your profile before sending an offer. <Link to="/profile">Open profile</Link></p>
+            <p className="notice">Turn on Offer Services in Account Settings before sending an offer. <Link to="/settings">Open settings</Link></p>
           )}
           {myOffer && <p className="notice">Your current offer: {myOffer.status} · {formatMoney(myOffer.proposedAmount || 0, request.currency)}</p>}
           {user?.membershipActive ? (

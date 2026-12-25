@@ -21,7 +21,7 @@ export async function createOfferForOpenJob(jobId: string, user: User, rawBody: 
   if (!job || !job.isCustomRequest) throw new HttpError(404, "Open job not found");
   if (job.status !== "open") throw new HttpError(400, "This job is no longer open");
   if (job.posterId === user.id) throw new HttpError(400, "You cannot offer on your own request");
-  if (!user.offerServices) throw new HttpError(400, "Turn on Offer Services before sending an offer");
+  if (!user.offerServices) throw new HttpError(400, "Turn on Offer Services in Account Settings before sending an offer", "OFFER_SERVICES_REQUIRED");
   if (!isMembershipActive(user)) {
     throw new HttpError(402, "An active Bunny membership is required to send an offer", "MEMBERSHIP_REQUIRED");
   }
@@ -66,7 +66,7 @@ export async function markAvailableForOpenJob(jobId: string, user: User) {
   if (!job || !job.isCustomRequest) throw new HttpError(404, "Open job not found");
   if (job.status !== "open") throw new HttpError(400, "This job is no longer open");
   if (job.posterId === user.id) throw new HttpError(400, "You cannot offer on your own request");
-  if (!user.offerServices) throw new HttpError(400, "Turn on Offer Services before telling a hirer you are available");
+  if (!user.offerServices) throw new HttpError(400, "Turn on Offer Services in Account Settings before telling a hirer you are available", "OFFER_SERVICES_REQUIRED");
   if (!helperOffersServices(user)) throw new HttpError(400, "Helpers can mark themselves available");
   const offer = await prisma.offer.upsert({
     where: { jobId_helperId: { jobId: job.id, helperId: user.id } },

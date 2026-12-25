@@ -26,6 +26,10 @@ import { PostCustomRequestScreen } from "./src/screens/PostCustomRequestScreen";
 import { FavoritesScreen } from "./src/screens/FavoritesScreen";
 import { JobBoardScreen } from "./src/screens/JobBoardScreen";
 import { DatingScreen } from "./src/screens/DatingScreen";
+import { DatingChatScreen } from "./src/screens/DatingChatScreen";
+import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { HelpOfferFormScreen } from "./src/screens/HelpOfferFormScreen";
+import { PartnersScreen } from "./src/screens/PartnersScreen";
 import {
   MarketplaceDetailScreen,
   MarketplaceMineScreen,
@@ -122,6 +126,10 @@ function Root() {
       <Stack.Screen name="Home" component={Tabs} options={{ headerShown: false }} />
       <Stack.Screen name="Category" component={CategoryScreen} options={{ title: "Helpers" }} />
       <Stack.Screen name="Dating" component={DatingScreen} options={{ title: "Dating" }} />
+      <Stack.Screen name="DatingChat" component={DatingChatScreen} options={{ title: "Private chat" }} />
+      <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "Account Settings" }} />
+      <Stack.Screen name="HelpOfferForm" component={HelpOfferFormScreen} options={{ title: "Offer Help" }} />
+      <Stack.Screen name="Partners" component={PartnersScreen} options={{ title: "Advertise / Partners" }} />
       <Stack.Screen name="Helper" component={HelperScreen} options={{ title: "Book Helper" }} />
       <Stack.Screen name="JobDetail" component={JobDetailScreen} options={{ title: "Booking" }} />
       <Stack.Screen name="MyJobs" component={MyJobsScreen} options={{ title: "My bookings" }} />

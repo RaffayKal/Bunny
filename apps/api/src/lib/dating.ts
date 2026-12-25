@@ -62,6 +62,10 @@ export async function touchDatingActivity(userId: string) {
   });
 }
 
+export async function blockedDatingUserIds(viewerId?: string | null) {
+  return blockedUserIds(viewerId);
+}
+
 async function blockedUserIds(viewerId?: string | null) {
   if (!viewerId) return new Set<string>();
   const blocks = await prisma.datingBlock.findMany({
@@ -381,11 +385,14 @@ export async function recordDatingAction(
 ) {
   if (fromUser.id === toUserId) throw new HttpError(400, "You cannot like or pass your own Dating profile");
   if (await isDatingBlocked(fromUser.id, toUserId)) throw new HttpError(404, "Dating profile not found");
+  const targetUser = await prisma.user.findUnique({ where: { id: toUserId } });
+  if (!targetUser || targetUser.suspended) throw new HttpError(404, "Dating profile not found");
   const target = await prisma.datingProfile.findUnique({
     where: { userId: toUserId },
     include: { user: true },
   });
-  if (!target || !target.active || target.user.suspended) throw new HttpError(404, "Dating profile not found");
+  if (target && (!target.active || target.user.suspended)) throw new HttpError(404, "Dating profile not found");
+  if (!target && action === "pass") throw new HttpError(404, "Dating profile not found");
   const note = action === "interested" ? normalizeIntroNote(introNote) : "";
   const previous = await prisma.datingAction.findUnique({
     where: { fromUserId_toUserId: { fromUserId: fromUser.id, toUserId } },
@@ -400,18 +407,23 @@ export async function recordDatingAction(
     where: { fromUserId_toUserId: { fromUserId: toUserId, toUserId: fromUser.id } },
   });
   const matched = action === "interested" && reverse?.action === "interested";
+  if (matched) {
+    const { ensureDatingChat } = await import("./datingChat.js");
+    await ensureDatingChat(fromUser.id, toUserId);
+  }
   if (action === "interested" && previous?.action !== "interested") {
     const icebreaker = note ? `Intro note: ${note}` : "";
     await notifyUsers(
-      [target.user.email],
+      [targetUser.email],
       matched ? "You have a Dating match on Bunny" : "Someone is interested in your Dating profile",
       [
         matched
           ? `${fromUser.name} is also interested in connecting on Bunny Dating.`
           : `${fromUser.name} is interested in your Dating profile.`,
         icebreaker,
-        "Open Bunny Dating to view the profile. Seeing who liked you is free.",
-        "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and connect.",
+        matched
+          ? "Open the private Dating chat. Activate a Bunny membership ($0.99 USD/month + applicable taxes) to send messages."
+          : "Open Bunny Dating to view the profile. Seeing who liked you is free.",
         "This alert does not include phone numbers, email addresses, or other contact details.",
       ].filter(Boolean).join("\n"),
     );
@@ -420,9 +432,9 @@ export async function recordDatingAction(
         [fromUser.email],
         "You have a Dating match on Bunny",
         [
-          `${target.user.name} is also interested in connecting on Bunny Dating.`,
+          `${targetUser.name} is also interested in connecting on Bunny Dating.`,
           reverse?.introNote ? `Their intro note: ${reverse.introNote}` : "",
-          "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and connect.",
+          "Open the private Dating chat. Activate a Bunny membership ($0.99 USD/month + applicable taxes) to send messages.",
         ].filter(Boolean).join("\n"),
       );
     }
@@ -562,4 +574,6 @@ export async function removeDatingData(userId: string) {
   await prisma.datingAction.deleteMany({ where: { OR: [{ fromUserId: userId }, { toUserId: userId }] } });
   await prisma.datingReport.deleteMany({ where: { OR: [{ reporterId: userId }, { reportedId: userId }] } });
   await prisma.datingBlock.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
+  await prisma.datingMessage.deleteMany({ where: { senderId: userId } });
+  await prisma.datingChat.deleteMany({ where: { OR: [{ userAId: userId }, { userBId: userId }] } });
 }

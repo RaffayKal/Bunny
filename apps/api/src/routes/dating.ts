@@ -24,7 +24,13 @@ import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { uploadRateLimit } from "../lib/rateLimit.js";
 import { assertNoDatingContactInfo } from "../lib/contactFilter.js";
 import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
-import { optionalAuth, requireAuth, requireMember, type AuthedRequest } from "../middleware/auth.js";
+import {
+  getDatingChatForMatch,
+  listDatingChats,
+  listDatingMessages,
+  sendDatingMessage,
+} from "../lib/datingChat.js";
+import { optionalAuth, requireAuth, type AuthedRequest } from "../middleware/auth.js";
 
 export const datingRouter = Router();
 
@@ -184,6 +190,44 @@ datingRouter.get(
   }),
 );
 
+datingRouter.get(
+  "/chats",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    res.json({ chats: await listDatingChats(user) });
+  }),
+);
+
+datingRouter.get(
+  "/chats/:userId",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    res.json({ chat: await getDatingChatForMatch(user, routeParam(req.params.userId)) });
+  }),
+);
+
+datingRouter.get(
+  "/chats/:userId/messages",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    res.json(await listDatingMessages(user, routeParam(req.params.userId)));
+  }),
+);
+
+datingRouter.post(
+  "/chats/:userId/messages",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const body = z.object({ body: z.string().min(1).max(1000) }).parse(req.body ?? {});
+    const message = await sendDatingMessage(user, routeParam(req.params.userId), body.body);
+    res.status(201).json({ message });
+  }),
+);
+
 datingRouter.post(
   "/rewind",
   requireAuth,
@@ -257,23 +301,15 @@ datingRouter.post(
 datingRouter.post(
   "/:userId/connect",
   requireAuth,
-  requireMember,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const targetId = routeParam(req.params.userId);
-    if (user.id === targetId) throw new HttpError(400, "You cannot connect with yourself");
-    const profile = await getDatingProfileByUserId(targetId, user.id);
-    if (!profile) throw new HttpError(404, "Dating profile not found");
-    const helper = await prisma.user.findUnique({
-      where: { id: targetId },
-      include: { services: true },
-    });
-    const datingService = helper?.services.find((service) => !service.isCustom && service.category === "Dating");
+    const chat = await getDatingChatForMatch(user, targetId);
     res.json({
       ok: true,
-      helperId: targetId,
-      serviceId: datingService?.id || null,
-      category: "Dating",
+      chat,
+      otherUserId: targetId,
+      href: `/dating/chat/${targetId}`,
     });
   }),
 );
