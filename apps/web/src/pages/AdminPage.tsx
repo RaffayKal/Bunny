@@ -1,0 +1,739 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { currencyForCountry, formatMoney, paymentStatusLabel, type DisputeDto } from "@bunny/shared";
+import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { AuthImage, PhotoLightbox } from "../components/AuthImage";
+import { CountrySelect } from "../components/CountrySelect";
+
+type Tab = "overview" | "users" | "bookings" | "photos" | "disputes" | "moderation" | "settings" | "audit";
+
+type AdminPhoto = {
+  id: string;
+  jobId: string;
+  kind: "completion" | "dispute";
+  kindLabel: string;
+  url: string;
+  createdAt: string;
+  uploadedBy: { id: string; name: string; email: string };
+  job: { id: string; title: string; status: string; hirerName: string; helperName: string };
+  paymentStatus: string;
+  retentionExpiresAt: string;
+  legalHold: boolean;
+  legalHoldReason: string;
+  hiddenFromUsers: boolean;
+  pastRetention: boolean;
+};
+
+type Overview = {
+  totals: {
+    totalUsers: number;
+    activeMembers: number;
+    membershipRevenue: number;
+    bookings: { open: number; inProgress: number; awaitingSignoff: number; completed: number; disputed: number };
+    escrowHeld: number;
+    releasedToHelpers: number;
+    refunded: number;
+    openDisputes: number;
+    vault?: {
+      heldInVault: number;
+      totalCollected: number;
+      totalWithdrawnToBank: number;
+      holdPayoutsInVault: boolean;
+    };
+  };
+  activity: Array<{ id: string; type: string; title: string; detail: string; createdAt: string }>;
+};
+
+type AdminUser = {
+  id: string;
+  name: string;
+  email: string;
+  country: string;
+  city: string;
+  isAdmin: boolean;
+  offerServices: boolean;
+  membershipStatus: string;
+  membershipExpiresAt: string | null;
+  reliabilityPercent: number;
+  completedJobsCount: number;
+  noShowCount: number;
+  helperCancelCount: number;
+  verifiedBadge: boolean;
+  backgroundCheckedBadge: boolean;
+  topBunny: boolean;
+  suspended: boolean;
+  payoutAccountStatus: string;
+};
+
+type BookingRow = {
+  id: string;
+  title: string;
+  status: string;
+  amount: number;
+  currency: string;
+  hirerName: string;
+  helperName: string;
+  paymentStatus: string;
+};
+
+type BookingDetail = BookingRow & {
+  description: string;
+  checkInPin: string | null;
+  checkedInAt: string | null;
+  completionNote: string;
+  hirer: { name: string; email: string };
+  helper: { name: string; email: string } | null;
+  payment: { status: string; amount: number; currency: string; receiptNumber: string } | null;
+  photos: Array<{ id: string; url: string; kind: string }>;
+  dispute: { reason: string; details: string; status: string; resolutionNote?: string } | null;
+  messages: Array<{ id: string; body: string; createdAt: string; sender: { name: string } }>;
+};
+
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: "overview", label: "Overview" },
+  { id: "users", label: "Users & Members" },
+  { id: "bookings", label: "Bookings & Payments" },
+  { id: "photos", label: "Photos" },
+  { id: "disputes", label: "Disputes" },
+  { id: "moderation", label: "Moderation" },
+  { id: "settings", label: "Settings" },
+  { id: "audit", label: "Audit Log" },
+];
+
+export function AdminPage() {
+  const { user } = useAuth();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [error, setError] = useState("");
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [userTotal, setUserTotal] = useState(0);
+  const [userPage, setUserPage] = useState(1);
+  const [userQuery, setUserQuery] = useState({ q: "", country: "", membership: "", suspended: "", role: "" });
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [bookingQuery, setBookingQuery] = useState({ q: "", status: "" });
+  const [booking, setBooking] = useState<BookingDetail | null>(null);
+  const [photos, setPhotos] = useState<AdminPhoto[]>([]);
+  const [photoQuery, setPhotoQuery] = useState({ q: "", filter: "" });
+  const [holdReason, setHoldReason] = useState<Record<string, string>>({});
+  const [purgeMessage, setPurgeMessage] = useState("");
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+  const [partial, setPartial] = useState("");
+  const [disputes, setDisputes] = useState<DisputeDto[]>([]);
+  const [disputePartial, setDisputePartial] = useState<Record<string, string>>({});
+  const [resolutionNote, setResolutionNote] = useState<Record<string, string>>({});
+  const [requests, setRequests] = useState<Array<{ id: string; title: string; description: string; status: string; hirerName: string }>>([]);
+  const [services, setServices] = useState<Array<{ id: string; title: string; description: string; helperName: string }>>([]);
+  const [reviews, setReviews] = useState<Array<{ id: string; rating: number; comment: string; reviewerName: string; revieweeName: string; jobTitle: string }>>([]);
+  const [modQuery, setModQuery] = useState("");
+  const [settings, setSettings] = useState({ membershipPriceCents: 99, signOffWindowHours: 48, allowNewSignups: true, announcementBanner: "", photoRetentionDays: 180 });
+  const [categories, setCategories] = useState<Array<{ id: string; name: string; slug: string; group: string; active: boolean; icon: string }>>([]);
+  const [newCategory, setNewCategory] = useState({ name: "", group: "Home & Repairs", icon: "⭐", description: "" });
+  const [logs, setLogs] = useState<Array<{ id: string; action: string; targetType: string; details: string; createdAt: string; actor: { name: string; email: string } }>>([]);
+  const [ownerPayouts, setOwnerPayouts] = useState<{
+    banks: Array<{ id: string; bankName: string; holderName: string; country: string; currency: string; rail: string; accountType: string; last4: string; isPrimary: boolean }>;
+    payouts: { availableBalance: number; totalRevenue: number; totalPaidOut: number; history: Array<{ id: string; amount: number; currency: string; status: string; receiptNumber: string; bankName: string; last4: string; createdAt: string }> };
+    stripeEnabled: boolean;
+    demoEnabled: boolean;
+    stripeDashboardUrl: string | null;
+    vault: {
+      heldInVault: number;
+      totalCollected: number;
+      totalWithdrawnToBank: number;
+      holdPayoutsInVault: boolean;
+      holdLocked: boolean;
+      hasPrimaryBank: boolean;
+      ledger: Array<{
+        id: string;
+        type: "deposit" | "withdrawal";
+        userName: string;
+        userEmail: string;
+        amount: number;
+        currency: string;
+        receiptNumber: string;
+        bankName: string;
+        last4: string;
+        status: string;
+        createdAt: string;
+      }>;
+    };
+  } | null>(null);
+  const [bankForm, setBankForm] = useState({ bankName: "", holderName: "", country: "US", currency: "USD", accountType: "checking", last4: "" });
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+
+  function ownerRailLabel(rail: string) {
+    if (rail === "ach") return "ACH";
+    if (rail === "sort_code") return "Bacs";
+    if (rail === "sepa") return "SEPA";
+    if (rail === "eft") return "EFT";
+    return rail || "Local bank transfer";
+  }
+
+  async function loadTab(next = tab) {
+    setError("");
+    try {
+      if (next === "overview") setOverview(await api<Overview>("/api/admin/overview"));
+      if (next === "users") {
+        const params = new URLSearchParams({ page: String(userPage), pageSize: "20", ...userQuery });
+        const data = await api<{ users: AdminUser[]; total: number }>(`/api/admin/users?${params}`);
+        setUsers(data.users);
+        setUserTotal(data.total);
+        setSelectedUser((current) => (current ? data.users.find((item) => item.id === current.id) || current : current));
+      }
+      if (next === "bookings") {
+        const params = new URLSearchParams({ page: "1", pageSize: "30", ...bookingQuery });
+        const data = await api<{ bookings: BookingRow[] }>(`/api/admin/bookings?${params}`);
+        setBookings(data.bookings);
+      }
+      if (next === "photos") {
+        const params = new URLSearchParams({ page: "1", pageSize: "40", q: photoQuery.q, filter: photoQuery.filter });
+        const data = await api<{ photos: AdminPhoto[] }>(`/api/admin/photos?${params}`);
+        setPhotos(data.photos);
+      }
+      if (next === "disputes") {
+        const data = await api<{ disputes: DisputeDto[] }>("/api/admin/disputes");
+        setDisputes(data.disputes);
+      }
+      if (next === "moderation") {
+        const q = encodeURIComponent(modQuery);
+        const [customRequests, customServices, reviewData] = await Promise.all([
+          api<{ requests: typeof requests }>(`/api/admin/moderation/custom-requests?q=${q}`),
+          api<{ services: typeof services }>(`/api/admin/moderation/custom-services?q=${q}`),
+          api<{ reviews: typeof reviews }>(`/api/admin/moderation/reviews?q=${q}`),
+        ]);
+        setRequests(customRequests.requests);
+        setServices(customServices.services);
+        setReviews(reviewData.reviews);
+      }
+      if (next === "settings") {
+        const data = await api<{ settings: typeof settings; categories: typeof categories; ownerPayouts: typeof ownerPayouts }>("/api/admin/settings");
+        setSettings(data.settings);
+        setCategories(data.categories);
+        setOwnerPayouts(data.ownerPayouts);
+      }
+      if (next === "audit") {
+        const data = await api<{ logs: typeof logs }>("/api/admin/audit?pageSize=50");
+        setLogs(data.logs);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load admin data");
+    }
+  }
+
+  useEffect(() => {
+    if (user?.isAdmin) void loadTab(tab);
+  }, [user?.id, tab, userPage]);
+
+  const bookingTotalLabel = useMemo(() => {
+    if (!overview) return "";
+    const b = overview.totals.bookings;
+    return `${b.open} open · ${b.inProgress} in progress · ${b.awaitingSignoff} awaiting sign-off · ${b.completed} completed · ${b.disputed} disputed`;
+  }, [overview]);
+
+  if (!user?.isAdmin) {
+    return (
+      <div className="card">
+        <h1>Owner Command Center</h1>
+        <p>Sign in with the owner account to manage Bunny.</p>
+        <Link className="btn" to="/login">Sign in</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack">
+      <div className="card">
+        <h1>Owner Command Center</h1>
+        <p className="muted">Full visibility and control over members, bookings, disputes, moderation, and live platform settings.</p>
+        <div className="admin-tabs">
+          {TABS.map((item) => (
+            <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        {error && <div className="error">{error}</div>}
+      </div>
+
+      {tab === "overview" && overview && (
+        <>
+          <div className="stat-grid">
+            <div className="stat-card"><span className="muted">Total users</span><strong>{overview.totals.totalUsers}</strong></div>
+            <div className="stat-card"><span className="muted">Active members</span><strong>{overview.totals.activeMembers}</strong></div>
+            <div className="stat-card"><span className="muted">Membership revenue</span><strong>{formatMoney(overview.totals.membershipRevenue, "USD", "en-US")}</strong></div>
+            <div className="stat-card"><span className="muted">Protected Payment held</span><strong>{formatMoney(overview.totals.escrowHeld, "USD", "en-US")}</strong></div>
+            <div className="stat-card"><span className="muted">Released to helpers</span><strong>{formatMoney(overview.totals.releasedToHelpers, "USD", "en-US")}</strong></div>
+            <div className="stat-card"><span className="muted">Refunded</span><strong>{formatMoney(overview.totals.refunded, "USD", "en-US")}</strong></div>
+            <div className="stat-card"><span className="muted">Open disputes</span><strong>{overview.totals.openDisputes}</strong></div>
+            <div className="stat-card"><span className="muted">Bookings</span><strong>{overview.totals.bookings.open + overview.totals.bookings.inProgress + overview.totals.bookings.awaitingSignoff + overview.totals.bookings.completed + overview.totals.bookings.disputed}</strong><span className="muted">{bookingTotalLabel}</span></div>
+            <div className="stat-card"><span className="muted">Held in Vault (Available)</span><strong>{formatMoney(overview.totals.vault?.heldInVault || 0, "USD", "en-US")}</strong></div>
+            <div className="stat-card"><span className="muted">Total Collected</span><strong>{formatMoney(overview.totals.vault?.totalCollected || 0, "USD", "en-US")}</strong></div>
+            <div className="stat-card"><span className="muted">Total Withdrawn to Bank</span><strong>{formatMoney(overview.totals.vault?.totalWithdrawnToBank || 0, "USD", "en-US")}</strong></div>
+          </div>
+          <div className="card">
+            <h2>Recent platform activity</h2>
+            {overview.activity.map((item) => (
+              <p key={item.id}><strong>{item.title}</strong> · {item.detail} · <span className="muted">{new Date(item.createdAt).toLocaleString()}</span></p>
+            ))}
+          </div>
+        </>
+      )}
+
+      {tab === "users" && (
+        <div className="card">
+          <h2>Users & Members</h2>
+          <form className="filters" onSubmit={(e) => { e.preventDefault(); setUserPage(1); void loadTab("users"); }}>
+            <input placeholder="Search name, email, or city" value={userQuery.q} onChange={(e) => setUserQuery({ ...userQuery, q: e.target.value })} />
+            <input placeholder="Country code" value={userQuery.country} onChange={(e) => setUserQuery({ ...userQuery, country: e.target.value })} />
+            <select value={userQuery.membership} onChange={(e) => setUserQuery({ ...userQuery, membership: e.target.value })}>
+              <option value="">All memberships</option>
+              <option value="active">Active</option>
+              <option value="none">None</option>
+              <option value="expired">Expired</option>
+              <option value="canceled">Canceled</option>
+            </select>
+            <select value={userQuery.suspended} onChange={(e) => setUserQuery({ ...userQuery, suspended: e.target.value })}>
+              <option value="">All accounts</option>
+              <option value="false">Active accounts</option>
+              <option value="true">Suspended</option>
+            </select>
+            <select value={userQuery.role} onChange={(e) => setUserQuery({ ...userQuery, role: e.target.value })}>
+              <option value="">All roles</option>
+              <option value="admin">Admins</option>
+              <option value="helper">Helpers</option>
+              <option value="hirer">Hirers</option>
+            </select>
+            <button className="btn" type="submit">Filter</button>
+          </form>
+          <table className="table">
+            <thead><tr><th>User</th><th>Location</th><th>Membership</th><th>Reliability</th><th>Status</th></tr></thead>
+            <tbody>
+              {users.map((item) => (
+                <tr key={item.id}>
+                  <td><button className="linkish" onClick={() => setSelectedUser(item)}>{item.name}</button><div className="muted">{item.email}</div></td>
+                  <td>{item.city}, {item.country}</td>
+                  <td>{item.membershipStatus}{item.membershipExpiresAt ? ` · ${new Date(item.membershipExpiresAt).toLocaleDateString()}` : ""}</td>
+                  <td>{item.reliabilityPercent}% · {item.completedJobsCount} jobs · {item.helperCancelCount} cancels · {item.noShowCount} no-shows</td>
+                  <td>{item.suspended ? "Suspended" : item.isAdmin ? "Admin" : item.offerServices ? "Helper" : "Hirer"}{item.verifiedBadge ? " · Verified" : ""}{item.backgroundCheckedBadge ? " · Background Checked" : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="row">
+            <button className="btn secondary" disabled={userPage <= 1} onClick={() => setUserPage(userPage - 1)}>Previous</button>
+            <span className="muted">Page {userPage} · {userTotal} users</span>
+            <button className="btn secondary" disabled={userPage * 20 >= userTotal} onClick={() => setUserPage(userPage + 1)}>Next</button>
+          </div>
+          {selectedUser && (
+            <div className="card" style={{ marginTop: 12 }}>
+              <h3>{selectedUser.name}</h3>
+              <p>{selectedUser.email} · {selectedUser.city}, {selectedUser.country}</p>
+              <p>Membership {selectedUser.membershipStatus} · payout {selectedUser.payoutAccountStatus}</p>
+              <p>{selectedUser.reliabilityPercent}% reliable · {selectedUser.completedJobsCount} completed · {selectedUser.noShowCount} no-shows · {selectedUser.helperCancelCount} cancels</p>
+              <div className="row">
+                <button className="btn" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/membership/grant`, { method: "POST" }); await loadTab("users"); }}>Grant / Extend Membership (30d)</button>
+                <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/membership/revoke`, { method: "POST" }); await loadTab("users"); }}>Revoke Membership</button>
+                <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !selectedUser.verifiedBadge }) }); await loadTab("users"); }}>Toggle Top Bunny / Verified Badge</button>
+                <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/background-checked`, { method: "POST", body: JSON.stringify({ backgroundChecked: !selectedUser.backgroundCheckedBadge }) }); await loadTab("users"); }}>Toggle Background Checked Badge</button>
+                {selectedUser.suspended ? (
+                  <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/unsuspend`, { method: "POST" }); await loadTab("users"); }}>Unsuspend Account</button>
+                ) : (
+                  <button className="btn danger" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/suspend`, { method: "POST", body: JSON.stringify({ reason: "Suspended by owner" }) }); await loadTab("users"); }}>Suspend Account</button>
+                )}
+                <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !selectedUser.isAdmin }) }); await loadTab("users"); }}>Toggle Admin Role</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "bookings" && (
+        <div className="card">
+          <h2>All Bookings, Payments & Messages</h2>
+          <form className="filters" onSubmit={(e) => { e.preventDefault(); void loadTab("bookings"); }}>
+            <input placeholder="Search hirer, helper, or title" value={bookingQuery.q} onChange={(e) => setBookingQuery({ ...bookingQuery, q: e.target.value })} />
+            <select value={bookingQuery.status} onChange={(e) => setBookingQuery({ ...bookingQuery, status: e.target.value })}>
+              <option value="">All statuses</option>
+              {["pending_acceptance", "hired", "in_progress", "awaiting_signoff", "disputed", "completed", "cancelled", "no_show"].map((status) => (
+                <option key={status} value={status}>{status.replaceAll("_", " ")}</option>
+              ))}
+            </select>
+            <button className="btn" type="submit">Filter</button>
+          </form>
+          {bookings.map((item) => (
+            <button key={item.id} className="card" style={{ width: "100%", textAlign: "left", marginTop: 8 }} onClick={async () => {
+              const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${item.id}`);
+              setBooking(data.booking);
+            }}>
+              <strong>{item.title}</strong>
+              <div className="muted">{item.hirerName} → {item.helperName} · {item.status.replaceAll("_", " ")} · {formatMoney(item.amount, item.currency)} · {paymentStatusLabel(item.paymentStatus)}</div>
+            </button>
+          ))}
+          {booking && (
+            <div className="card" style={{ marginTop: 12 }}>
+              <h3>{booking.title}</h3>
+              <p>{booking.hirer.name} ({booking.hirer.email}) → {booking.helper?.name || "No helper"}</p>
+              <p>{booking.description}</p>
+              <p>Status {booking.status.replaceAll("_", " ")} · {paymentStatusLabel(booking.payment?.status || "")} · {formatMoney(booking.amount, booking.currency)}</p>
+              {booking.checkInPin && <p>Arrival PIN {booking.checkInPin}{booking.checkedInAt ? ` · checked in ${new Date(booking.checkedInAt).toLocaleString()}` : ""}</p>}
+              {booking.completionNote && <p>Helper note: {booking.completionNote}</p>}
+              {booking.photos.length > 0 && (
+                <div className="gallery">
+                  {booking.photos.map((photo) => (
+                    <AuthImage
+                      key={photo.id}
+                      src={photo.url}
+                      alt={photo.kind === "dispute" ? "Dispute Evidence" : "Completion Proof"}
+                      onClick={(src) => setLightbox({ src, alt: photo.kind === "dispute" ? "Dispute Evidence" : "Completion Proof" })}
+                    />
+                  ))}
+                </div>
+              )}
+              {booking.dispute && <p className="notice">Dispute {booking.dispute.status}: {booking.dispute.reason.replaceAll("_", " ")}. {booking.dispute.details}</p>}
+              <h3>Messages</h3>
+              {booking.messages.length === 0 && <p className="muted">No messages yet.</p>}
+              {booking.messages.map((message) => (
+                <p key={message.id}><strong>{message.sender.name}:</strong> {message.body}</p>
+              ))}
+              <div className="row">
+                <button className="btn secondary" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/freeze`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Freeze Payment</button>
+                <button className="btn" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/release`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Force-Release Payment to Helper</button>
+                <button className="btn danger" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/refund`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Full Refund</button>
+                <input placeholder="Partial refund amount" value={partial} onChange={(e) => setPartial(e.target.value)} />
+                <button className="btn secondary" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/partial-refund`, { method: "POST", body: JSON.stringify({ refundAmount: Number(partial) }) }); setBooking(data.booking); await loadTab("bookings"); }}>Partial Refund</button>
+                <button className="btn danger" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/cancel`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Cancel Booking</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "photos" && (
+        <div className="card">
+          <h2>Photos</h2>
+          <p className="muted">Completion proof and dispute photos stay in this gallery for the 180-day payment and dispute window, or longer while a legal hold is active. Removing a photo hides it from users and keeps the file until it can be purged.</p>
+          <form className="filters" onSubmit={(e) => { e.preventDefault(); void loadTab("photos"); }}>
+            <input placeholder="Search uploader or booking" value={photoQuery.q} onChange={(e) => setPhotoQuery({ ...photoQuery, q: e.target.value })} />
+            <select value={photoQuery.filter} onChange={(e) => setPhotoQuery({ ...photoQuery, filter: e.target.value })}>
+              <option value="">All</option>
+              <option value="completion">Completion Proof</option>
+              <option value="dispute">Dispute Evidence</option>
+              <option value="legal_hold">Legal Hold</option>
+              <option value="past_retention">Past Retention</option>
+            </select>
+            <button className="btn" type="submit">Filter</button>
+            <button className="btn danger" type="button" onClick={async () => {
+              const data = await api<{ purged: number; skippedLegalHold: number; skippedUnexpired: number }>("/api/admin/photos/purge-expired", { method: "POST" });
+              setPurgeMessage(`Purged ${data.purged} expired photo${data.purged === 1 ? "" : "s"}. Skipped ${data.skippedLegalHold} on legal hold and ${data.skippedUnexpired} still inside retention.`);
+              await loadTab("photos");
+            }}>Purge Expired Photos</button>
+          </form>
+          {purgeMessage && <p className="notice">{purgeMessage}</p>}
+          {photos.length === 0 && <p className="muted">No uploaded photos yet.</p>}
+          <div className="photo-grid">
+            {photos.map((photo) => (
+              <div key={photo.id} className="card photo-card">
+                <AuthImage src={photo.url} alt={photo.kindLabel} onClick={(src) => setLightbox({ src, alt: photo.kindLabel })} />
+                <strong>{photo.kindLabel}</strong>
+                {photo.legalHold && <span className="badge warn">Legal Hold</span>}
+                {photo.hiddenFromUsers && <span className="badge">Hidden from users</span>}
+                {photo.pastRetention && <span className="badge">Past Retention</span>}
+                <div className="muted">{photo.uploadedBy.name} · {photo.job.title}</div>
+                <div className="muted">{new Date(photo.createdAt).toLocaleString()} · {photo.job.status.replaceAll("_", " ")}</div>
+                <div className="muted">Retained until {photo.retentionExpiresAt.slice(0, 10)}</div>
+                {photo.legalHold && photo.legalHoldReason && <div className="muted">{photo.legalHoldReason}</div>}
+                <input placeholder="Optional legal hold reason" value={holdReason[photo.id] || ""} onChange={(e) => setHoldReason({ ...holdReason, [photo.id]: e.target.value })} />
+                <div className="row">
+                  <button className="btn" onClick={async () => { await api(`/api/admin/photos/${photo.id}/release`, { method: "POST" }); await loadTab("photos"); }}>Approve & Release</button>
+                  <button className="btn secondary" onClick={async () => { await api(`/api/admin/photos/${photo.id}/freeze`, { method: "POST" }); await loadTab("photos"); }}>Freeze Payment</button>
+                  <button className="btn secondary" onClick={async () => {
+                    await api(`/api/admin/photos/${photo.id}/legal-hold`, { method: "POST", body: JSON.stringify({ legalHold: !photo.legalHold, reason: holdReason[photo.id] || undefined }) });
+                    await loadTab("photos");
+                  }}>{photo.legalHold ? "Release Legal Hold" : "Enable Legal Hold"}</button>
+                  <button className="btn danger" disabled={photo.hiddenFromUsers} onClick={async () => { await api(`/api/admin/photos/${photo.id}`, { method: "DELETE" }); await loadTab("photos"); }}>{photo.hiddenFromUsers ? "Hidden from users" : "Hide from users"}</button>
+                  <button className="btn secondary" onClick={async () => {
+                    const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${photo.jobId}`);
+                    setBooking(data.booking);
+                    setTab("bookings");
+                  }}>Open booking</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === "disputes" && (
+        <div className="card">
+          <h2>Disputes Queue</h2>
+          <p>Review both sides’ photos and chat, then release payment, issue a partial refund, or refund the hirer in full.</p>
+          {disputes.length === 0 && <p className="muted">No disputes yet.</p>}
+          {disputes.map((dispute) => (
+            <div key={dispute.id} className="card" style={{ marginTop: 12 }}>
+              <div className="spread">
+                <strong>{dispute.jobTitle}</strong>
+                <span className="badge">{dispute.status}</span>
+              </div>
+              <p>{dispute.hirerName} vs {dispute.helperName}</p>
+              <p>{dispute.reason.replaceAll("_", " ")} · {formatMoney(dispute.paymentAmount, dispute.currency)}</p>
+              <p>{dispute.details}</p>
+              {dispute.completionNote && <p className="muted">Helper note: {dispute.completionNote}</p>}
+              {dispute.completionPhotos.length > 0 && (
+                <div className="gallery">{dispute.completionPhotos.map((photo) => <AuthImage key={photo.id} src={photo.url} alt="Completion Proof" onClick={(src) => setLightbox({ src, alt: "Completion Proof" })} />)}</div>
+              )}
+              {dispute.photos.length > 0 && (
+                <div className="gallery">{dispute.photos.map((photo) => <AuthImage key={photo.id} src={photo.url} alt="Dispute Evidence" onClick={(src) => setLightbox({ src, alt: "Dispute Evidence" })} />)}</div>
+              )}
+              {(dispute.messages || []).map((message) => (
+                <p key={message.id}><strong>{message.sender.name}:</strong> {message.body}</p>
+              ))}
+              {dispute.status === "open" ? (
+                <div className="stack">
+                  <input placeholder="Resolution note" value={resolutionNote[dispute.id] || ""} onChange={(e) => setResolutionNote({ ...resolutionNote, [dispute.id]: e.target.value })} />
+                  <div className="row">
+                    <button className="btn" onClick={async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "release", resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); }}>Release to Helper</button>
+                    <input placeholder="Partial refund amount" value={disputePartial[dispute.id] || ""} onChange={(e) => setDisputePartial({ ...disputePartial, [dispute.id]: e.target.value })} />
+                    <button className="btn secondary" onClick={async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "partial_refund", refundAmount: Number(disputePartial[dispute.id]), resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); }}>Partial Refund</button>
+                    <button className="btn danger" onClick={async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "full_refund", resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); }}>Full Refund to Hirer</button>
+                  </div>
+                </div>
+              ) : (
+                <p className="muted">Resolved: {dispute.resolution.replaceAll("_", " ")}{dispute.resolutionNote ? ` · ${dispute.resolutionNote}` : ""}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "moderation" && (
+        <div className="stack">
+          <div className="card">
+            <h2>Moderation</h2>
+            <form className="row" onSubmit={(e) => { e.preventDefault(); void loadTab("moderation"); }}>
+              <input placeholder="Search custom jobs, services, or reviews" value={modQuery} onChange={(e) => setModQuery(e.target.value)} />
+              <button className="btn" type="submit">Search</button>
+            </form>
+          </div>
+          <div className="card">
+            <h3>Custom Job Requests</h3>
+            {requests.map((item) => (
+              <div key={item.id} className="spread" style={{ marginBottom: 8 }}>
+                <span>{item.title} · {item.hirerName} · {item.status}</span>
+                <button className="btn danger" onClick={async () => { await api(`/api/admin/moderation/custom-requests/${item.id}`, { method: "DELETE" }); await loadTab("moderation"); }}>Remove</button>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <h3>Custom Worker Services</h3>
+            {services.map((item) => (
+              <div key={item.id} className="spread" style={{ marginBottom: 8 }}>
+                <span>{item.title} · {item.helperName}</span>
+                <button className="btn danger" onClick={async () => { await api(`/api/admin/moderation/custom-services/${item.id}`, { method: "DELETE" }); await loadTab("moderation"); }}>Remove</button>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <h3>Reviews</h3>
+            {reviews.map((item) => (
+              <div key={item.id} className="spread" style={{ marginBottom: 8 }}>
+                <span>{item.rating}★ · {item.reviewerName} → {item.revieweeName} · {item.comment || item.jobTitle}</span>
+                <button className="btn danger" onClick={async () => { await api(`/api/admin/moderation/reviews/${item.id}`, { method: "DELETE" }); await loadTab("moderation"); }}>Remove</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === "settings" && !ownerPayouts && <div className="card"><p className="muted">Loading live settings…</p></div>}
+      {tab === "settings" && ownerPayouts && (
+        <div className="stack">
+          <form className="card" onSubmit={async (e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            const next = {
+              membershipPriceCents: Number(form.get("membershipPriceCents")),
+              signOffWindowHours: Number(form.get("signOffWindowHours")),
+              allowNewSignups: form.get("allowNewSignups") === "on",
+              announcementBanner: String(form.get("announcementBanner") || ""),
+              photoRetentionDays: Number(form.get("photoRetentionDays")),
+            };
+            await api("/api/admin/settings", { method: "PUT", body: JSON.stringify(next) });
+            window.dispatchEvent(new Event("bunny-meta"));
+            await loadTab("settings");
+          }}>
+            <h2>Live Platform Settings</h2>
+            <label className="field">Membership Price (USD cents)<input name="membershipPriceCents" type="number" min={1} value={settings.membershipPriceCents} onChange={(e) => setSettings({ ...settings, membershipPriceCents: Number(e.target.value) })} /></label>
+            <label className="field">Sign-Off Window Hours<input name="signOffWindowHours" type="number" min={1} value={settings.signOffWindowHours} onChange={(e) => setSettings({ ...settings, signOffWindowHours: Number(e.target.value) })} /></label>
+            <label className="row"><input name="allowNewSignups" type="checkbox" checked={settings.allowNewSignups} onChange={(e) => setSettings({ ...settings, allowNewSignups: e.target.checked })} /> Allow New Signups</label>
+            <label className="field">Platform Announcement Banner<textarea name="announcementBanner" value={settings.announcementBanner} onChange={(e) => setSettings({ ...settings, announcementBanner: e.target.value })} /></label>
+            <label className="field">Photo Retention Days<input name="photoRetentionDays" type="number" min={1} value={settings.photoRetentionDays} onChange={(e) => setSettings({ ...settings, photoRetentionDays: Number(e.target.value) })} /></label>
+            <p className="muted">Default is 180 days, covering the standard card chargeback and dispute window. Photos stay longer only while a legal hold is active. Changing this value applies to new uploads.</p>
+            <button className="btn" type="submit">Save settings</button>
+          </form>
+          <div className="card">
+            <h2>Job Categories Manager</h2>
+            <form className="filters" onSubmit={async (e) => {
+              e.preventDefault();
+              await api("/api/admin/categories", { method: "POST", body: JSON.stringify(newCategory) });
+              setNewCategory({ name: "", group: "Home & Repairs", icon: "⭐", description: "" });
+              await loadTab("settings");
+            }}>
+              <input required placeholder="Category name" value={newCategory.name} onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })} />
+              <input placeholder="Group" value={newCategory.group} onChange={(e) => setNewCategory({ ...newCategory, group: e.target.value })} />
+              <input placeholder="Icon" value={newCategory.icon} onChange={(e) => setNewCategory({ ...newCategory, icon: e.target.value })} />
+              <input placeholder="Description" value={newCategory.description} onChange={(e) => setNewCategory({ ...newCategory, description: e.target.value })} />
+              <button className="btn" type="submit">Add category</button>
+            </form>
+            {categories.map((category) => (
+              <div key={category.id} className="spread" style={{ marginTop: 8 }}>
+                <span>{category.icon} {category.name} · {category.group} · {category.active ? "Active" : "Hidden"}</span>
+                <button className="btn secondary" onClick={async () => { await api(`/api/admin/categories/${category.id}`, { method: "PATCH", body: JSON.stringify({ active: !category.active }) }); await loadTab("settings"); }}>
+                  {category.active ? "Hide" : "Show"}
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <h2>Bunny Holding Balance (Treasury Vault)</h2>
+            <p className="muted">Every paid membership fee credits this vault immediately. Payments never fail if no owner bank is linked. Funds stay here until you withdraw them to a primary bank account.</p>
+            {ownerPayouts && (
+              <>
+                <div className="stat-grid">
+                  <div className="stat-card"><span className="muted">Held in Vault (Available)</span><strong>{formatMoney(ownerPayouts.vault.heldInVault, "USD", "en-US")}</strong></div>
+                  <div className="stat-card"><span className="muted">Total Collected</span><strong>{formatMoney(ownerPayouts.vault.totalCollected, "USD", "en-US")}</strong></div>
+                  <div className="stat-card"><span className="muted">Total Withdrawn to Bank</span><strong>{formatMoney(ownerPayouts.vault.totalWithdrawnToBank, "USD", "en-US")}</strong></div>
+                </div>
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={ownerPayouts.vault.holdPayoutsInVault}
+                    disabled={ownerPayouts.vault.holdLocked}
+                    onChange={async (e) => {
+                      try {
+                        await api("/api/admin/vault/hold", { method: "POST", body: JSON.stringify({ holdPayoutsInVault: e.target.checked }) });
+                        await loadTab("settings");
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not update vault hold setting");
+                      }
+                    }}
+                  />
+                  Hold Payouts in Vault
+                </label>
+                <p className="muted">{ownerPayouts.vault.holdLocked ? "Hold stays on until a primary bank account is connected." : ownerPayouts.vault.holdPayoutsInVault ? "Membership revenue stays in the vault until you withdraw it." : "New membership payments withdraw automatically to the primary bank."}</p>
+                <div className="row">
+                  <button className="btn" disabled={ownerPayouts.vault.heldInVault <= 0 || !ownerPayouts.vault.hasPrimaryBank} onClick={async () => {
+                    try {
+                      await api("/api/admin/vault/withdraw", { method: "POST", body: JSON.stringify({}) });
+                      await loadTab("settings");
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not withdraw the holding balance");
+                    }
+                  }}>Withdraw Full Holding Balance</button>
+                  <input placeholder="Custom amount" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} />
+                  <button className="btn secondary" disabled={ownerPayouts.vault.heldInVault <= 0 || !ownerPayouts.vault.hasPrimaryBank || !(Number(withdrawAmount) > 0)} onClick={async () => {
+                    try {
+                      await api("/api/admin/vault/withdraw", { method: "POST", body: JSON.stringify({ amount: Number(withdrawAmount) }) });
+                      setWithdrawAmount("");
+                      await loadTab("settings");
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not withdraw the custom amount");
+                    }
+                  }}>Withdraw Custom Amount</button>
+                </div>
+                <h3>Holding Vault Ledger</h3>
+                {ownerPayouts.vault.ledger.length === 0 && <p className="muted">No vault activity yet.</p>}
+                {ownerPayouts.vault.ledger.map((entry) => (
+                  <p key={entry.id}>
+                    {entry.type === "deposit" ? "Deposit" : "Withdrawal"} · {entry.type === "deposit" ? `${entry.userName} (${entry.userEmail})` : `${entry.bankName} •••• ${entry.last4}`} · {formatMoney(entry.amount, entry.currency, "en-US")} · {entry.receiptNumber} · <span className="muted">{new Date(entry.createdAt).toLocaleString()}</span>
+                  </p>
+                ))}
+              </>
+            )}
+          </div>
+          <div className="card">
+            <h2>Owner Payout Bank Accounts</h2>
+            <p className="muted">Link the owner bank accounts that receive Bunny membership revenue. Bunny stores only masked last 4 digits and a token, never full account or routing numbers.</p>
+            {ownerPayouts && (
+              <>
+                <div className="stat-grid">
+                  <div className="stat-card"><span className="muted">Membership revenue</span><strong>{formatMoney(ownerPayouts.payouts.totalRevenue, "USD", "en-US")}</strong></div>
+                  <div className="stat-card"><span className="muted">Paid out</span><strong>{formatMoney(ownerPayouts.payouts.totalPaidOut, "USD", "en-US")}</strong></div>
+                  <div className="stat-card"><span className="muted">Available balance</span><strong>{formatMoney(ownerPayouts.payouts.availableBalance, "USD", "en-US")}</strong></div>
+                </div>
+                <button className="btn" disabled={ownerPayouts.payouts.availableBalance <= 0 || !ownerPayouts.banks.some((bank) => bank.isPrimary)} onClick={async () => {
+                  try {
+                    await api("/api/admin/vault/withdraw", { method: "POST", body: JSON.stringify({}) });
+                    await loadTab("settings");
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not transfer membership revenue");
+                  }
+                }}>Transfer to Primary Bank</button>
+                {ownerPayouts.banks.length === 0 && <p className="muted">No owner bank accounts linked yet.</p>}
+                {ownerPayouts.banks.map((bank) => (
+                  <div key={bank.id} className="spread" style={{ marginTop: 10 }}>
+                    <span>
+                      {bank.bankName} · {bank.holderName} · {bank.country} · {bank.currency} · {ownerRailLabel(bank.rail)} · {bank.accountType} · •••• {bank.last4}
+                      {bank.isPrimary ? <span className="badge"> Primary</span> : null}
+                    </span>
+                    <div className="row">
+                      {!bank.isPrimary && <button className="btn secondary" onClick={async () => { await api(`/api/admin/owner-banks/${bank.id}/primary`, { method: "POST" }); await loadTab("settings"); }}>Set as Primary</button>}
+                      <button className="btn danger" onClick={async () => { await api(`/api/admin/owner-banks/${bank.id}`, { method: "DELETE" }); await loadTab("settings"); }}>Remove</button>
+                    </div>
+                  </div>
+                ))}
+                {ownerPayouts.stripeEnabled && (
+                  <div className="row" style={{ marginTop: 12 }}>
+                    <button className="btn secondary" onClick={async () => {
+                      const data = await api<{ url: string }>("/api/admin/owner-banks/stripe", { method: "POST" });
+                      window.open(data.url, "_blank", "noopener,noreferrer");
+                    }}>Open Stripe payout bank setup</button>
+                    <button className="btn secondary" onClick={async () => { await api("/api/admin/owner-banks/stripe/refresh", { method: "POST" }); await loadTab("settings"); }}>Refresh Stripe banks</button>
+                  </div>
+                )}
+                {ownerPayouts.demoEnabled && (
+                  <form className="filters" style={{ marginTop: 12 }} onSubmit={async (e) => {
+                    e.preventDefault();
+                    try {
+                      await api("/api/admin/owner-banks", { method: "POST", body: JSON.stringify(bankForm) });
+                      setBankForm({ bankName: "", holderName: "", country: "US", currency: "USD", accountType: "checking", last4: "" });
+                      await loadTab("settings");
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not add owner bank account");
+                    }
+                  }}>
+                    <input required placeholder="Bank name" value={bankForm.bankName} onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })} />
+                    <input required placeholder="Account holder name" value={bankForm.holderName} onChange={(e) => setBankForm({ ...bankForm, holderName: e.target.value })} />
+                    <CountrySelect value={bankForm.country} onChange={(country) => setBankForm({ ...bankForm, country, currency: currencyForCountry(country) })} />
+                    <input placeholder="Currency" value={bankForm.currency} onChange={(e) => setBankForm({ ...bankForm, currency: e.target.value.toUpperCase() })} />
+                    <select value={bankForm.accountType} onChange={(e) => setBankForm({ ...bankForm, accountType: e.target.value })}>
+                      <option value="checking">Checking</option>
+                      <option value="savings">Savings</option>
+                    </select>
+                    <input required placeholder="Last 4 digits" maxLength={4} value={bankForm.last4} onChange={(e) => setBankForm({ ...bankForm, last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+                    <button className="btn" type="submit">Add Owner Bank Account</button>
+                  </form>
+                )}
+                <h3>Owner Payout History</h3>
+                {ownerPayouts.payouts.history.length === 0 && <p className="muted">No owner payouts yet.</p>}
+                {ownerPayouts.payouts.history.map((payout) => (
+                  <p key={payout.id}>{payout.receiptNumber} · {formatMoney(payout.amount, payout.currency, "en-US")} · {payout.bankName} •••• {payout.last4} · {payout.status} · <span className="muted">{new Date(payout.createdAt).toLocaleString()}</span></p>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "audit" && (
+        <div className="card">
+          <h2>Audit Log</h2>
+          {logs.map((log) => (
+            <p key={log.id}><strong>{log.action}</strong> · {log.actor.name} · {log.targetType} · {log.details} · <span className="muted">{new Date(log.createdAt).toLocaleString()}</span></p>
+          ))}
+        </div>
+      )}
+      {lightbox && <PhotoLightbox src={lightbox.src} alt={lightbox.alt} onClose={() => setLightbox(null)} />}
+    </div>
+  );
+}

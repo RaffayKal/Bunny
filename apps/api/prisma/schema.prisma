@@ -1,0 +1,375 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+generator worker {
+  provider   = "prisma-client-js"
+  output     = "../src/generated/prisma-worker"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String    @id @default(cuid())
+  email                String    @unique
+  passwordHash         String
+  name                 String
+  country              String    @default("US")
+  city                 String    @default("")
+  postalCode           String    @default("")
+  currency             String    @default("USD")
+  bio                  String    @default("")
+  skills               String    @default("[]")
+  offerServices        Boolean   @default(false)
+  availability         String    @default("")
+  serviceExperience    String    @default("")
+  isAdmin              Boolean   @default(false)
+  membershipStatus     String    @default("none")
+  membershipExpiresAt  DateTime?
+  membershipSource     String?
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  stripeConnectAccountId String?
+  payoutAccountStatus  String    @default("none")
+  payoutCashtag        String    @default("")
+  payoutBankNickname   String    @default("")
+  payoutBankName       String    @default("")
+  payoutAccountType    String    @default("")
+  payoutLast4          String    @default("")
+  payoutCountry        String    @default("")
+  payoutRail           String    @default("")
+  payoutBankToken      String    @default("")
+  availableToday       Boolean   @default(false)
+  bringsOwnTools       Boolean   @default(false)
+  hasTruckVan          Boolean   @default(false)
+  noShowCount          Int       @default(0)
+  helperCancelCount    Int       @default(0)
+  suspended            Boolean   @default(false)
+  suspendedAt          DateTime?
+  suspendedReason      String    @default("")
+  verifiedBadge        Boolean   @default(false)
+  backgroundCheckedBadge Boolean @default(false)
+  backgroundCheckStatus String   @default("none")
+  checkrCandidateId    String?
+  checkrReportId       String?
+  storeBillingAppUserId String?
+  emailVerified        Boolean   @default(false)
+  emailVerifiedAt      DateTime?
+  stripeIdentitySessionId String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  jobsPosted         Job[]               @relation("Poster")
+  jobsHired          Job[]               @relation("Helper")
+  offers             Offer[]
+  messages           Message[]
+  reviewsGiven       Review[]            @relation("Reviewer")
+  reviewsReceived    Review[]            @relation("Reviewee")
+  membershipPayments MembershipPayment[]
+  paymentMethods     SavedPaymentMethod[]
+  paymentsAsHirer    JobPayment[]        @relation("HirerPayments")
+  paymentsAsWorker   JobPayment[]        @relation("WorkerPayments")
+  services           HelperService[]
+  photos             JobPhoto[]
+  disputesFiled      Dispute[]           @relation("DisputeHirer")
+  favorites          Favorite[]          @relation("FavoriteHirer")
+  favoritedBy        Favorite[]          @relation("FavoriteHelper")
+  auditLogs          AdminAuditLog[]
+  authTokens         AuthToken[]
+}
+
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  tokenHash String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([tokenHash])
+  @@index([userId, type])
+}
+
+model HelperService {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category      String
+  title         String   @default("")
+  description   String   @default("")
+  isCustom      Boolean  @default(false)
+  categoryGroup String   @default("")
+  rateType      String
+  rateAmount    Float
+  currency      String   @default("USD")
+  experience    String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model AppSetting {
+  key   String @id
+  value String
+}
+
+model OwnerBankAccount {
+  id                  String        @id @default(cuid())
+  bankName            String
+  holderName          String
+  country             String        @default("US")
+  currency            String        @default("USD")
+  rail                String        @default("ach")
+  accountType         String        @default("checking")
+  last4               String
+  bankToken           String
+  stripeBankAccountId String?
+  isPrimary           Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  payouts             OwnerPayout[]
+}
+
+model OwnerPayout {
+  id             String            @id @default(cuid())
+  bankAccountId  String?
+  bankAccount    OwnerBankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  amount         Float
+  currency       String            @default("USD")
+  status         String            @default("paid")
+  source         String            @default("demo")
+  stripePayoutId String?
+  receiptNumber  String            @unique
+  bankName       String            @default("")
+  holderName     String            @default("")
+  last4          String            @default("")
+  createdAt      DateTime          @default(now())
+  paidAt         DateTime?
+}
+
+model PlatformCategory {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String   @unique
+  icon        String   @default("⭐")
+  group       String
+  description String   @default("")
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  action     String
+  targetType String
+  targetId   String   @default("")
+  details    String   @default("")
+  createdAt  DateTime @default(now())
+}
+
+model MembershipPayment {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  referenceCode   String    @unique
+  note            String    @default("")
+  status          String    @default("open")
+  source          String    @default("in_app")
+  amount          Float     @default(0.99)
+  currency        String    @default("USD")
+  methodLabel     String    @default("")
+  receiptNumber   String?
+  stripeSessionId String?   @unique
+  stripeInvoiceId String?   @unique
+  createdAt       DateTime  @default(now())
+  submittedAt     DateTime?
+  paidAt          DateTime?
+  reviewedAt      DateTime?
+  reviewedById    String?
+}
+
+model SavedPaymentMethod {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type                  String
+  brand                 String   @default("")
+  last4                 String   @default("")
+  bankName              String   @default("")
+  accountType           String   @default("")
+  country               String   @default("US")
+  rail                  String   @default("ach")
+  isDemo                Boolean  @default(true)
+  isDefault             Boolean  @default(true)
+  stripePaymentMethodId String?
+  createdAt             DateTime @default(now())
+}
+
+model Job {
+  id             String   @id @default(cuid())
+  posterId       String
+  poster         User     @relation("Poster", fields: [posterId], references: [id])
+  hiredHelperId  String?
+  hiredHelper    User?    @relation("Helper", fields: [hiredHelperId], references: [id])
+  title          String
+  category       String
+  categoryGroup  String   @default("")
+  isCustomRequest Boolean @default(false)
+  description    String
+  country        String   @default("US")
+  city           String
+  county         String   @default("")
+  neighborhood   String   @default("")
+  postalCode     String
+  address        String   @default("")
+  preferredDate  String   @default("")
+  preferredTime  String   @default("")
+  budgetType     String
+  budgetAmount   Float
+  hours          Float?
+  currency       String   @default("USD")
+  agreedAmount   Float?
+  status         String   @default("pending_acceptance")
+  checkInPin     String   @default("")
+  checkedInAt    DateTime?
+  acceptedAt     DateTime?
+  completionNote String   @default("")
+  signOffDeadline DateTime?
+  cancelledBy    String   @default("")
+  noShow         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  offers   Offer[]
+  messages Message[]
+  reviews  Review[]
+  photos   JobPhoto[]
+  dispute  Dispute?
+  payment  JobPayment?
+
+  @@index([county])
+}
+
+model Offer {
+  id             String   @id @default(cuid())
+  jobId          String
+  job            Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  helperId       String
+  helper         User     @relation(fields: [helperId], references: [id])
+  message        String
+  rateNote       String   @default("")
+  proposedAmount Float?
+  status         String   @default("pending")
+  createdAt      DateTime @default(now())
+
+  @@unique([jobId, helperId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User     @relation(fields: [senderId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  jobId      String
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  reviewerId String
+  reviewer   User     @relation("Reviewer", fields: [reviewerId], references: [id])
+  revieweeId String
+  reviewee   User     @relation("Reviewee", fields: [revieweeId], references: [id])
+  rating     Int
+  comment    String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@unique([jobId, reviewerId])
+}
+
+model JobPayment {
+  id                    String    @id @default(cuid())
+  jobId                 String    @unique
+  job                   Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  hirerId               String
+  hirer                 User      @relation("HirerPayments", fields: [hirerId], references: [id])
+  workerId              String
+  worker                User      @relation("WorkerPayments", fields: [workerId], references: [id])
+  amount                Float
+  currency              String    @default("USD")
+  status                String    @default("held_in_escrow")
+  receiptNumber         String    @unique
+  stripePaymentIntentId String?
+  stripeTransferId      String?
+  refundedAmount        Float     @default(0)
+  createdAt             DateTime  @default(now())
+  releasedAt            DateTime?
+  refundedAt            DateTime?
+}
+
+model JobPhoto {
+  id                 String    @id @default(cuid())
+  jobId              String
+  job                Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  uploadedById       String
+  uploadedBy         User      @relation(fields: [uploadedById], references: [id])
+  kind               String
+  mimeType           String    @default("image/jpeg")
+  filePath           String
+  retentionExpiresAt DateTime?
+  legalHold          Boolean   @default(false)
+  legalHoldReason    String    @default("")
+  legalHoldManual    Boolean   @default(false)
+  hiddenFromUsers    Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+
+  @@index([retentionExpiresAt])
+  @@index([legalHold])
+  @@index([hiddenFromUsers])
+}
+
+model Dispute {
+  id              String    @id @default(cuid())
+  jobId           String    @unique
+  job             Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  hirerId         String
+  hirer           User      @relation("DisputeHirer", fields: [hirerId], references: [id])
+  reason          String
+  details         String
+  status          String    @default("open")
+  resolution      String    @default("")
+  resolutionNote  String    @default("")
+  refundAmount    Float?
+  createdAt       DateTime  @default(now())
+  resolvedAt      DateTime?
+  resolvedById    String?
+}
+
+model StripeWebhookEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  hirerId   String
+  helperId  String
+  hirer     User     @relation("FavoriteHirer", fields: [hirerId], references: [id], onDelete: Cascade)
+  helper    User     @relation("FavoriteHelper", fields: [helperId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([hirerId, helperId])
+}

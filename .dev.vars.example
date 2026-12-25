@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local `wrangler dev`. Never commit real secrets.
+JWT_SECRET=replace-with-a-long-random-secret
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+RESEND_API_KEY=

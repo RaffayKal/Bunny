@@ -1,0 +1,48 @@
+const WORKER_API_URL = "https://bunny-api.kaleemraffay.workers.dev";
+
+function resolveApiBase() {
+  const configured = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+  if (configured) return configured;
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host === "bunny-web-dgc.pages.dev" || host.endsWith(".pages.dev")) {
+      return WORKER_API_URL;
+    }
+  }
+  return "";
+}
+
+export function apiUrl(path: string) {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${resolveApiBase()}${path}`;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function getToken() {
+  return localStorage.getItem("bunny_token");
+}
+
+export function setToken(token: string | null) {
+  if (token) localStorage.setItem("bunny_token", token);
+  else localStorage.removeItem("bunny_token");
+}
+
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body) headers.set("Content-Type", "application/json");
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(apiUrl(path), { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error || "Request failed", data.code);
+  return data as T;
+}

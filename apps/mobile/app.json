@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Bunny",
+    "slug": "bunny",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "bunny",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.bunny.mobile"
+    },
+    "android": {
+      "package": "app.bunny.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#E11D74"
+      }
+    },
+    "plugins": []
+  }
+}

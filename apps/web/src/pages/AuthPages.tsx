@@ -1,0 +1,84 @@
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../lib/auth";
+import { consumeReturnTo, readReturnTo } from "../lib/drafts";
+import { CountrySelect } from "../components/CountrySelect";
+
+export function LoginPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const returnTo = params.get("returnTo") || readReturnTo();
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      await login(email, password);
+      navigate(consumeReturnTo() || "/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sign in");
+    }
+  }
+
+  return (
+    <form className="card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
+      <h1>Sign in</h1>
+      <p className="muted">Demo accounts use password123. Try maya@bunny.app, emma@bunny.app, naledi@bunny.app, or admin@bunny.app.</p>
+      {error && <div className="error">{error}</div>}
+      <label className="field">Email<input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="maya@bunny.app" autoComplete="username" /></label>
+      <label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password123" autoComplete="current-password" /></label>
+      <button className="btn" type="submit">Sign in</button>
+      <p className="muted"><Link to="/forgot-password">Forgot password?</Link></p>
+      <p className="muted">New here? <Link to={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"}>Create an account</Link></p>
+    </form>
+  );
+}
+
+export function SignupPage() {
+  const { signup } = useAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const returnTo = params.get("returnTo") || readReturnTo();
+  const [form, setForm] = useState({ name: "", email: "", password: "", country: "US", city: "Austin", postalCode: "" });
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [error, setError] = useState("");
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (!agreedToTerms) {
+      setError("Please agree to the Terms of Service and Privacy Policy");
+      return;
+    }
+    try {
+      await signup({ ...form, agreedToTerms: true });
+      navigate(returnTo ? `/membership?returnTo=${encodeURIComponent(returnTo)}` : "/membership");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create account");
+    }
+  }
+
+  return (
+    <form className="card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
+      <h1>Join Bunny</h1>
+      {error && <div className="error">{error}</div>}
+      <label className="field">Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+      <label className="field">Email<input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+      <label className="field">Password<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
+      <label className="field">Country
+        <CountrySelect value={form.country} onChange={(country) => setForm({ ...form, country })} />
+      </label>
+      <label className="field">City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
+      <label className="field">Postal code<input value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
+      <label className="row">
+        <input type="checkbox" checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} required />
+        I agree to the <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>
+      </label>
+      <button className="btn" type="submit">Create account</button>
+    </form>
+  );
+}

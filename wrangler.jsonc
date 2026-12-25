@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bunny-api",
+  "main": "apps/api/src/worker.ts",
+  "account_id": "d2c9f38385bd14fccee546272b6bb02d",
+  "compatibility_date": "2026-12-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  },
+  "alias": {
+    "@prisma/client": "./apps/api/src/generated/prisma-worker/wasm.js"
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "APP_URL": "https://bunny-web-dgc.pages.dev",
+    "API_URL": "https://bunny-api.kaleemraffay.workers.dev",
+    "ALLOWED_ORIGINS": "https://bunny-web-dgc.pages.dev",
+    "DEMO_MEMBERSHIP": "false",
+    "ALLOW_DEMO_SEED": "false",
+    "MEMBERSHIP_PRICE_CENTS": "99",
+    // Sandbox membership Price. Switch to live price_1UqLYz2OgjJbh1wBgIyjMMxS for live Stripe.
+    "STRIPE_PRICE_ID": "price_1UqLYxRtVH6lDm1ardmAZLaA",
+    "EMAIL_PROVIDER": "resend",
+    "EMAIL_FROM": "Bunny <noreply@bunny.app>",
+    "R2_BUCKET_NAME": "bunny-uploads"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bunny-db",
+      "database_id": "f817ff86-61c9-462e-ba10-a9a87ee127b5",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "UPLOADS",
+      "bucket_name": "bunny-uploads"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+import { Link } from "react-router-dom";
+import { useMembershipPrice } from "../lib/membershipPrice";
+
+export function TermsPage() {
+  const { priceUsd, priceUsdWithTax } = useMembershipPrice();
+  return (
+    <article className="card legal">
+      <h1>Terms of Service</h1>
+      <p className="muted">Last updated December 24, 2026</p>
+      <p>Bunny is a marketplace that connects independent helpers and hirers for local jobs. Helpers are independent contractors, not Bunny employees. Bunny does not employ helpers, set their hours, or supervise how they perform work.</p>
+      <h2>Membership</h2>
+      <p>Hirers and helpers need an active Bunny membership to book, offer services, or message. Membership is {priceUsdWithTax} and renews automatically until you cancel. The {priceUsd} base price does not include applicable taxes or any legally required fees. Stripe Tax is added exclusively at checkout. You can cancel from the Membership page. Cancellation stops future renewals. The current paid period stays active until it ends.</p>
+      <h2>Bookings and Protected Payment</h2>
+      <p>When a hirer books a helper, Bunny places the agreed amount in Protected Payment. The payment is held until you approve. The helper checks in with the arrival PIN, uploads completion proof photos, and the hirer has a 48-hour sign-off window to approve and release payment.</p>
+      <h2>Cancellations, no-shows, and refunds</h2>
+      <p>If a helper declines, cancels, or is reported as a no-show before PIN check-in, the held payment is refunded to the hirer. Hirer cancellations do not penalize the helper. After work is underway, refunds are handled through the dispute process.</p>
+      <h2>Disputes</h2>
+      <p>A hirer can report an issue and freeze the Protected Payment. Bunny reviews photos, messages, and booking records, then releases payment, issues a partial refund, or refunds the hirer in full.</p>
+      <h2>Acceptable use</h2>
+      <p>Do not use Bunny for illegal work, harassment, or fraud. Bunny may suspend accounts that break these terms.</p>
+      <p><Link to="/privacy">Privacy Policy</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
+    </article>
+  );
+}
+
+export function PrivacyPage() {
+  return (
+    <article className="card legal">
+      <h1>Privacy Policy</h1>
+      <p className="muted">Last updated December 24, 2026</p>
+      <p>Bunny collects the account details you provide, including name, email, country, city, and postal code, plus booking, payment, message, and photo records needed to run the marketplace.</p>
+      <h2>How we use information</h2>
+      <p>We use this information to create accounts, verify email, process membership and booking payments, hold Protected Payments until approval, send booking notifications, prevent fraud, and provide support.</p>
+      <h2>Payments and identity</h2>
+      <p>Card, bank, and Cash App Pay details are handled by Stripe. Bunny stores masked payment metadata such as brand and last 4 digits. Helpers may complete Stripe Identity verification to receive a Verified badge, and may complete an optional Checkr background check to receive a Background Checked badge.</p>
+      <h2>Sharing</h2>
+      <p>Hirers and helpers see the profile and booking details needed to complete a job. We share payment data with Stripe to process charges and payouts. We do not sell personal information.</p>
+      <h2>Photo retention</h2>
+      <p>Completion proof and dispute photos are kept only for the minimum payment and dispute window needed to handle card chargebacks and booking disputes. By default that window is 180 days from upload. Photos stay longer only while a dispute or legal hold is active. After the retention window ends and no legal hold remains, Bunny purges the photos. Removing a photo from a booking hides it from users and does not shorten this retention period.</p>
+      <h2>Retention and contact</h2>
+      <p>We keep account and booking records while the account is active and as needed for disputes, taxes, and legal obligations. Contact the Bunny owner through the app if you want to update or delete account information.</p>
+      <p><Link to="/terms">Terms of Service</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
+    </article>
+  );
+}
+
+export function SafetyPage() {
+  return (
+    <article className="card legal">
+      <h1>Payment Protection & Safety Policy</h1>
+      <p className="muted">Last updated December 24, 2026</p>
+      <p>Bunny uses Protected Payment for job bookings. The hirer’s payment is held until you approve. Bunny is a marketplace, not the helper’s employer, and helpers remain independent contractors.</p>
+      <h2>How Protected Payment works</h2>
+      <ol>
+        <li>The hirer books a helper and the agreed amount is held.</li>
+        <li>The helper accepts and receives a 4-digit arrival PIN known to the hirer.</li>
+        <li>On arrival the helper enters the PIN.</li>
+        <li>The helper uploads completion proof photos and a note.</li>
+        <li>The hirer has 48 hours to inspect the work and approve release, or report an issue.</li>
+      </ol>
+      <h2>Refunds and no-shows</h2>
+      <p>If the helper does not arrive and the hirer reports a no-show before PIN check-in, the held payment is refunded. Helper cancellations before the job starts are also refunded.</p>
+      <h2>Disputes</h2>
+      <p>Reporting an issue freezes the Protected Payment. Both sides can share photos and messages. The Bunny owner reviews the booking and can release payment, refund part of the amount, or refund the hirer in full.</p>
+      <h2>Safety</h2>
+      <p>Meet in appropriate places, keep communication in Bunny, and do not share full bank or card numbers in chat. Report unsafe behavior through a dispute or by contacting the owner.</p>
+      <p><Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link></p>
+    </article>
+  );
+}

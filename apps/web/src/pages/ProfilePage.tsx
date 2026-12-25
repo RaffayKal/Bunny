@@ -1,0 +1,510 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, NO_MINIMUM_HOURS_NOTE, contactInfoError, currencyForCountry, formatMoney, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
+import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { CountrySelect } from "../components/CountrySelect";
+import { ContactInfoWarning } from "../components/ContactInfoWarning";
+
+export function ProfilePage() {
+  const { user, loading, setUser } = useAuth();
+  const [form, setForm] = useState({
+    name: user?.name || "",
+    country: user?.country || "US",
+    city: user?.city || "",
+    postalCode: user?.postalCode || "",
+    bio: user?.bio || "",
+    availability: user?.availability || "",
+    serviceExperience: user?.serviceExperience || "",
+  });
+  const [offerServices, setOfferServices] = useState(user?.offerServices || false);
+  const [availableToday, setAvailableToday] = useState(user?.availableToday || false);
+  const [bringsOwnTools, setBringsOwnTools] = useState(user?.bringsOwnTools || false);
+  const [hasTruckVan, setHasTruckVan] = useState(user?.hasTruckVan || false);
+  const [selected, setSelected] = useState<Record<string, { rateType: "hourly" | "flat"; rateAmount: number; experience: string }>>(
+    Object.fromEntries(
+      (user?.services || [])
+        .filter((service) => !service.isCustom)
+        .map((service) => [
+          service.category,
+          { rateType: service.rateType, rateAmount: service.rateAmount, experience: service.experience },
+        ]),
+    ),
+  );
+  const [customServices, setCustomServices] = useState<HelperServiceDto[]>(
+    (user?.services || []).filter((service) => service.isCustom),
+  );
+  const [customForm, setCustomForm] = useState({
+    id: "",
+    title: "",
+    description: "",
+    rateType: "hourly" as "hourly" | "flat",
+    rateAmount: 40,
+    currency: user?.currency || "USD",
+    categoryGroup: CUSTOM_SERVICE_DEFAULT_GROUP,
+  });
+  const [saved, setSaved] = useState("");
+  const [error, setError] = useState("");
+  const [catalog, setCatalog] = useState<CategorySummary[]>([]);
+
+  useEffect(() => {
+    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    setForm({
+      name: user.name || "",
+      country: user.country || "US",
+      city: user.city || "",
+      postalCode: user.postalCode || "",
+      bio: user.bio || "",
+      availability: user.availability || "",
+      serviceExperience: user.serviceExperience || "",
+    });
+    setOfferServices(user.offerServices || false);
+    setAvailableToday(user.availableToday || false);
+    setBringsOwnTools(user.bringsOwnTools || false);
+    setHasTruckVan(user.hasTruckVan || false);
+    setSelected(
+      Object.fromEntries(
+        (user.services || [])
+          .filter((service) => !service.isCustom)
+          .map((service) => [
+            service.category,
+            { rateType: service.rateType, rateAmount: service.rateAmount, experience: service.experience },
+          ]),
+      ),
+    );
+    setCustomServices((user.services || []).filter((service) => service.isCustom));
+    setCustomForm((current) => ({ ...current, currency: current.id ? current.currency : user.currency || "USD" }));
+  }, [user]);
+
+  if (loading) {
+    return (
+      <div className="card">
+        <h1>Profile</h1>
+        <p>Loading profile…</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="card">
+        <h1>Profile</h1>
+        <Link className="btn" to="/login">Sign in</Link>
+      </div>
+    );
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const blocked = contactInfoError(form.bio, form.serviceExperience);
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
+    setError("");
+    try {
+      const data = await api<{ user: SessionUser }>("/api/users/me", {
+        method: "PATCH",
+        body: JSON.stringify({
+          ...form,
+          currency: currencyForCountry(form.country),
+        }),
+      });
+      setUser(data.user);
+      setSaved("Profile saved");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save profile");
+    }
+  }
+
+  async function saveServices(e: FormEvent) {
+    e.preventDefault();
+    const blocked = contactInfoError(form.serviceExperience, ...Object.values(selected).map((service) => service.experience));
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
+    setError("");
+    try {
+      const data = await api<{ user: SessionUser }>("/api/users/me/services", {
+        method: "PATCH",
+        body: JSON.stringify({
+          offerServices,
+          availability: form.availability,
+          serviceExperience: form.serviceExperience,
+          availableToday,
+          bringsOwnTools,
+          hasTruckVan,
+          services: Object.entries(selected).map(([category, service]) => ({ category, ...service })),
+        }),
+      });
+      setUser(data.user);
+      setCustomServices((data.user.services || []).filter((service) => service.isCustom));
+      setSaved("Services saved");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save services");
+    }
+  }
+
+  async function saveCustomService(e: FormEvent) {
+    e.preventDefault();
+    const blocked = contactInfoError(customForm.title, customForm.description);
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
+    setError("");
+    try {
+      const payload = {
+        title: customForm.title,
+        description: customForm.description,
+        rateType: customForm.rateType,
+        rateAmount: Number(customForm.rateAmount),
+        currency: customForm.currency,
+        categoryGroup: customForm.categoryGroup,
+      };
+      const data = customForm.id
+        ? await api<{ user: SessionUser }>(`/api/users/me/custom-services/${customForm.id}`, {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          })
+        : await api<{ user: SessionUser }>("/api/users/me/custom-services", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+      setUser(data.user);
+      setCustomServices((data.user.services || []).filter((service) => service.isCustom));
+      setCustomForm({
+        id: "",
+        title: "",
+        description: "",
+        rateType: "hourly",
+        rateAmount: 40,
+        currency: data.user.currency,
+        categoryGroup: CUSTOM_SERVICE_DEFAULT_GROUP,
+      });
+      setSaved(customForm.id ? "Custom service updated" : "Custom service added");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save custom service");
+    }
+  }
+
+  async function deleteCustomService(id: string) {
+    setError("");
+    try {
+      const data = await api<{ user: SessionUser }>(`/api/users/me/custom-services/${id}`, { method: "DELETE" });
+      setUser(data.user);
+      setCustomServices((data.user.services || []).filter((service) => service.isCustom));
+      if (customForm.id === id) {
+        setCustomForm({
+          id: "",
+          title: "",
+          description: "",
+          rateType: "hourly",
+          rateAmount: 40,
+          currency: data.user.currency,
+          categoryGroup: CUSTOM_SERVICE_DEFAULT_GROUP,
+        });
+      }
+      setSaved("Custom service deleted");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete custom service");
+    }
+  }
+
+  return (
+    <div className="stack">
+      <form className="card" onSubmit={onSubmit}>
+        <div className="spread">
+          <h1>{user.name}</h1>
+          {user.membershipActive && <span className="badge">Active member</span>}
+        </div>
+        <p className="muted">
+          Email {user.emailVerified ? "verified" : "not verified yet"}
+          {user.verifiedBadge ? " · Verified helper" : ""}
+          {user.backgroundCheckedBadge ? " · Background Checked" : ""}
+        </p>
+        {!user.emailVerified && (
+          <button
+            className="btn secondary"
+            type="button"
+            onClick={async () => {
+              await api("/api/auth/resend-verification", { method: "POST" });
+              setSaved("Verification email sent");
+            }}
+          >
+            Resend verification email
+          </button>
+        )}
+        {saved && <div className="notice">{saved}</div>}
+        {error && <div className="error">{error}</div>}
+        <label className="field">Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+        <label className="field">Country
+          <CountrySelect value={form.country} onChange={(country) => setForm({ ...form, country })} />
+        </label>
+        <label className="field">City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
+        <label className="field">Postal code<input value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
+        <label className="field">Bio<textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
+        <ContactInfoWarning values={[form.bio, form.serviceExperience]} />
+        <button className="btn" type="submit">Save profile</button>
+      </form>
+
+      <form className="card" onSubmit={saveServices}>
+        <h2>Offer Services</h2>
+        <p className="muted">Turn this on to appear in category listings. Rates use your local currency ({user.currency}). {NO_MINIMUM_HOURS_NOTE}.</p>
+        {error && <div className="error">{error}</div>}
+        {!user.membershipActive && <p className="notice">Listing services is free. An active membership is required to send offers or accept bookings.</p>}
+        <label className="row">
+          <input type="checkbox" checked={offerServices} onChange={(e) => setOfferServices(e.target.checked)} />
+          Offer Services
+        </label>
+        <label className="field">Availability<input value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })} placeholder="Weekends and evenings" /></label>
+        <label className="row"><input type="checkbox" checked={availableToday} onChange={(e) => setAvailableToday(e.target.checked)} /> Available Today</label>
+        <label className="row"><input type="checkbox" checked={bringsOwnTools} onChange={(e) => setBringsOwnTools(e.target.checked)} /> Brings own tools</label>
+        <label className="row"><input type="checkbox" checked={hasTruckVan} onChange={(e) => setHasTruckVan(e.target.checked)} /> Has truck/van</label>
+        {user.offerServices && (
+          <p className="muted">{user.reliabilityPercent}% reliable · {user.completedJobsCount} completed jobs{user.topBunny ? " · Top Bunny" : ""}</p>
+        )}
+        <label className="field">Experience<textarea value={form.serviceExperience} onChange={(e) => setForm({ ...form, serviceExperience: e.target.value })} /></label>
+        {[...new Set([...CATEGORY_GROUPS, ...catalog.map((category) => category.group)])].map((group) => (
+          <div key={group}>
+            <h3>{group}</h3>
+            {catalog.filter((category) => category.group === group).map((category) => {
+              const current = selected[category.name];
+              return (
+                <div key={category.slug} className="card" style={{ marginTop: 10 }}>
+                  <label className="row">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(current)}
+                      onChange={(e) => {
+                        const next = { ...selected };
+                        if (e.target.checked) next[category.name] = { rateType: "hourly", rateAmount: 30, experience: "" };
+                        else delete next[category.name];
+                        setSelected(next);
+                      }}
+                    />
+                    {category.icon} {category.name}
+                  </label>
+                  {current && (
+                    <div className="filters">
+                      <label className="field">Rate type
+                        <select value={current.rateType} onChange={(e) => setSelected({ ...selected, [category.name]: { ...current, rateType: e.target.value as "hourly" | "flat" } })}>
+                          <option value="hourly">Hourly</option>
+                          <option value="flat">Flat</option>
+                        </select>
+                      </label>
+                      <label className="field">Rate
+                        <input type="number" value={current.rateAmount} onChange={(e) => setSelected({ ...selected, [category.name]: { ...current, rateAmount: Number(e.target.value) } })} />
+                      </label>
+                      <p className="muted">{formatMoney(current.rateAmount, user.currency)} {current.rateType === "hourly" ? "/hr" : "flat"}</p>
+                      <label className="field">Category experience
+                        <input value={current.experience} onChange={(e) => setSelected({ ...selected, [category.name]: { ...current, experience: e.target.value } })} />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        <ContactInfoWarning values={[form.serviceExperience, ...Object.values(selected).map((service) => service.experience)]} />
+        <button className="btn" type="submit">Save services</button>
+      </form>
+
+      <form className="card" onSubmit={saveCustomService}>
+        <h2>Custom Services / Custom Jobs I Can Help With</h2>
+        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. {NO_MINIMUM_HOURS_NOTE}.</p>
+        {!user.membershipActive && <p className="notice">Custom service listings are free. An active membership is required to send offers or accept bookings.</p>}
+        {customServices.map((service) => (
+          <div key={service.id} className="card" style={{ marginTop: 10 }}>
+            <div className="spread">
+              <strong>{service.title}</strong>
+              <span className="badge">{service.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP}</span>
+            </div>
+            <p>{service.description}</p>
+            <p className="muted">
+              {formatMoney(service.rateAmount, service.currency)} {service.rateType === "hourly" ? "/hr" : "flat"}
+            </p>
+            <div className="row">
+              <button
+                className="btn secondary"
+                type="button"
+                onClick={() =>
+                  setCustomForm({
+                    id: service.id,
+                    title: service.title,
+                    description: service.description,
+                    rateType: service.rateType,
+                    rateAmount: service.rateAmount,
+                    currency: service.currency,
+                    categoryGroup: service.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP,
+                  })
+                }
+              >
+                Edit
+              </button>
+              <button className="btn danger" type="button" onClick={() => void deleteCustomService(service.id)}>
+                Delete
+              </button>
+            </div>
+          </div>
+        ))}
+        <label className="field">Custom title<input required minLength={3} value={customForm.title} onChange={(e) => setCustomForm({ ...customForm, title: e.target.value })} /></label>
+        <label className="field">Description<textarea required minLength={10} value={customForm.description} onChange={(e) => setCustomForm({ ...customForm, description: e.target.value })} /></label>
+        <ContactInfoWarning values={[customForm.title, customForm.description]} />
+        <div className="filters">
+          <label className="field">Rate type
+            <select value={customForm.rateType} onChange={(e) => setCustomForm({ ...customForm, rateType: e.target.value as "hourly" | "flat" })}>
+              <option value="hourly">Hourly</option>
+              <option value="flat">Flat</option>
+            </select>
+          </label>
+          <label className="field">Rate amount
+            <input type="number" min={1} value={customForm.rateAmount} onChange={(e) => setCustomForm({ ...customForm, rateAmount: Number(e.target.value) })} />
+          </label>
+          <label className="field">Currency
+            <select value={customForm.currency} onChange={(e) => setCustomForm({ ...customForm, currency: e.target.value })}>
+              {CURRENCIES.map((currency) => (
+                <option key={currency} value={currency}>{currency}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">Category group
+            <select value={customForm.categoryGroup} onChange={(e) => setCustomForm({ ...customForm, categoryGroup: e.target.value })}>
+              {CUSTOM_SERVICE_GROUPS.map((group) => (
+                <option key={group} value={group}>{group}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="row">
+          <button className="btn" type="submit">{customForm.id ? "Update custom service" : "Add custom service"}</button>
+          {customForm.id && (
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() =>
+                setCustomForm({
+                  id: "",
+                  title: "",
+                  description: "",
+                  rateType: "hourly",
+                  rateAmount: 40,
+                  currency: user.currency,
+                  categoryGroup: CUSTOM_SERVICE_DEFAULT_GROUP,
+                })
+              }
+            >
+              Cancel edit
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="card">
+        <h2>Identity verification</h2>
+        <p>Helpers can complete Stripe Identity to receive a Verified badge. Local test mode simulates verification when Stripe is not configured.</p>
+        {user.verifiedBadge ? (
+          <span className="badge">Verified</span>
+        ) : (
+          <button
+            className="btn"
+            type="button"
+            onClick={async () => {
+              setError("");
+              try {
+                const data = await api<{ simulated: boolean; url?: string; user?: SessionUser }>("/api/verification/stripe-identity", { method: "POST" });
+                if (data.url) {
+                  window.location.href = data.url;
+                  return;
+                }
+                if (data.user) setUser(data.user);
+                setSaved(data.simulated ? "Identity verified in local test mode" : "Identity verification started");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not start identity verification");
+              }
+            }}
+          >
+            Verify with Stripe Identity
+          </button>
+        )}
+        <button
+          className="btn secondary"
+          type="button"
+          onClick={async () => {
+            const data = await api<{ user: SessionUser }>("/api/verification/stripe-identity/sync", { method: "POST" });
+            setUser(data.user);
+          }}
+        >
+          Refresh verification status
+        </button>
+      </div>
+      {user.offerServices ? (
+      <div className="card">
+        <h2>Background check</h2>
+        <p>Workers can complete an optional Checkr background check to receive a Background Checked badge. This check is worker-only.</p>
+        {user.backgroundCheckedBadge ? (
+          <span className="badge">Background Checked</span>
+        ) : (
+          <button
+            className="btn"
+            type="button"
+            onClick={async () => {
+              setError("");
+              try {
+                const data = await api<{ simulated: boolean; invitationUrl?: string; user?: SessionUser }>("/api/verification/background-check", { method: "POST" });
+                if (data.invitationUrl) {
+                  window.location.href = data.invitationUrl;
+                  return;
+                }
+                if (data.user) setUser(data.user);
+                setSaved(data.simulated ? "Background check completed" : "Background check started");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not start background check");
+              }
+            }}
+          >
+            Start optional background check
+          </button>
+        )}
+        <button
+          className="btn secondary"
+          type="button"
+          onClick={async () => {
+            const data = await api<{ user: SessionUser }>("/api/verification/background-check/sync", { method: "POST" });
+            setUser(data.user);
+          }}
+        >
+          Refresh background check status
+        </button>
+      </div>
+      ) : null}
+      <div className="card">
+        <h2>Legal</h2>
+        <div className="row">
+          <Link className="btn secondary" to="/terms">Terms of Service</Link>
+          <Link className="btn secondary" to="/privacy">Privacy Policy</Link>
+          <Link className="btn secondary" to="/safety">Payment Protection & Safety</Link>
+        </div>
+      </div>
+      <div className="card">
+        <h2>Payments</h2>
+        <p>Save a card or linked local bank account for booking, and set up payouts if you offer services.</p>
+        <Link className="btn secondary" to="/wallet">Open wallet</Link>
+      </div>
+      <div className="card">
+        <h2>Custom job requests</h2>
+        <p>Post a one-off job, review helper offers, or browse open requests.</p>
+        <div className="row">
+          <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
+          <Link className="btn secondary" to="/custom-requests">Custom Requests</Link>
+        </div>
+      </div>
+    </div>
+  );
+}

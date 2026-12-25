@@ -1,0 +1,256 @@
+import { Router } from "express";
+import { z } from "zod";
+import {
+  CURRENCIES,
+  CUSTOM_CATEGORY_NAME,
+  CUSTOM_SERVICE_DEFAULT_GROUP,
+  currencyForCountry,
+  isCustomServiceGroup,
+  isSupportedCountry,
+} from "@bunny/shared";
+import { prisma } from "../db.js";
+import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
+import { serializeJob, serializeOffer } from "../lib/jobs.js";
+import { assertNoContactInfo } from "../lib/contactFilter.js";
+import { acceptOfferOnOpenJob, createOfferForOpenJob } from "../lib/offers.js";
+import { optionalAuth, requireAuth, requireMember, type AuthedRequest } from "../middleware/auth.js";
+
+export const customRequestsRouter = Router();
+
+const jobInclude = {
+  poster: true,
+  hiredHelper: true,
+  _count: { select: { offers: { where: { status: "pending" } } } },
+} as const;
+
+const requestSchema = z.object({
+  title: z.string().min(3).max(80),
+  description: z.string().min(10).max(1200),
+  categoryGroup: z.string().optional(),
+  country: z.string().length(2).refine((code) => isSupportedCountry(code), "Unknown country"),
+  city: z.string().min(2),
+  county: z.string().max(80).optional(),
+  neighborhood: z.string().max(80).optional(),
+  postalCode: z.string().min(2),
+  preferredDate: z.string().optional(),
+  preferredTime: z.string().optional(),
+  budgetType: z.enum(["flat", "hourly"]),
+  budgetAmount: z.number().positive(),
+  currency: z.string().length(3).optional(),
+  hours: z.number().positive().optional(),
+});
+
+function normalizeGroup(value?: string) {
+  const group = (value || CUSTOM_SERVICE_DEFAULT_GROUP).trim();
+  if (!isCustomServiceGroup(group)) throw new HttpError(400, "Unknown category group");
+  return group;
+}
+
+function normalizeCurrency(value: string | undefined, country: string) {
+  const currency = (value || currencyForCountry(country)).toUpperCase();
+  if (!(CURRENCIES as readonly string[]).includes(currency)) throw new HttpError(400, "Unknown currency");
+  return currency;
+}
+
+async function loadOpenRequest(id: string) {
+  const job = await prisma.job.findUnique({
+    where: { id },
+    include: { ...jobInclude, offers: { include: { helper: true }, orderBy: { createdAt: "desc" } } },
+  });
+  if (!job || !job.isCustomRequest) throw new HttpError(404, "Custom request not found");
+  return job;
+}
+
+customRequestsRouter.get(
+  "/",
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const country = typeof req.query.country === "string" ? req.query.country.toUpperCase() : "";
+    const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
+    const county = typeof req.query.county === "string" ? req.query.county.trim() : "";
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const jobs = await prisma.job.findMany({
+      where: {
+        isCustomRequest: true,
+        status: "open",
+        country: country || undefined,
+        city: city ? { contains: city } : undefined,
+        county: county ? { contains: county } : undefined,
+        OR: q
+          ? [
+              { title: { contains: q } },
+              { description: { contains: q } },
+              { categoryGroup: { contains: q } },
+              { city: { contains: q } },
+              { county: { contains: q } },
+            ]
+          : undefined,
+      },
+      include: jobInclude,
+      orderBy: { createdAt: "desc" },
+    });
+    const viewerId = (req as AuthedRequest).user?.id;
+    res.json({ requests: await Promise.all(jobs.map((job) => serializeJob(job, viewerId))) });
+  }),
+);
+
+customRequestsRouter.get(
+  "/mine",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const userId = (req as AuthedRequest).user.id;
+    const jobs = await prisma.job.findMany({
+      where: { isCustomRequest: true, posterId: userId },
+      include: jobInclude,
+      orderBy: { createdAt: "desc" },
+    });
+    res.json({ requests: await Promise.all(jobs.map((job) => serializeJob(job, userId))) });
+  }),
+);
+
+customRequestsRouter.post(
+  "/",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const body = requestSchema.parse(req.body);
+    assertNoContactInfo(body.title, body.description, body.neighborhood);
+    const job = await prisma.job.create({
+      data: {
+        posterId: user.id,
+        title: body.title.trim(),
+        category: CUSTOM_CATEGORY_NAME,
+        categoryGroup: normalizeGroup(body.categoryGroup),
+        isCustomRequest: true,
+        description: body.description.trim(),
+        country: body.country.toUpperCase(),
+        city: body.city.trim(),
+        county: body.county?.trim() || "",
+        neighborhood: body.neighborhood?.trim() || "",
+        postalCode: body.postalCode.trim(),
+        preferredDate: body.preferredDate || "",
+        preferredTime: body.preferredTime || "",
+        budgetType: body.budgetType,
+        budgetAmount: body.budgetAmount,
+        hours: body.hours && body.hours > 0 ? body.hours : null,
+        currency: normalizeCurrency(body.currency, body.country),
+        status: "open",
+      },
+      include: jobInclude,
+    });
+    res.status(201).json({ request: await serializeJob(job, user.id) });
+  }),
+);
+
+customRequestsRouter.get(
+  "/:id",
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const job = await loadOpenRequest(routeParam(req.params.id));
+    const viewer = (req as AuthedRequest).user;
+    const isParty = viewer && (viewer.id === job.posterId || viewer.id === job.hiredHelperId);
+    if (job.status !== "open" && !isParty) {
+      throw new HttpError(403, "This custom request is no longer open");
+    }
+    const offers =
+      viewer && viewer.id === job.posterId
+        ? await Promise.all(job.offers.map(serializeOffer))
+        : viewer
+          ? await Promise.all(job.offers.filter((offer) => offer.helperId === viewer.id).map(serializeOffer))
+          : [];
+    res.json({ request: await serializeJob(job, viewer?.id), offers });
+  }),
+);
+
+customRequestsRouter.patch(
+  "/:id",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const job = await loadOpenRequest(routeParam(req.params.id));
+    if (job.posterId !== user.id) throw new HttpError(403, "Only the hirer can edit this request");
+    if (job.status !== "open") throw new HttpError(400, "Only open custom requests can be edited");
+    const body = requestSchema.partial().parse(req.body);
+    assertNoContactInfo(body.title, body.description, body.neighborhood);
+    const country = (body.country || job.country).toUpperCase();
+    const updated = await prisma.job.update({
+      where: { id: job.id },
+      data: {
+        title: body.title?.trim(),
+        description: body.description?.trim(),
+        categoryGroup: body.categoryGroup ? normalizeGroup(body.categoryGroup) : undefined,
+        country: body.country ? country : undefined,
+        city: body.city?.trim(),
+        county: body.county?.trim(),
+        neighborhood: body.neighborhood?.trim(),
+        postalCode: body.postalCode?.trim(),
+        preferredDate: body.preferredDate,
+        preferredTime: body.preferredTime,
+        budgetType: body.budgetType,
+        budgetAmount: body.budgetAmount,
+        hours: body.hours ?? ((body.budgetType || job.budgetType) === "hourly" ? job.hours : null),
+        currency: body.currency || body.country ? normalizeCurrency(body.currency, country) : undefined,
+      },
+      include: jobInclude,
+    });
+    res.json({ request: await serializeJob(updated, user.id) });
+  }),
+);
+
+customRequestsRouter.post(
+  "/:id/cancel",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const job = await loadOpenRequest(routeParam(req.params.id));
+    if (job.posterId !== user.id) throw new HttpError(403, "Only the hirer can cancel this request");
+    if (job.status !== "open") throw new HttpError(400, "Only open custom requests can be cancelled here");
+    await prisma.offer.updateMany({ where: { jobId: job.id, status: "pending" }, data: { status: "declined" } });
+    const updated = await prisma.job.update({
+      where: { id: job.id },
+      data: { status: "cancelled" },
+      include: jobInclude,
+    });
+    res.json({ request: await serializeJob(updated, user.id) });
+  }),
+);
+
+customRequestsRouter.post(
+  "/:id/offers",
+  requireAuth,
+  requireMember,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const offer = await createOfferForOpenJob(routeParam(req.params.id), user, req.body);
+    res.status(201).json({ offer });
+  }),
+);
+
+customRequestsRouter.post(
+  "/:id/offers/:offerId/accept",
+  requireAuth,
+  requireMember,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    res.json(await acceptOfferOnOpenJob(routeParam(req.params.id), routeParam(req.params.offerId), user));
+  }),
+);
+
+customRequestsRouter.post(
+  "/:id/offers/:offerId/decline",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const job = await loadOpenRequest(routeParam(req.params.id));
+    if (job.posterId !== user.id) throw new HttpError(403, "Only the hirer can decline an offer");
+    if (job.status !== "open") throw new HttpError(400, "This custom request is no longer open");
+    const offer = job.offers.find((item) => item.id === routeParam(req.params.offerId));
+    if (!offer || offer.status !== "pending") throw new HttpError(404, "Offer not found");
+    const updated = await prisma.offer.update({
+      where: { id: offer.id },
+      data: { status: "declined" },
+      include: { helper: true },
+    });
+    res.json({ offer: await serializeOffer(updated) });
+  }),
+);

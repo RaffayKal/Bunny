@@ -1,0 +1,293 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  NO_MINIMUM_HOURS_NOTE,
+  categoryByName,
+  contactInfoError,
+  formatMoney,
+  localeForCountry,
+  locationLabel,
+  type CategorySummary,
+  type HelperListing,
+  type ReviewDto,
+} from "@bunny/shared";
+import { api, ApiError } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { clearDraft, loadDraft, saveDraft, withReturnTo } from "../lib/drafts";
+import { useMembershipPrice } from "../lib/membershipPrice";
+import { CountrySelect } from "../components/CountrySelect";
+import { HelperBadges } from "../components/HelperBadges";
+import { ProtectedPaymentStrip } from "../components/ProtectedPaymentStrip";
+import { ContactInfoWarning } from "../components/ContactInfoWarning";
+
+type BookingDraft = {
+  description: string;
+  preferredDate: string;
+  preferredTime: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  postalCode: string;
+  country: string;
+  hours: string;
+  agreedAmount: string;
+  customOffer: boolean;
+};
+
+export function HelperPage() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const { user } = useAuth();
+  const { priceLabel, priceMo } = useMembershipPrice();
+  const navigate = useNavigate();
+  const [helper, setHelper] = useState<HelperListing | null>(null);
+  const [reviews, setReviews] = useState<ReviewDto[]>([]);
+  const [category, setCategory] = useState<CategorySummary | undefined>();
+  const [catalog, setCatalog] = useState<CategorySummary[]>([]);
+  const serviceId = params.get("service") || "";
+  const [error, setError] = useState("");
+  const [favorited, setFavorited] = useState(false);
+  const draftKey = `bunny_booking_draft_${id || "helper"}`;
+  const returnTo = `${location.pathname}${location.search}`;
+  const [form, setForm] = useState<BookingDraft>(() => {
+    const draft = loadDraft<BookingDraft>(draftKey);
+    if (!draft) {
+      return {
+        description: "",
+        preferredDate: "",
+        preferredTime: "",
+        address: "",
+        neighborhood: "",
+        city: user?.city || "",
+        postalCode: user?.postalCode || "",
+        country: user?.country || "US",
+        hours: "",
+        agreedAmount: "",
+        customOffer: false,
+      };
+    }
+    return {
+      ...draft,
+      hours: draft.hours == null || draft.hours === "" ? "" : String(draft.hours),
+      agreedAmount: draft.agreedAmount == null || draft.agreedAmount === "" ? "" : String(draft.agreedAmount),
+    };
+  });
+
+  useEffect(() => {
+    saveDraft(draftKey, form);
+  }, [draftKey, form]);
+
+  useEffect(() => {
+    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => {
+      setCatalog(data.categories);
+      const slug = params.get("category") || "";
+      setCategory(slug ? data.categories.find((item) => item.slug === slug || item.name === slug) : undefined);
+    });
+  }, [params]);
+
+  useEffect(() => {
+    if (!id) return;
+    api<{ helper: HelperListing; reviews: ReviewDto[] }>(`/api/helpers/${id}`).then((data) => {
+      setHelper(data.helper);
+      setReviews(data.reviews);
+      const service =
+        data.helper.services.find((item) => item.id === serviceId) ||
+        data.helper.services.find((item) => item.category === category?.name) ||
+        data.helper.matchedService;
+      if (service) {
+        setForm((current) => ({
+          ...current,
+          city: current.city || data.helper.city,
+          postalCode: current.postalCode || data.helper.postalCode,
+          country: current.country || data.helper.country,
+          agreedAmount: current.customOffer
+            ? current.agreedAmount
+            : String(
+                service.rateType === "hourly" && Number(current.hours) > 0
+                  ? service.rateAmount * Number(current.hours)
+                  : service.rateAmount,
+              ),
+        }));
+      }
+    });
+  }, [id, category?.name, serviceId]);
+
+  useEffect(() => {
+    if (!user || !id) return;
+    api<{ favorites: HelperListing[] }>("/api/favorites")
+      .then((data) => setFavorited(data.favorites.some((item) => item.id === id)))
+      .catch(() => setFavorited(false));
+  }, [user?.id, id]);
+
+  const service = useMemo(() => {
+    if (!helper) return undefined;
+    return (
+      helper.services.find((item) => item.id === serviceId) ||
+      helper.services.find((item) => item.category === category?.name) ||
+      helper.matchedService
+    );
+  }, [helper, serviceId, category?.name]);
+
+  const lockedAmount = service
+    ? service.rateType === "hourly" && Number(form.hours) > 0
+      ? service.rateAmount * Number(form.hours)
+      : service.rateAmount
+    : Number(form.agreedAmount) || 0;
+  const parsedAmount = Number(form.agreedAmount);
+  const displayAmount = form.customOffer
+    ? form.agreedAmount !== "" && Number.isFinite(parsedAmount) && parsedAmount > 0
+      ? parsedAmount
+      : 0
+    : lockedAmount;
+
+  if (!helper) return <p>Loading helper…</p>;
+
+  function goAuth(path: string) {
+    saveDraft(draftKey, form);
+    navigate(withReturnTo(path, returnTo));
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!user) {
+      goAuth("/login");
+      return;
+    }
+    if (!helper) return;
+    const blocked = contactInfoError(form.description, form.neighborhood);
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
+    if (!(displayAmount > 0)) {
+      setError("Enter an agreed job price");
+      return;
+    }
+    setError("");
+    try {
+      const data = await api<{ job: { id: string } }>("/api/bookings", {
+        method: "POST",
+        body: JSON.stringify({
+          helperId: helper.id,
+          category: category?.name || service?.category,
+          serviceId: service?.id,
+          ...form,
+          hours: Number(form.hours) > 0 ? Number(form.hours) : undefined,
+          agreedAmount: displayAmount,
+        }),
+      });
+      clearDraft(draftKey);
+      navigate(`/jobs/${data.job.id}`);
+    } catch (err) {
+      saveDraft(draftKey, form);
+      if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") goAuth("/membership");
+      else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") goAuth("/wallet");
+      else setError(err instanceof Error ? err.message : "Could not book helper");
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="card">
+        <div className="spread">
+          <h1>{helper.name}</h1>
+          <span className="badge">{helper.averageRating ? `${helper.averageRating}★ · ${helper.reviewCount} reviews` : "New helper"}</span>
+        </div>
+        <p className="muted">{locationLabel(helper)}</p>
+        <HelperBadges helper={helper} />
+        <p>{helper.serviceExperience || helper.bio}</p>
+        <p className="muted">{helper.availability || "Availability on request"}</p>
+        {user && user.id !== helper.id && (
+          <button
+            className="btn secondary"
+            type="button"
+            onClick={async () => {
+              if (favorited) await api(`/api/favorites/${helper.id}`, { method: "DELETE" });
+              else await api(`/api/favorites/${helper.id}`, { method: "POST" });
+              setFavorited(!favorited);
+            }}
+          >
+            {favorited ? "Remove favorite" : "Favorite helper"}
+          </button>
+        )}
+        <div className="row">
+          {helper.services.map((item) => (
+            <Link
+              key={item.id}
+              className="badge"
+              to={`/helpers/${helper.id}?service=${item.id}&category=${item.isCustom ? "other" : catalog.find((entry) => entry.name === item.category)?.slug || categoryByName(item.category)?.slug || ""}`}
+            >
+              {item.isCustom ? item.title : item.category}: {formatMoney(item.rateAmount, item.currency, localeForCountry(helper.country))}
+              {item.rateType === "hourly" ? "/hr" : " flat"}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <form className="card" onSubmit={onSubmit}>
+        <h2>Book Helper</h2>
+        {!user && <p className="notice">Sign in and start a {priceLabel} membership to book. <Link to={withReturnTo("/login", returnTo)}>Sign in</Link></p>}
+        {user && !user.membershipActive && <p className="notice">An active {priceLabel} membership is required. <Link to={withReturnTo("/membership", returnTo)}>See membership</Link></p>}
+        {error && <div className="error">{error}</div>}
+        <p className="muted">
+          {service?.isCustom ? `Custom service: ${service.title}` : `Category: ${category?.name || service?.category}`}
+        </p>
+        {service?.isCustom && <p>{service.description}</p>}
+        <label className="field">What do you need done?<textarea required minLength={10} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+        <ContactInfoWarning values={[form.description, form.neighborhood]} />
+        <div className="filters">
+          <label className="field">Date<input type="date" value={form.preferredDate} onChange={(e) => setForm({ ...form, preferredDate: e.target.value })} /></label>
+          <label className="field">Time<input type="time" value={form.preferredTime} onChange={(e) => setForm({ ...form, preferredTime: e.target.value })} /></label>
+          <label className="field">Address<input required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></label>
+          <label className="field">Neighborhood<input value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} /></label>
+          <label className="field">Country
+            <CountrySelect value={form.country} onChange={(country) => setForm({ ...form, country })} />
+          </label>
+          <label className="field">City<input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
+          <label className="field">Postal code<input required value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
+          {service?.rateType === "hourly" && (
+            <label className="field">Hours (optional)<input type="number" min={0} step="any" value={form.hours} onChange={(e) => {
+              const hours = e.target.value;
+              const nextHours = Number(hours);
+              setForm({
+                ...form,
+                hours,
+                agreedAmount: form.customOffer
+                  ? form.agreedAmount
+                  : String(nextHours > 0 ? service.rateAmount * nextHours : service.rateAmount),
+              });
+            }} /></label>
+          )}
+          <label className="field">
+            Agreed job price
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={form.customOffer ? form.agreedAmount : form.agreedAmount || String(lockedAmount)}
+              onChange={(e) => setForm({ ...form, customOffer: true, agreedAmount: e.target.value })}
+            />
+          </label>
+        </div>
+        <p className="muted">{NO_MINIMUM_HOURS_NOTE}. You can agree on a flat job price or any flexible duration.</p>
+        <div className="checkout-summary">
+          <div>Agreed job price: {formatMoney(displayAmount, service?.currency || helper.currency, localeForCountry(helper.country))}</div>
+          <div>$0 Bunny service fee — covered by your {priceMo} membership</div>
+          <div className="muted">Protected Payment: payment held until you approve after PIN check-in, proof photos, and sign-off.</div>
+        </div>
+        <ProtectedPaymentStrip />
+        <button className="btn" type="submit">Book and authorize payment</button>
+      </form>
+
+      {reviews.length > 0 && (
+        <div className="card">
+          <h2>Reviews</h2>
+          {reviews.map((review) => (
+            <p key={review.id}><span className="stars">{"★".repeat(review.rating)}</span> {review.comment}</p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

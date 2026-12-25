@@ -1,0 +1,15 @@
+export const colors = {
+  ink: "#18181B",
+  muted: "#52525B",
+  paper: "#FFF5F8",
+  card: "#FFFFFF",
+  line: "#FCE7F3",
+  forest: "#E11D74",
+  forestDark: "#BE185D",
+  pink: "#E11D74",
+  pinkBright: "#EC4899",
+  gold: "#BE185D",
+  danger: "#A33B32",
+  white: "#FFFFFF",
+  badge: "#FDF2F8",
+};

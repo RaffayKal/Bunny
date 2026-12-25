@@ -1,0 +1,70 @@
+import type { NextFunction, Request, Response } from "express";
+import jwt from "jsonwebtoken";
+import type { User } from "@prisma/client";
+import { env } from "../env.js";
+import { prisma } from "../db.js";
+import { HttpError } from "../lib/http.js";
+import { isMembershipActive, refreshMembership } from "../lib/users.js";
+
+export type AuthedRequest = Request & { user: User };
+
+export function signToken(userId: string) {
+  return jwt.sign({ sub: userId }, env.jwtSecret, { expiresIn: "30d" });
+}
+
+async function loadUser(req: Request) {
+  const header = req.headers.authorization;
+  const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, env.jwtSecret) as { sub: string };
+    const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+    if (!user) return null;
+    return refreshMembership(user);
+  } catch {
+    return null;
+  }
+}
+
+export async function optionalAuth(req: Request, _res: Response, next: NextFunction) {
+  const user = await loadUser(req);
+  if (user) (req as AuthedRequest).user = user;
+  next();
+}
+
+export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
+  const user = await loadUser(req);
+  if (!user) return next(new HttpError(401, "Please sign in to continue"));
+  if (user.suspended) {
+    return next(
+      new HttpError(
+        403,
+        "Your Bunny account has been suspended. Contact the owner if you think this is a mistake.",
+        "ACCOUNT_SUSPENDED",
+      ),
+    );
+  }
+  (req as AuthedRequest).user = user;
+  next();
+}
+
+export function requireMember(req: Request, _res: Response, next: NextFunction) {
+  const user = (req as AuthedRequest).user;
+  if (!user) return next(new HttpError(401, "Please sign in to continue"));
+  if (!isMembershipActive(user)) {
+    return next(
+      new HttpError(
+        402,
+        "An active Bunny membership is required for this action",
+        "MEMBERSHIP_REQUIRED",
+      ),
+    );
+  }
+  next();
+}
+
+export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
+  const user = (req as AuthedRequest).user;
+  if (!user?.isAdmin) return next(new HttpError(403, "Admin access required"));
+  next();
+}

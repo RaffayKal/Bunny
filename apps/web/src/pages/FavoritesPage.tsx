@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { formatMoney, localeForCountry, locationLabel, type HelperListing } from "@bunny/shared";
+import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+
+export function FavoritesPage() {
+  const { user } = useAuth();
+  const [favorites, setFavorites] = useState<HelperListing[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    api<{ favorites: HelperListing[] }>("/api/favorites").then((data) => setFavorites(data.favorites));
+  }, [user?.id]);
+
+  if (!user) {
+    return (
+      <div className="card">
+        <h1>Favorites</h1>
+        <Link className="btn" to="/login">Sign in</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack">
+      <h1>Favorites</h1>
+      <div className="grid jobs">
+        {favorites.map((helper) => (
+          <div key={helper.id} className="card">
+            <div className="spread">
+              <strong>{helper.name}</strong>
+              {helper.topBunny && <span className="badge">Top Bunny</span>}
+            </div>
+            <p className="muted">{locationLabel(helper)}</p>
+            <p>{helper.reliabilityPercent}% reliable · {helper.completedJobsCount} jobs</p>
+            {helper.matchedService && (
+              <p>
+                {formatMoney(helper.matchedService.rateAmount, helper.matchedService.currency, localeForCountry(helper.country))}
+                {helper.matchedService.rateType === "hourly" ? "/hr" : " flat"}
+              </p>
+            )}
+            <Link className="btn" to={`/helpers/${helper.id}`}>Book Again</Link>
+          </div>
+        ))}
+      </div>
+      {favorites.length === 0 && <p className="muted">Favorite a helper from their profile to rebook quickly.</p>}
+    </div>
+  );
+}

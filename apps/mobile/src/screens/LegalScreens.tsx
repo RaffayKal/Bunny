@@ -1,0 +1,43 @@
+import { ScrollView, Text } from "react-native";
+import { useMembershipPrice } from "../lib/membershipPrice";
+import { ui } from "./ui";
+
+export function TermsScreen() {
+  const { priceUsd, priceUsdWithTax } = useMembershipPrice();
+  return (
+    <ScrollView contentContainerStyle={ui.page}>
+      <Text style={ui.title}>Terms of Service</Text>
+      <Text>Bunny is a marketplace that connects independent helpers and hirers. Helpers are independent contractors, not Bunny employees.</Text>
+      <Text style={ui.h2}>Membership</Text>
+      <Text>Membership is {priceUsdWithTax} and renews automatically until you cancel from the Membership screen. The {priceUsd} base price does not include applicable taxes or any legally required fees.</Text>
+      <Text style={ui.h2}>Protected Payment</Text>
+      <Text>Booking payments are held until you approve. The helper checks in with the arrival PIN, uploads proof photos, and the hirer has 48 hours to sign off.</Text>
+      <Text style={ui.h2}>Cancellations and no-shows</Text>
+      <Text>If a helper declines, cancels, or is a no-show before PIN check-in, the held payment is refunded.</Text>
+      <Text style={ui.h2}>Disputes</Text>
+      <Text>A hirer can freeze the Protected Payment. Bunny reviews the booking and can release payment, issue a partial refund, or refund the hirer in full.</Text>
+    </ScrollView>
+  );
+}
+
+export function PrivacyScreen() {
+  return (
+    <ScrollView contentContainerStyle={ui.page}>
+      <Text style={ui.title}>Privacy Policy</Text>
+      <Text>Bunny collects account, booking, payment, message, and photo records needed to run the marketplace. Stripe processes card and bank payments. Bunny stores masked payment metadata only. Helpers may complete Stripe Identity and an optional Checkr background check.</Text>
+      <Text>We use this information to verify email, process payments, send booking notifications, and resolve disputes. We do not sell personal information.</Text>
+      <Text style={ui.h2}>Photo retention</Text>
+      <Text>Completion proof and dispute photos are kept only for the minimum 180-day payment and dispute window, or longer while a dispute or legal hold is active. After that window ends and no legal hold remains, Bunny purges the photos.</Text>
+    </ScrollView>
+  );
+}
+
+export function SafetyScreen() {
+  return (
+    <ScrollView contentContainerStyle={ui.page}>
+      <Text style={ui.title}>Payment Protection & Safety</Text>
+      <Text>Protected Payment holds the job amount until the hirer approves. Helpers remain independent contractors.</Text>
+      <Text>The helper checks in with the arrival PIN, uploads completion proof, and the hirer has 48 hours to sign off or report an issue. A no-show before check-in is refunded. Disputes freeze payment until the owner resolves them.</Text>
+    </ScrollView>
+  );
+}
