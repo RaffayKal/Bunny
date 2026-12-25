@@ -148,7 +148,7 @@ export function CustomRequestDetailPage() {
                     </button>
                   ) : (
                     <Link className="btn" to={withReturnTo("/membership", `/custom-requests/${request.id}`)}>
-                      Activate membership ($0.99/mo + applicable tax) to message and hire this helper
+                      Activate membership ($0.99 USD/month + applicable taxes) to message and hire this helper
                     </Link>
                   )}
                   <button
@@ -172,7 +172,7 @@ export function CustomRequestDetailPage() {
           {!user && <p className="notice">Sign in as an active-member helper to offer. <Link to="/login">Sign in</Link></p>}
           {user && !user.membershipActive && (
             <div className="notice">
-              <p>You can tell the hirer you are available without a membership. Messaging and sending a custom offer require membership ($0.99/mo + applicable tax).</p>
+              <p>You can tell the hirer you are available without a membership. Messaging and sending a custom offer require membership ($0.99 USD/month + applicable taxes).</p>
               <div className="row">
                 <button
                   className="btn"

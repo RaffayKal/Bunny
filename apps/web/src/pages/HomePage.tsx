@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, type CategorySummary, type CustomServiceListing } from "@bunny/shared";
 import { api } from "../lib/api";
@@ -7,28 +7,88 @@ import { CountrySelect } from "../components/CountrySelect";
 import { useAuth } from "../lib/auth";
 import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
+type CategoryCacheEntry = {
+  categories: CategorySummary[];
+  customServices: CustomServiceListing[];
+};
+
+const categoryCache = new Map<string, CategoryCacheEntry>();
+
+function categoryCacheKey(q: string, country: string, city: string) {
+  return `${q}\0${country}\0${city}`;
+}
+
+function readCategoryCache(q: string, country: string, city: string) {
+  return categoryCache.get(categoryCacheKey(q, country, city)) || null;
+}
+
 export function HomePage() {
   const { user } = useAuth();
   const { items: alerts } = useAvailabilityAlerts();
-  const [categories, setCategories] = useState<CategorySummary[]>([]);
-  const [customServices, setCustomServices] = useState<CustomServiceListing[]>([]);
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
+  const cached = readCategoryCache(q, country, city);
+  const [categories, setCategories] = useState<CategorySummary[]>(cached?.categories || []);
+  const [customServices, setCustomServices] = useState<CustomServiceListing[]>(cached?.customServices || []);
+  const [loading, setLoading] = useState(!cached);
+  const [error, setError] = useState("");
   const { priceMoWithTax } = useMembershipPrice();
+  const requestIdRef = useRef(0);
 
-  async function load() {
+  async function load(nextQ = q, nextCountry = country, nextCity = city) {
+    const requestId = ++requestIdRef.current;
+    const key = categoryCacheKey(nextQ, nextCountry, nextCity);
+    const cachedEntry = categoryCache.get(key) || null;
+    if (cachedEntry) {
+      setCategories(cachedEntry.categories);
+      setCustomServices(cachedEntry.customServices);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setError("");
+
     const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (country) params.set("country", country);
-    if (city) params.set("city", city);
-    const data = await api<{ categories: CategorySummary[]; customServices: CustomServiceListing[] }>(`/api/categories?${params.toString()}`);
-    setCategories(data.categories);
-    setCustomServices(data.customServices || []);
+    if (nextQ) params.set("q", nextQ);
+    if (nextCountry) params.set("country", nextCountry);
+    if (nextCity) params.set("city", nextCity);
+
+    const apply = (data: { categories?: CategorySummary[]; customServices?: CustomServiceListing[] }) => {
+      const nextCategories = Array.isArray(data.categories) ? data.categories : [];
+      const nextCustomServices = Array.isArray(data.customServices) ? data.customServices : [];
+      categoryCache.set(key, { categories: nextCategories, customServices: nextCustomServices });
+      if (requestId !== requestIdRef.current) return;
+      setCategories(nextCategories);
+      setCustomServices(nextCustomServices);
+      setError("");
+    };
+
+    try {
+      const data = await api<{ categories: CategorySummary[]; customServices: CustomServiceListing[] }>(`/api/categories?${params.toString()}`);
+      apply(data);
+    } catch (firstError) {
+      try {
+        const data = await api<{ categories: CategorySummary[]; customServices: CustomServiceListing[] }>(`/api/categories?${params.toString()}`);
+        apply(data);
+      } catch (retryError) {
+        if (requestId !== requestIdRef.current) return;
+        if (!cachedEntry) {
+          setCategories([]);
+          setCustomServices([]);
+        }
+        setError(retryError instanceof Error ? retryError.message : firstError instanceof Error ? firstError.message : "Could not load categories");
+      }
+    } finally {
+      if (requestId === requestIdRef.current) setLoading(false);
+    }
   }
 
   useEffect(() => {
-    void load();
+    void load(q, country, city);
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [q, country, city]);
 
   const grouped = useMemo(() => {
@@ -49,7 +109,7 @@ export function HomePage() {
           <p className="badge gold">Worldwide helpers, {priceMoWithTax}</p>
           <h1>Need someone?</h1>
           <p className="hero-free-posting" style={{ fontWeight: 700, fontSize: 18 }}>
-            Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.
+            Join and post jobs, services, or a Dating profile for free. A Bunny membership ({priceMoWithTax}) unlocks messaging, sending or accepting offers, and hiring.
           </p>
           <p className="hero-subhead">Local jobs, helpers, and Dating.</p>
           <p>
@@ -104,9 +164,19 @@ export function HomePage() {
           void load();
         }}
       >
-        <input placeholder="Search categories or custom services" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input
+          aria-label="Search categories or custom services"
+          placeholder="Search categories or custom services"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
         <CountrySelect value={country} onChange={setCountry} allowEmpty />
-        <input placeholder="City, town, or region" value={city} onChange={(e) => setCity(e.target.value)} />
+        <input
+          aria-label="City, town, or region"
+          placeholder="City, town, or region"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+        />
         <button className="btn" type="submit">Filter helpers</button>
       </form>
 
@@ -135,6 +205,13 @@ export function HomePage() {
       )}
 
       <div id="categories" />
+      {loading && categories.length === 0 ? <p className="muted">Loading categories…</p> : null}
+      {error && categories.length === 0 ? (
+        <div className="error">
+          {error}{" "}
+          <button className="btn secondary" type="button" onClick={() => void load()}>Try again</button>
+        </div>
+      ) : null}
       {grouped.map((entry) => (
         <section key={entry.group} className="category-group">
           <h2>{entry.group}</h2>
@@ -152,9 +229,9 @@ export function HomePage() {
                   <span style={{ fontSize: 28 }}>{category.icon}</span>
                   {category.helperCount ? (
                     <span className="badge">{category.helperCount} {category.helperCount === 1 ? "helper" : "helpers"}</span>
-                  ) : category.helperCount === 0 ? (
-                    <span className="badge">Post a request</span>
-                  ) : null}
+                  ) : (
+                    <span className="badge">{category.slug === "dating" ? "Open Dating" : "Browse helpers"}</span>
+                  )}
                 </div>
                 <h3 style={{ marginTop: 12 }}>{category.name}</h3>
                 <p className="muted">{category.description}</p>
@@ -163,7 +240,9 @@ export function HomePage() {
           </div>
         </section>
       ))}
-      {categories.length === 0 && <p className="muted">No categories match that search.</p>}
+      {!loading && !error && categories.length === 0 && (
+        <p className="muted">{q || country || city ? "No categories match that search." : "No categories are available right now."}</p>
+      )}
     </div>
   );
 }

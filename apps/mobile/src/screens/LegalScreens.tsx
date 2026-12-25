@@ -10,7 +10,7 @@ export function TermsScreen() {
       <Text style={ui.title}>Terms of Service</Text>
       <Text>Bunny is a marketplace that connects independent helpers and hirers. Helpers are independent contractors, not Bunny employees.</Text>
       <Text style={ui.h2}>Membership</Text>
-      <Text>Membership is {priceUsdWithTax} and renews automatically until you cancel from the Membership screen. The {priceUsd} base price does not include applicable taxes or any legally required fees.</Text>
+      <Text>Membership is {priceUsdWithTax} and renews automatically until you cancel from the Membership screen. The {priceUsd} base price does not include applicable taxes.</Text>
       <Text style={ui.h2}>Protected Payment</Text>
       <Text>Booking payments are held until you approve. The helper checks in with the arrival PIN, uploads proof photos, and the hirer has 48 hours to sign off.</Text>
       <Text style={ui.h2}>Cancellations and no-shows</Text>

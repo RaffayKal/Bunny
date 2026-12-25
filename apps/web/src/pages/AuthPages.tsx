@@ -70,14 +70,17 @@ export function SignupPage() {
       <label className="field">Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
       <label className="field">Email<input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
       <label className="field">Password<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
-      <label className="field">Country
-        <CountrySelect value={form.country} onChange={(country) => setForm({ ...form, country })} />
-      </label>
+      <div className="field">
+        <span id="signup-country-label">Country</span>
+        <CountrySelect labelledBy="signup-country-label" value={form.country} onChange={(country) => setForm({ ...form, country })} />
+      </div>
       <label className="field">City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
       <label className="field">Postal code<input value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
       <label className="row">
         <input type="checkbox" checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} required />
-        I agree to the <Link to="/terms">Terms of Service</Link>, <Link to="/guidelines">Community Guidelines</Link>, and <Link to="/privacy">Privacy Policy</Link>
+        <span className="consent-copy">
+          I agree to the <Link to="/terms">Terms of Service</Link>, <Link to="/guidelines">Community Guidelines</Link>, and <Link to="/privacy">Privacy Policy</Link>
+        </span>
       </label>
       <button className="btn" type="submit">Create account</button>
     </form>

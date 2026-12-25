@@ -96,7 +96,7 @@ export function MembershipPage() {
 
   const priceLabel = livePrice.priceLabel || info?.priceLabel || "$0.99/month";
   const priceUsd = livePrice.priceUsd || priceLabel.replace("/month", " USD/month");
-  const priceUsdWithTax = livePrice.priceUsdWithTax || `${priceUsd} + applicable taxes and any legally required fees`;
+  const priceUsdWithTax = livePrice.priceUsdWithTax || `${priceUsd} + applicable taxes`;
 
   if (!user) {
     return (
@@ -126,11 +126,11 @@ export function MembershipPage() {
 
       {info && !info.active && (
         <div className="card">
-          <h2>Pay {priceLabel} + applicable tax in-app</h2>
+          <h2>Pay {priceUsdWithTax} in-app</h2>
           <p>This is the only membership payment path. After Stripe or local checkout succeeds, you become an active member right away.</p>
           <p className="muted">By paying, you agree to the <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>. Membership is {priceUsdWithTax} and renews automatically until you cancel. Stripe Tax is calculated exclusively at checkout and added on top of the {priceUsd} base price.</p>
           <button className="btn" disabled={busy} onClick={() => void startCheckout()}>
-            Pay {priceLabel} + applicable tax in-app
+            Pay {priceUsdWithTax} in-app
           </button>
         </div>
       )}
@@ -166,7 +166,7 @@ export function MembershipPage() {
           </label>
           </div>
           <div className="row">
-            <button className="btn" disabled={busy} onClick={() => void completeDemoPay()}>Pay {priceLabel.replace("/month", "")} + applicable tax and activate</button>
+            <button className="btn" disabled={busy} onClick={() => void completeDemoPay()}>Pay {priceUsdWithTax} and activate</button>
             <button className="btn secondary" onClick={() => setCheckoutOpen(false)}>Cancel</button>
           </div>
         </div>

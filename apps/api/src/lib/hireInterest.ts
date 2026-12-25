@@ -59,7 +59,7 @@ export async function recordHireInterest(opts: {
       [
         `${opts.hirer.name} is interested in hiring you for ${opts.category}${interest.city ? ` in ${interest.city}` : ""}.`,
         "Open Bunny to review this interest.",
-        "Activate a Bunny membership ($0.99/mo + applicable tax) to message and accept the job.",
+        "Activate a Bunny membership ($0.99 USD/month + applicable taxes) to message and accept the job.",
         "This alert does not include phone numbers, email addresses, or other contact details.",
       ].join("\n"),
     );

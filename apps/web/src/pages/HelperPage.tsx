@@ -41,7 +41,7 @@ export function HelperPage() {
   const [params] = useSearchParams();
   const location = useLocation();
   const { user } = useAuth();
-  const { priceLabel, priceMo } = useMembershipPrice();
+  const { priceLabel, priceMo, priceUsdWithTax } = useMembershipPrice();
   const navigate = useNavigate();
   const [helper, setHelper] = useState<HelperListing | null>(null);
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
@@ -234,11 +234,11 @@ export function HelperPage() {
       <form className="card" onSubmit={onSubmit}>
         <h2>Book Helper</h2>
         {!user && <p className="notice">Sign in and start a {priceLabel} membership to book. <Link to={withReturnTo("/login", returnTo)}>Sign in</Link></p>}
-        {user && !user.membershipActive && <p className="notice">You can notify this helper that you want to hire them. Activate a {priceLabel} + applicable tax membership to message and complete hiring. <Link to={withReturnTo("/membership", returnTo)}>See membership</Link></p>}
+        {user && !user.membershipActive && <p className="notice">You can notify this helper that you want to hire them. Activate a {priceUsdWithTax} membership to message and complete hiring. <Link to={withReturnTo("/membership", returnTo)}>See membership</Link></p>}
         {notice ? (
           <div className="notice">
             <p>{notice}</p>
-            <Link className="btn" to={withReturnTo("/membership", returnTo)}>Activate membership ($0.99/mo + applicable tax) to message and hire</Link>
+            <Link className="btn" to={withReturnTo("/membership", returnTo)}>Activate membership ({priceUsdWithTax}) to message and hire</Link>
           </div>
         ) : null}
         {error && <div className="error">{error}</div>}
@@ -255,9 +255,10 @@ export function HelperPage() {
           <label className="field">Time<input type="time" value={form.preferredTime} onChange={(e) => setForm({ ...form, preferredTime: e.target.value })} /></label>
           <label className="field">Address<input required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></label>
           <label className="field">Neighborhood<input value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} /></label>
-          <label className="field">Country
-            <CountrySelect value={form.country} onChange={(country) => setForm({ ...form, country })} />
-          </label>
+          <div className="field">
+            <span id="helper-country-label">Country</span>
+            <CountrySelect labelledBy="helper-country-label" value={form.country} onChange={(country) => setForm({ ...form, country })} />
+          </div>
           <label className="field">City<input required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
           <label className="field">Postal code<input required value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
           {service?.rateType === "hourly" && (

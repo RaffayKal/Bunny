@@ -36,6 +36,14 @@ export function setToken(token: string | null) {
   else localStorage.removeItem("bunny_token");
 }
 
+const getCache = new Map<string, unknown>();
+
+function cacheKey(path: string, options: RequestInit) {
+  const method = (options.method || "GET").toUpperCase();
+  if (method !== "GET") return "";
+  return `${getToken() || ""}|${apiUrl(path)}`;
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body && !(options.body instanceof FormData)) {
@@ -43,8 +51,18 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  const key = cacheKey(path, options);
   const res = await fetch(apiUrl(path), { ...options, headers });
+  if (res.status === 304 && key && getCache.has(key)) {
+    return getCache.get(key) as T;
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error || "Request failed", data.code);
+  if (!res.ok) {
+    if (key && getCache.has(key) && (res.status === 304 || res.status >= 500)) {
+      return getCache.get(key) as T;
+    }
+    throw new ApiError(res.status, data.error || "Request failed", data.code);
+  }
+  if (key) getCache.set(key, data);
   return data as T;
 }

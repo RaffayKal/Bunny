@@ -108,8 +108,8 @@ export function BunnyAssistant() {
 
   return (
     <>
-      <button className="assistant-fab" type="button" onClick={() => setOpen(true)}>
-        Bunny Assistant
+      <button className="assistant-fab" type="button" aria-label="Bunny Assistant" onClick={() => setOpen(true)}>
+        <span className="assistant-fab-label">Bunny Assistant</span>
       </button>
       {open ? (
         <div className="assistant-overlay" role="dialog" aria-label="Bunny Assistant">

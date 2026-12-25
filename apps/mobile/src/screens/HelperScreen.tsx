@@ -11,7 +11,7 @@ import { ui } from "./ui";
 
 export function HelperScreen({ route, navigation }: { route: any; navigation: any }) {
   const { user } = useAuth();
-  const { priceMo } = useMembershipPrice();
+  const { priceMo, priceMoWithTax } = useMembershipPrice();
   const [category, setCategory] = useState<CategorySummary | undefined>();
   const [helper, setHelper] = useState<HelperListing | null>(null);
   const [description, setDescription] = useState("");
@@ -121,13 +121,13 @@ export function HelperScreen({ route, navigation }: { route: any; navigation: an
       {service?.isCustom ? <Text>{service.description}</Text> : null}
       <Text style={ui.h2}>Book Helper</Text>
       {user && !user.membershipActive ? (
-        <Text>You can notify this helper that you want to hire them. Activate a {priceMo} + applicable tax membership to message and complete hiring.</Text>
+        <Text>You can notify this helper that you want to hire them. Activate a {priceMoWithTax} membership to message and complete hiring.</Text>
       ) : null}
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {notice ? <Text>{notice}</Text> : null}
       {notice ? (
         <Pressable style={ui.btn} onPress={() => navigation.navigate("Member")}>
-          <Text style={ui.btnText}>Activate membership ($0.99/mo + applicable tax) to message and hire</Text>
+          <Text style={ui.btnText}>Activate membership ($0.99 USD/month + applicable taxes) to message and hire</Text>
         </Pressable>
       ) : null}
       <TextInput style={ui.input} placeholder="What do you need done?" value={description} onChangeText={setDescription} />

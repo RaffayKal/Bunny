@@ -158,9 +158,10 @@ export function WalletPage() {
               Demo mode stores only bank name, country, rail ({bankRailLabel(bankRailForCountry(bankCountry))}), and last 4 digits.
               Full account numbers, IBANs, and sort codes are never saved.
             </p>
-            <label className="field">Country
-              <CountrySelect value={bankCountry} onChange={setBankCountry} />
-            </label>
+            <div className="field">
+              <span id="wallet-bank-country-label">Country</span>
+              <CountrySelect labelledBy="wallet-bank-country-label" value={bankCountry} onChange={setBankCountry} />
+            </div>
             <label className="field">Bank name<input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Chase, Barclays, or local bank" /></label>
             <label className="field">Account type
               <select value={accountType} onChange={(e) => setAccountType(e.target.value as "checking" | "savings")}>
@@ -212,9 +213,10 @@ export function WalletPage() {
           <form onSubmit={linkPayoutBank}>
             <h3>Link Bank Account for Payouts</h3>
             <p className="muted">Only display details are saved. Routing numbers, IBANs, sort codes, and full account numbers are never stored.</p>
-            <label className="field">Country
-              <CountrySelect value={payoutCountry} onChange={setPayoutCountry} />
-            </label>
+            <div className="field">
+              <span id="wallet-payout-country-label">Country</span>
+              <CountrySelect labelledBy="wallet-payout-country-label" value={payoutCountry} onChange={setPayoutCountry} />
+            </div>
             <label className="field">Bank name<input value={payoutBankName} onChange={(e) => setPayoutBankName(e.target.value)} placeholder="Local bank" /></label>
             <label className="field">Account type
               <select value={payoutAccountType} onChange={(e) => setPayoutAccountType(e.target.value as "checking" | "savings")}>

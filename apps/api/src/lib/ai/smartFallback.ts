@@ -104,7 +104,7 @@ export function smartChat(prompt: string) {
   if (/how bunny works|membership|message|offer|hire|join|post/.test(lower)) {
     return [
       "You can join Bunny and post jobs or services for free.",
-      "A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.",
+      "A Bunny membership ($0.99 USD/month + applicable taxes) unlocks messaging, sending or accepting offers, and hiring.",
       "Free hirers and workers still get match notifications when a helper is available or an employer wants to hire. Contact details stay hidden until membership is active.",
       "Protected Payment holds the job payment until the helper checks in with a 4-digit PIN, uploads completion proof photos, and the hirer signs off.",
       "There are no minimum hours. You can delete your account from Profile settings.",

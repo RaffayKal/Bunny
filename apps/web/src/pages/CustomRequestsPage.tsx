@@ -54,9 +54,9 @@ export function CustomRequestsPage() {
           void load().catch((err) => setError(err.message));
         }}
       >
-        <input placeholder="Search custom requests" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input aria-label="Search custom requests" placeholder="Search custom requests" value={q} onChange={(e) => setQ(e.target.value)} />
         <CountrySelect value={country} onChange={setCountry} allowEmpty />
-        <input placeholder="City, town, or region" value={city} onChange={(e) => setCity(e.target.value)} />
+        <input aria-label="City, town, or region" placeholder="City, town, or region" value={city} onChange={(e) => setCity(e.target.value)} />
         <button className="btn" type="submit">Filter</button>
       </form>
 

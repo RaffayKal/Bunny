@@ -124,7 +124,7 @@ describe("Bunny Assistant", () => {
     expect(res.status).toBe(200);
     expect(res.body.provider).toBe("smart");
     expect(res.body.providerLabel).toBe("Smart Helper");
-    expect(res.body.reply).toMatch(/\$0\.99\/mo \+ applicable tax/);
+    expect(res.body.reply).toMatch(/\$0\.99 USD\/month \+ applicable taxes/);
     expect(res.body.reply).toMatch(/4-digit PIN/);
   });
 

@@ -31,7 +31,7 @@ type DisputeInfo = {
 export function JobDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
-  const { priceLabel, priceMo } = useMembershipPrice();
+  const { priceMo, priceUsdWithTax } = useMembershipPrice();
   const navigate = useNavigate();
   const [job, setJob] = useState<JobSummary | null>(null);
   const [messages, setMessages] = useState<MessageDto[]>([]);
@@ -144,7 +144,7 @@ export function JobDetailPage() {
         </div>
         {isHelper && job.status === "pending_acceptance" && !user?.membershipActive && (
           <p className="notice">
-            A hirer wants to hire you. Activate a {priceLabel} + applicable tax membership to message and accept this job.{" "}
+            A hirer wants to hire you. Activate a {priceUsdWithTax} membership to message and accept this job.{" "}
             <Link to="/membership">Activate membership</Link>
           </p>
         )}
@@ -284,7 +284,7 @@ export function JobDetailPage() {
         <div className="card">
           <h2>Messages</h2>
           {!user.membershipActive ? (
-            <p className="notice">Activate a {priceLabel} + applicable tax membership to message other users. <Link to="/membership">Upgrade</Link></p>
+            <p className="notice">Activate a {priceUsdWithTax} membership to message other users. <Link to="/membership">Upgrade</Link></p>
           ) : (
             <>
               <div className="chat">

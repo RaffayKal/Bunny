@@ -10,7 +10,7 @@ export function TermsPage() {
       <p className="muted">Last updated December 25, 2026</p>
       <p>Bunny is a marketplace that connects independent helpers and hirers for local jobs. Helpers are independent contractors, not Bunny employees. Bunny does not employ helpers, set their hours, or supervise how they perform work.</p>
       <h2>Membership</h2>
-      <p>Hirers and helpers need an active Bunny membership to book, offer services, or message. Membership is {priceUsdWithTax} and renews automatically until you cancel. The {priceUsd} base price does not include applicable taxes or any legally required fees. Stripe Tax is added exclusively at checkout. You can cancel from the Membership page. Cancellation stops future renewals. The current paid period stays active until it ends.</p>
+      <p>Hirers and helpers need an active Bunny membership to book, offer services, or message. Membership is {priceUsdWithTax} and renews automatically until you cancel. The {priceUsd} base price does not include applicable taxes. Stripe Tax is added exclusively at checkout. You can cancel from the Membership page. Cancellation stops future renewals. The current paid period stays active until it ends.</p>
       <h2>Bookings and Protected Payment</h2>
       <p>When a hirer books a helper, Bunny places the agreed amount in Protected Payment. The payment is held until you approve. The helper checks in with the arrival PIN, uploads completion proof photos, and the hirer has a 48-hour sign-off window to approve and release payment.</p>
       <h2>Cancellations, no-shows, and refunds</h2>
