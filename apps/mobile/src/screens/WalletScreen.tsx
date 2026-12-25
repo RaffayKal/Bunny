@@ -119,7 +119,7 @@ export function WalletScreen({ navigation }: { navigation: any }) {
       ) : null}
       <Text style={ui.h2}>Link Bank Account</Text>
       <Text style={ui.muted}>
-        Demo mode saves bank name, country, rail ({bankRailLabel(bankRailForCountry(bankCountry))}), and last 4 only.
+        Saves bank name, country, rail ({bankRailLabel(bankRailForCountry(bankCountry))}), and last 4 only.
       </Text>
       <CountryPicker value={bankCountry} onChange={setBankCountry} />
       <TextInput style={ui.input} placeholder="Bank name" value={bankName} onChangeText={setBankName} />
@@ -224,9 +224,10 @@ export function WalletScreen({ navigation }: { navigation: any }) {
         onPress={async () => {
           setError("");
           try {
-            const data = await api<{ user: SessionUser }>("/api/payments/payouts/demo/bank", {
+            const data = await api<{ user: SessionUser }>("/api/payments/payouts/method", {
               method: "POST",
               body: JSON.stringify({
+                methodType: "bank",
                 bankName: payoutBankName,
                 accountType: payoutAccountType,
                 last4: payoutLast4,
