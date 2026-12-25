@@ -6,7 +6,7 @@ import {
   DATING_MEMBERSHIP_NOTE,
   type DatingProfileDto,
 } from "@bunny/shared";
-import { api, ApiError } from "../lib/api";
+import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ui } from "./ui";
 
@@ -124,14 +124,11 @@ export function DatingScreen({ navigation }: { navigation: any }) {
               style={ui.btn}
               onPress={() => {
                 void api(`/api/dating/${profile.userId}/connect`, { method: "POST" })
-                  .then(() => navigation.navigate("Helper", { id: profile.userId }))
-                  .catch((err) => {
-                    if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") navigation.navigate("Member");
-                    else setError(err.message);
-                  });
+                  .then(() => navigation.navigate("DatingChat", { userId: profile.userId }))
+                  .catch((err) => setError(err.message));
               }}
             >
-              <Text style={ui.btnText}>Connect</Text>
+              <Text style={ui.btnText}>Open Private Chat</Text>
             </Pressable>
           ) : (
             <Pressable style={ui.btn} onPress={() => void act(profile.userId, "interested")}>

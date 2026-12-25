@@ -107,6 +107,7 @@ export function JobDetailPage() {
     } catch (err) {
       if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") navigate("/membership");
       else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigate("/wallet");
+      else if (err instanceof ApiError && err.code === "OFFER_SERVICES_REQUIRED") navigate("/settings");
       else setError(err instanceof Error ? err.message : "Something went wrong");
     }
   }
@@ -148,12 +149,20 @@ export function JobDetailPage() {
             <Link to="/membership">Activate membership</Link>
           </p>
         )}
+        {isHelper && job.status === "pending_acceptance" && user?.membershipActive && !user.offerServices && (
+          <p className="notice">
+            Turn on Offer Services in Account Settings before accepting this job.{" "}
+            <Link to="/settings">Open settings</Link>
+          </p>
+        )}
         {isHelper && job.status === "pending_acceptance" && (
           <div className="row">
-            {user?.membershipActive ? (
+            {user?.membershipActive && user.offerServices ? (
               <button className="btn" onClick={() => guarded(async () => { await api(`/api/jobs/${job.id}/accept`, { method: "POST" }); })}>
                 Accept booking
               </button>
+            ) : user?.membershipActive ? (
+              <Link className="btn" to="/settings">Turn on Offer Services to accept</Link>
             ) : (
               <Link className="btn" to="/membership">Activate membership to accept</Link>
             )}

@@ -24,7 +24,7 @@ function readCategoryCache(q: string, country: string, city: string) {
 
 export function HomePage() {
   const { user } = useAuth();
-  const { items: alerts } = useAvailabilityAlerts();
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
@@ -103,7 +103,14 @@ export function HomePage() {
 
   return (
     <div className="stack">
-      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} /> : null}
+      {user ? (
+        <AvailabilityAlerts
+          items={alerts}
+          membershipActive={user.membershipActive}
+          onDismiss={(id) => void dismiss(id)}
+          onDismissAll={() => void dismissAll()}
+        />
+      ) : null}
       <section className="hero">
         <div>
           <p className="badge gold">Worldwide helpers, {priceMoWithTax}</p>
@@ -150,7 +157,8 @@ export function HomePage() {
             <p className="muted">Need help that is not a listed category? Post a custom job, including a dating meetup, or browse open requests and send an offer.</p>
           </div>
           <div className="row">
-            <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
+            <Link className="btn" to="/custom-requests/new">Request Help</Link>
+            <Link className="btn secondary" to="/help-offers/new">Offer Help</Link>
             <Link className="btn secondary" to="/job-board">Job Board</Link>
             <Link className="btn secondary" to="/custom-requests">Custom Requests</Link>
           </div>

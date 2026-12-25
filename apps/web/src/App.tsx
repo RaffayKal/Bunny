@@ -10,6 +10,8 @@ import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/
 import { GuidelinesPage, PrivacyPage, SafetyPage, TermsPage } from "./pages/LegalPages";
 import { MembershipPage } from "./pages/MembershipPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { PartnersPage } from "./pages/PartnersPage";
 import { WalletPage } from "./pages/WalletPage";
 import { AdminPage } from "./pages/AdminPage";
 import { MyJobsPage } from "./pages/MyJobsPage";
@@ -17,9 +19,12 @@ import { PublicProfilePage } from "./pages/PublicProfilePage";
 import { CustomRequestsPage } from "./pages/CustomRequestsPage";
 import { CustomRequestFormPage } from "./pages/CustomRequestFormPage";
 import { CustomRequestDetailPage } from "./pages/CustomRequestDetailPage";
+import { HelpOfferFormPage } from "./pages/HelpOfferFormPage";
+import { HelpOfferDetailPage } from "./pages/HelpOfferDetailPage";
 import { FavoritesPage } from "./pages/FavoritesPage";
 import { JobBoardPage } from "./pages/JobBoardPage";
 import { DatingPage, DatingProfilePage } from "./pages/DatingPage";
+import { DatingChatPage } from "./pages/DatingChatPage";
 import { useParams } from "react-router-dom";
 import { MarketplacePage } from "./pages/MarketplacePage";
 import { MarketplaceSellPage } from "./pages/MarketplaceSellPage";
@@ -38,6 +43,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/dating" element={<DatingPage />} />
+        <Route path="/dating/chat/:userId" element={<DatingChatPage />} />
         <Route path="/dating/:userId" element={<DatingProfileRoute />} />
         <Route path="/categories/dating" element={<DatingPage />} />
         <Route path="/categories/:slug" element={<CategoryPage />} />
@@ -55,6 +61,8 @@ export default function App() {
         <Route path="/custom-requests/new" element={<CustomRequestFormPage />} />
         <Route path="/custom-requests/:id/edit" element={<CustomRequestFormPage />} />
         <Route path="/custom-requests/:id" element={<CustomRequestDetailPage />} />
+        <Route path="/help-offers/new" element={<HelpOfferFormPage />} />
+        <Route path="/help-offers/:id" element={<HelpOfferDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
@@ -67,6 +75,9 @@ export default function App() {
         <Route path="/safety" element={<SafetyPage />} />
         <Route path="/membership" element={<MembershipPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/partners" element={<PartnersPage />} />
+        <Route path="/advertise" element={<PartnersPage />} />
         <Route path="/people/:id" element={<PublicProfilePage />} />
         <Route path="/wallet" element={<WalletPage />} />
         <Route path="/admin" element={<AdminPage />} />

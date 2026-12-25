@@ -5,6 +5,7 @@ import { env, isProduction } from "../env.js";
 import { applyCheckrReport, assertCheckrWebhookAuth } from "../lib/checkr.js";
 import { activatePaidMembership, checkoutSessionIsPaid, membershipExpiry, subscriptionPeriodEnd } from "../lib/membership.js";
 import { applyStoreBillingEvent, assertStoreBillingWebhookAuth, parseStoreBillingEvent, parseWebhookBody } from "../lib/storeBilling.js";
+import { persistStripePaymentMethod } from "../lib/methods.js";
 import { getStripe } from "../lib/stripe.js";
 
 export const webhooksRouter = Router();
@@ -87,54 +88,8 @@ webhooksRouter.post("/stripe", async (req: Request, res: Response) => {
             ? setupIntent.payment_method
             : setupIntent.payment_method?.id;
         if (paymentMethodId) {
-          const existing = await prisma.savedPaymentMethod.findFirst({
-            where: { userId, stripePaymentMethodId: paymentMethodId },
-          });
-          await prisma.savedPaymentMethod.updateMany({
-            where: { userId },
-            data: { isDefault: false },
-          });
-          if (existing) {
-            await prisma.savedPaymentMethod.update({
-              where: { id: existing.id },
-              data: { isDefault: true },
-            });
-          } else {
-            const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
-            const bank = pm.us_bank_account;
-            await prisma.savedPaymentMethod.create({
-              data: {
-                userId,
-                type:
-                  pm.type === "cashapp"
-                    ? "cashapp"
-                    : pm.type === "card"
-                      ? "card"
-                      : "bank_account",
-                brand:
-                  bank?.bank_name ||
-                  pm.card?.brand ||
-                  (pm.type === "cashapp" ? "Cash App Pay" : pm.type),
-                last4: bank?.last4 || pm.card?.last4 || pm.sepa_debit?.last4 || pm.bacs_debit?.last4 || pm.acss_debit?.last4 || "APP",
-                bankName: bank?.bank_name || pm.bacs_debit?.sort_code || "",
-                accountType: bank?.account_type || "",
-                country: pm.billing_details?.address?.country || "",
-                rail:
-                  pm.type === "us_bank_account"
-                    ? "ach"
-                    : pm.type === "bacs_debit"
-                      ? "sort_code"
-                      : pm.type === "sepa_debit"
-                        ? "sepa"
-                        : pm.type === "acss_debit"
-                          ? "eft"
-                          : "",
-                isDemo: false,
-                isDefault: true,
-                stripePaymentMethodId: pm.id,
-              },
-            });
-          }
+          const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
+          await persistStripePaymentMethod(userId, pm);
         }
       }
     }

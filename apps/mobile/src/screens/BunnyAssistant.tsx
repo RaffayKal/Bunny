@@ -152,7 +152,7 @@ export function BunnyAssistant() {
           {error ? <Text style={ui.error}>{error}</Text> : null}
           {result ? (
             <View style={ui.card}>
-              <Text style={ui.badge}>{result.providerLabel}</Text>
+              <Text style={ui.badge}>Bunny Assistant</Text>
               <Text>{result.reply}</Text>
               {result.draft ? (
                 <View style={{ gap: 8 }}>

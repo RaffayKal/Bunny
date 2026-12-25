@@ -11,18 +11,26 @@ const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
 type ProviderInfo = { id: string; name: string; enabled: boolean; startPath: string };
 
-function enabledProviders(list: unknown): ProviderInfo[] {
-  if (!Array.isArray(list)) return [];
-  return list.filter((item): item is ProviderInfo => {
+const FEATURED_PROVIDERS: ProviderInfo[] = [
+  { id: "facebook", name: "Facebook", enabled: false, startPath: "/api/auth/oauth/facebook/start" },
+  { id: "x", name: "X", enabled: false, startPath: "/api/auth/oauth/x/start" },
+];
+
+function listedProviders(list: unknown): ProviderInfo[] {
+  if (!Array.isArray(list)) return FEATURED_PROVIDERS;
+  const parsed = list.filter((item): item is ProviderInfo => {
     if (!item || typeof item !== "object") return false;
     const provider = item as Partial<ProviderInfo>;
     return (
       typeof provider.id === "string" &&
       typeof provider.name === "string" &&
-      typeof provider.startPath === "string" &&
-      provider.enabled === true
+      typeof provider.startPath === "string"
     );
   });
+  const byId = new Map(parsed.map((item) => [item.id, item]));
+  const featured = FEATURED_PROVIDERS.map((item) => byId.get(item.id) || item);
+  const rest = parsed.filter((item) => item.enabled && item.id !== "facebook" && item.id !== "x");
+  return [...featured, ...rest];
 }
 
 function OAuthButtons({
@@ -34,17 +42,17 @@ function OAuthButtons({
   agreedToTerms: boolean;
   onError: (message: string) => void;
 }) {
-  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [providers, setProviders] = useState<ProviderInfo[]>(FEATURED_PROVIDERS);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void api<{ providers: ProviderInfo[] }>("/api/auth/providers")
       .then((data) => {
-        if (!cancelled) setProviders(enabledProviders(data.providers));
+        if (!cancelled) setProviders(listedProviders(data.providers));
       })
       .catch(() => {
-        if (!cancelled) setProviders([]);
+        if (!cancelled) setProviders(FEATURED_PROVIDERS);
       })
       .finally(() => {
         if (!cancelled) setLoaded(true);
@@ -60,7 +68,10 @@ function OAuthButtons({
       onError("Please agree to the Terms of Service and Privacy Policy");
       return;
     }
-    if (!provider.enabled) return;
+    if (!provider.enabled) {
+      onError(`${provider.name} sign-in is not available yet. Please use email and password.`);
+      return;
+    }
     const redirect = ExpoLinking.createURL("oauth/callback");
     const params = new URLSearchParams({
       mode,
@@ -71,7 +82,7 @@ function OAuthButtons({
     await Linking.openURL(`${API}${provider.startPath}?${params.toString()}`);
   }
 
-  if (!loaded || providers.length === 0) return null;
+  if (!loaded) return null;
 
   return (
     <View style={oauthStyles.block}>
@@ -85,7 +96,10 @@ function OAuthButtons({
             accessibilityRole="button"
             accessibilityLabel={`Continue with ${provider.name}`}
           >
-            <Text style={ui.btnSecondaryText}>Continue with {provider.name}</Text>
+            <Text style={ui.btnSecondaryText}>
+              Continue with {provider.name}
+              {!provider.enabled ? " (unavailable)" : ""}
+            </Text>
           </Pressable>
         ))}
       </View>

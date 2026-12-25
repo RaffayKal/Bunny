@@ -58,11 +58,16 @@ describe("Bunny API", () => {
     await prisma.message.deleteMany();
     await prisma.jobPhoto.deleteMany();
     await prisma.dispute.deleteMany();
+    await prisma.datingMessage.deleteMany();
+    await prisma.datingChat.deleteMany();
     await prisma.datingReport.deleteMany();
     await prisma.datingBlock.deleteMany();
     await prisma.datingAction.deleteMany();
     await prisma.datingPhoto.deleteMany();
     await prisma.datingProfile.deleteMany();
+    await prisma.helpOffer.deleteMany();
+    await prisma.notificationDismissal.deleteMany();
+    await prisma.partnerInquiry.deleteMany();
     await prisma.hireInterest.deleteMany();
     await prisma.favorite.deleteMany();
     await prisma.jobPayment.deleteMany();
@@ -2073,11 +2078,31 @@ describe("Bunny API", () => {
     expect(switched.status).toBe(200);
     expect(switched.body.profiles.some((item: { userId: string }) => item.userId === jordan.user.id)).toBe(true);
 
-    const connectBlocked = await request(app)
+    const likeBack = await request(app)
+      .post(`/api/dating/${alex.user.id}/interested`)
+      .set("Authorization", `Bearer ${riley.token}`)
+      .send({});
+    expect(likeBack.status).toBe(200);
+    expect(likeBack.body.matched).toBe(true);
+
+    const openChat = await request(app)
       .post(`/api/dating/${riley.user.id}/connect`)
       .set("Authorization", `Bearer ${alex.token}`);
-    expect(connectBlocked.status).toBe(402);
-    expect(connectBlocked.body.code).toBe("MEMBERSHIP_REQUIRED");
+    expect(openChat.status).toBe(200);
+    expect(openChat.body.href).toBe(`/dating/chat/${riley.user.id}`);
+
+    const chatView = await request(app)
+      .get(`/api/dating/chats/${riley.user.id}/messages`)
+      .set("Authorization", `Bearer ${alex.token}`);
+    expect(chatView.status).toBe(200);
+    expect(chatView.body.canMessage).toBe(false);
+
+    const blockedSend = await request(app)
+      .post(`/api/dating/chats/${riley.user.id}/messages`)
+      .set("Authorization", `Bearer ${alex.token}`)
+      .send({ body: "Want to grab coffee?" });
+    expect(blockedSend.status).toBe(402);
+    expect(blockedSend.body.code).toBe("MEMBERSHIP_REQUIRED");
 
     const reported = await request(app)
       .post(`/api/dating/${jordan.user.id}/report`)

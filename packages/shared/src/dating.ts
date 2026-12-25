@@ -16,7 +16,7 @@ export const DATING_PHOTO_GUIDELINES =
   "Upload up to 6 photos. JPEG, PNG, or WebP, each under 4.5 MB.";
 
 export const DATING_MEMBERSHIP_NOTE =
-  "Create a profile, browse, like, and see who liked you for free. Messaging uses the $0.99/month membership.";
+  "Create a profile, browse, like, and see who liked you for free. Matches open a private chat. Messaging uses the $0.99/month membership.";
 
 export function isDatingIntentTag(value: string): value is DatingIntentTag {
   return (DATING_INTENT_TAGS as readonly string[]).includes(value);
@@ -63,6 +63,24 @@ export type DatingProfileDto = {
   matched: boolean;
   interestedInYou: boolean;
   introNote: string | null;
+};
+
+export type DatingMessageDto = {
+  id: string;
+  chatId: string;
+  body: string;
+  createdAt: string;
+  sender: { id: string; name: string };
+};
+
+export type DatingChatDto = {
+  id: string;
+  otherUserId: string;
+  otherName: string;
+  introNote: string | null;
+  lastMessage: string | null;
+  updatedAt: string;
+  membershipRequiredToMessage: boolean;
 };
 
 export const DATING_REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;

@@ -145,6 +145,11 @@ export function CustomRequestDetailScreen({ route, navigation }: { route: any; n
       {!isPoster && request.status === "open" ? (
         <>
           <Text style={ui.h2}>Send an offer</Text>
+          {user && user.membershipActive && !user.offerServices ? (
+            <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Settings")}>
+              <Text style={ui.btnSecondaryText}>Turn on Offer Services in Account Settings</Text>
+            </Pressable>
+          ) : null}
           {myOffer ? <Text style={ui.muted}>Your current offer: {myOffer.status}</Text> : null}
           {user && !user.membershipActive ? (
             <>

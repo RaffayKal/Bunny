@@ -7,7 +7,7 @@ import { ui } from "./ui";
 
 export type AvailabilityNotice = {
   id: string;
-  type: "offer" | "booking_request" | "hire_interest" | "dating_interest";
+  type: "offer" | "booking_request" | "hire_interest" | "dating_interest" | "dating_match";
   title: string;
   body: string;
   href: string;
@@ -30,6 +30,17 @@ export function useAvailabilityAlerts() {
     setItems(data.items);
   }, [user?.id, user?.membershipActive]);
 
+  const dismiss = useCallback(async (id: string) => {
+    await api(`/api/notifications/${encodeURIComponent(id)}/dismiss`, { method: "POST" });
+    await refresh();
+  }, [refresh]);
+
+  const dismissAll = useCallback(async () => {
+    await api("/api/notifications/dismiss-all", { method: "POST" });
+    setCount(0);
+    setItems([]);
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       void refresh().catch(() => {
@@ -39,21 +50,30 @@ export function useAvailabilityAlerts() {
     }, [refresh]),
   );
 
-  return { count, items, refresh };
+  return { count, items, refresh, dismiss, dismissAll };
 }
 
 export function AvailabilityAlerts({
   items,
   membershipActive,
   navigation,
+  onDismiss,
+  onDismissAll,
 }: {
   items: AvailabilityNotice[];
   membershipActive: boolean;
   navigation: { navigate: (name: string, params?: Record<string, string>) => void };
+  onDismiss?: (id: string) => void;
+  onDismissAll?: () => void;
 }) {
   if (items.length === 0) return null;
   return (
     <View style={{ gap: 12 }}>
+      {onDismissAll ? (
+        <Pressable style={ui.btnSecondary} onPress={onDismissAll}>
+          <Text style={ui.btnSecondaryText}>Dismiss all</Text>
+        </Pressable>
+      ) : null}
       {items.map((item) => (
         <View key={item.id} style={[ui.card, { backgroundColor: "#fff1f6", borderColor: "#f9a8d4", borderWidth: 2 }]}>
           <Text style={ui.h2}>{item.title}</Text>
@@ -66,6 +86,12 @@ export function AvailabilityAlerts({
                 navigation.navigate("CustomRequestDetail", { id: item.href.split("/").pop() || "" });
               } else if (item.href.startsWith("/jobs/")) {
                 navigation.navigate("JobDetail", { id: item.href.split("/").pop() || "" });
+              } else if (item.href.startsWith("/dating/chat/")) {
+                navigation.navigate("DatingChat", { userId: item.href.split("/").pop() || "" });
+              } else if (item.href.startsWith("/dating")) {
+                navigation.navigate("Dating");
+              } else if (item.href.startsWith("/settings")) {
+                navigation.navigate("Settings");
               } else {
                 navigation.navigate("Profile");
               }
@@ -73,6 +99,11 @@ export function AvailabilityAlerts({
           >
             <Text style={ui.btnSecondaryText}>View details</Text>
           </Pressable>
+          {onDismiss ? (
+            <Pressable style={ui.btnSecondary} onPress={() => onDismiss(item.id)}>
+              <Text style={ui.btnSecondaryText}>Dismiss</Text>
+            </Pressable>
+          ) : null}
           {!membershipActive ? (
             <Pressable style={ui.btn} onPress={() => navigation.navigate("Member")}>
               <Text style={ui.btnText}>{item.cta}</Text>

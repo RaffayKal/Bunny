@@ -58,8 +58,22 @@ export function WalletPage() {
   }
 
   useEffect(() => {
-    if (user) void load().catch((err) => setError(err.message));
-  }, [user?.id]);
+    if (!user) return;
+    void (async () => {
+      try {
+        if (params.get("setup") === "success") {
+          await api("/api/payments/methods/sync", { method: "POST" });
+        }
+        if (params.get("connect") === "return" || params.get("connect") === "refresh") {
+          const data = await api<{ user: SessionUser }>("/api/payments/payouts/connect/refresh", { method: "POST" });
+          setUser(data.user);
+        }
+        await load();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not load wallet");
+      }
+    })();
+  }, [user?.id, params]);
 
   if (!user) {
     return (

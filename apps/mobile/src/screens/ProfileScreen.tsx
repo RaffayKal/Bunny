@@ -15,7 +15,7 @@ type ServiceDraft = { rateType: "hourly" | "flat"; rateAmount: string; experienc
 
 export function ProfileScreen({ navigation }: { navigation: any }) {
   const { user, loading, logout, setUser } = useAuth();
-  const { items: alerts } = useAvailabilityAlerts();
+  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
   const [name, setName] = useState(user?.name || "");
   const [country, setCountry] = useState(user?.country || "US");
   const [city, setCity] = useState(user?.city || "");
@@ -130,7 +130,10 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
     <ScrollView contentContainerStyle={ui.page}>
       <Text style={ui.title}>{user.name}</Text>
       {user.membershipActive ? <Text style={ui.badge}>Active member</Text> : <Text>Membership inactive</Text>}
-      <AvailabilityAlerts items={alerts.filter((item) => item.type !== "offer")} membershipActive={user.membershipActive} navigation={navigation} />
+      <AvailabilityAlerts items={alerts.filter((item) => item.type !== "offer")} membershipActive={user.membershipActive} navigation={navigation} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} />
+      <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Settings")}>
+        <Text style={ui.btnSecondaryText}>Account Settings</Text>
+      </Pressable>
       <Text style={ui.muted}>Email {user.emailVerified ? "verified" : "not verified yet"}{user.verifiedBadge ? " · Verified helper" : ""}{user.backgroundCheckedBadge ? " · Background Checked" : ""}</Text>
       {!user.emailVerified ? (
         <Pressable style={ui.btnSecondary} onPress={async () => { await api("/api/auth/resend-verification", { method: "POST" }); }}>

@@ -98,6 +98,8 @@ async function removeOpenListings(userId: string) {
   await prisma.helperService.deleteMany({ where: { userId } });
   await prisma.favorite.deleteMany({ where: { OR: [{ hirerId: userId }, { helperId: userId }] } });
   await prisma.hireInterest.deleteMany({ where: { OR: [{ hirerId: userId }, { helperId: userId }] } });
+  await prisma.helpOffer.deleteMany({ where: { userId } });
+  await prisma.notificationDismissal.deleteMany({ where: { userId } });
   await removeDatingData(userId);
   await prisma.marketplaceSave.deleteMany({ where: { userId } });
   await prisma.marketplaceOffer.deleteMany({ where: { buyerId: userId } });
@@ -280,6 +282,10 @@ export async function permanentlyDeleteUserAccount(user: User) {
     where: { OR: [{ blockerId: user.id }, { blockedId: user.id }] },
   });
   await prisma.datingProfile.deleteMany({ where: { userId: user.id } });
+  await prisma.helpOffer.deleteMany({ where: { userId: user.id } });
+  await prisma.notificationDismissal.deleteMany({ where: { userId: user.id } });
+  await prisma.datingMessage.deleteMany({ where: { senderId: user.id } });
+  await prisma.datingChat.deleteMany({ where: { OR: [{ userAId: user.id }, { userBId: user.id }] } });
 
   await prisma.user.delete({ where: { id: user.id } });
   return { mode: "deleted" as const };

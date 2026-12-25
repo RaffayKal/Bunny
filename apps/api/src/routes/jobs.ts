@@ -242,7 +242,7 @@ jobsRouter.get(
     const jobs = await prisma.job.findMany({
       where: {
         OR: [{ posterId: userId }, { hiredHelperId: userId }],
-        NOT: { isCustomRequest: true, status: "open" },
+        NOT: [{ isCustomRequest: true, status: "open" }, { category: "Dating" }],
       },
       include: jobInclude,
       orderBy: { createdAt: "desc" },
@@ -454,6 +454,9 @@ jobsRouter.post(
       throw new HttpError(403, "Only the booked helper can accept");
     }
     if (job.status !== "pending_acceptance") throw new HttpError(400, "This booking is no longer waiting for a response");
+    if (!(req as AuthedRequest).user.offerServices) {
+      throw new HttpError(400, "Turn on Offer Services in Account Settings before accepting a job", "OFFER_SERVICES_REQUIRED");
+    }
     const updated = await prisma.job.update({
       where: { id: job.id },
       data: { status: "hired", checkInPin: generateCheckInPin(), acceptedAt: new Date() },
