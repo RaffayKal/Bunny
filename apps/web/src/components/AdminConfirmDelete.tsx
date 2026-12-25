@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function AdminConfirmDelete({
   title,
@@ -17,9 +17,15 @@ export function AdminConfirmDelete({
 }) {
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
 
   return (
     <form
+      ref={formRef}
       className="card danger-zone"
       style={{ marginTop: 12 }}
       onSubmit={async (e) => {
