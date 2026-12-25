@@ -79,7 +79,7 @@ Authorized OAuth callback URLs:
 - `https://api.playbunny.app/api/auth/oauth/reddit/callback`
 - `https://api.playbunny.app/api/auth/oauth/github/callback`
 
-Start URLs are `/api/auth/oauth/{google|x|facebook|reddit|github}/start`. Unconfigured providers stay unavailable and never return a 500.
+Start URLs are `/api/auth/oauth/{google|x|facebook|reddit|github}/start`. Unconfigured providers stay hidden from login and signup, and their start routes never return a 500.
 
 Build the Worker bundle without deploying:
 

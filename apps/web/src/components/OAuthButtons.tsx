@@ -18,13 +18,24 @@ const PROVIDER_MARKS: Record<OAuthProviderId, string> = {
   github: "GH",
 };
 
-const FALLBACK_PROVIDERS: ProviderInfo[] = [
-  { id: "google", name: "Google", enabled: false, startPath: "/api/auth/oauth/google/start" },
-  { id: "x", name: "X", enabled: false, startPath: "/api/auth/oauth/x/start" },
-  { id: "facebook", name: "Facebook", enabled: false, startPath: "/api/auth/oauth/facebook/start" },
-  { id: "reddit", name: "Reddit", enabled: false, startPath: "/api/auth/oauth/reddit/start" },
-  { id: "github", name: "GitHub", enabled: false, startPath: "/api/auth/oauth/github/start" },
-];
+function isOAuthProviderId(value: string): value is OAuthProviderId {
+  return value === "google" || value === "x" || value === "facebook" || value === "reddit" || value === "github";
+}
+
+function enabledProviders(list: unknown): ProviderInfo[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter((item): item is ProviderInfo => {
+    if (!item || typeof item !== "object") return false;
+    const provider = item as Partial<ProviderInfo>;
+    return (
+      typeof provider.id === "string" &&
+      isOAuthProviderId(provider.id) &&
+      typeof provider.name === "string" &&
+      typeof provider.startPath === "string" &&
+      provider.enabled === true
+    );
+  });
+}
 
 export function OAuthButtons({
   mode,
@@ -37,14 +48,24 @@ export function OAuthButtons({
   redirectTo?: string;
   onError: (message: string) => void;
 }) {
-  const [providers, setProviders] = useState<ProviderInfo[]>(FALLBACK_PROVIDERS);
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     void api<{ providers: ProviderInfo[] }>("/api/auth/providers")
       .then((data) => {
-        if (Array.isArray(data.providers) && data.providers.length) setProviders(data.providers);
+        if (!cancelled) setProviders(enabledProviders(data.providers));
       })
-      .catch(() => setProviders(FALLBACK_PROVIDERS));
+      .catch(() => {
+        if (!cancelled) setProviders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function start(provider: ProviderInfo) {
@@ -53,10 +74,7 @@ export function OAuthButtons({
       onError("Please agree to the Terms of Service and Privacy Policy");
       return;
     }
-    if (!provider.enabled) {
-      onError(`${provider.name} sign-in is not available yet. Please use email and password.`);
-      return;
-    }
+    if (!provider.enabled) return;
     const params = new URLSearchParams({
       mode,
       agreedToTerms: agreedToTerms || mode === "signin" ? "true" : "false",
@@ -66,10 +84,15 @@ export function OAuthButtons({
     window.location.assign(apiUrl(`${provider.startPath}?${params.toString()}`));
   }
 
+  if (!loaded || providers.length === 0) return null;
+
+  const layoutClass =
+    providers.length === 1 ? "oauth-buttons oauth-buttons-one" : providers.length === 2 ? "oauth-buttons oauth-buttons-two" : "oauth-buttons";
+
   return (
     <div className="oauth-block">
       <p className="oauth-divider"><span>or continue with</span></p>
-      <div className="oauth-buttons">
+      <div className={layoutClass}>
         {providers.map((provider) => (
           <button
             key={provider.id}
@@ -80,7 +103,6 @@ export function OAuthButtons({
           >
             <span className="oauth-mark" aria-hidden="true">{PROVIDER_MARKS[provider.id]}</span>
             Continue with {provider.name}
-            {!provider.enabled ? <span className="oauth-unavailable">Unavailable</span> : null}
           </button>
         ))}
       </div>

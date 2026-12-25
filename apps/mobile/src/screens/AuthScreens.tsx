@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, TextInput } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ExpoLinking from "expo-linking";
 import { useAuth } from "../lib/auth";
 import { api } from "../lib/api";
@@ -11,13 +11,19 @@ const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
 
 type ProviderInfo = { id: string; name: string; enabled: boolean; startPath: string };
 
-const FALLBACK_PROVIDERS: ProviderInfo[] = [
-  { id: "google", name: "Google", enabled: false, startPath: "/api/auth/oauth/google/start" },
-  { id: "x", name: "X", enabled: false, startPath: "/api/auth/oauth/x/start" },
-  { id: "facebook", name: "Facebook", enabled: false, startPath: "/api/auth/oauth/facebook/start" },
-  { id: "reddit", name: "Reddit", enabled: false, startPath: "/api/auth/oauth/reddit/start" },
-  { id: "github", name: "GitHub", enabled: false, startPath: "/api/auth/oauth/github/start" },
-];
+function enabledProviders(list: unknown): ProviderInfo[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter((item): item is ProviderInfo => {
+    if (!item || typeof item !== "object") return false;
+    const provider = item as Partial<ProviderInfo>;
+    return (
+      typeof provider.id === "string" &&
+      typeof provider.name === "string" &&
+      typeof provider.startPath === "string" &&
+      provider.enabled === true
+    );
+  });
+}
 
 function OAuthButtons({
   mode,
@@ -28,14 +34,24 @@ function OAuthButtons({
   agreedToTerms: boolean;
   onError: (message: string) => void;
 }) {
-  const [providers, setProviders] = useState<ProviderInfo[]>(FALLBACK_PROVIDERS);
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     void api<{ providers: ProviderInfo[] }>("/api/auth/providers")
       .then((data) => {
-        if (Array.isArray(data.providers) && data.providers.length) setProviders(data.providers);
+        if (!cancelled) setProviders(enabledProviders(data.providers));
       })
-      .catch(() => setProviders(FALLBACK_PROVIDERS));
+      .catch(() => {
+        if (!cancelled) setProviders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function start(provider: ProviderInfo) {
@@ -44,10 +60,7 @@ function OAuthButtons({
       onError("Please agree to the Terms of Service and Privacy Policy");
       return;
     }
-    if (!provider.enabled) {
-      onError(`${provider.name} sign-in is not available yet. Please use email and password.`);
-      return;
-    }
+    if (!provider.enabled) return;
     const redirect = ExpoLinking.createURL("oauth/callback");
     const params = new URLSearchParams({
       mode,
@@ -58,26 +71,40 @@ function OAuthButtons({
     await Linking.openURL(`${API}${provider.startPath}?${params.toString()}`);
   }
 
+  if (!loaded || providers.length === 0) return null;
+
+  const twoUp = providers.length === 2;
+
   return (
-    <>
+    <View style={oauthStyles.block}>
       <Text style={ui.muted}>Or continue with</Text>
-      {providers.map((provider) => (
-        <Pressable
-          key={provider.id}
-          style={ui.btnSecondary}
-          onPress={() => void start(provider)}
-          accessibilityRole="button"
-          accessibilityLabel={`Continue with ${provider.name}`}
-        >
-          <Text style={ui.btnSecondaryText}>
-            Continue with {provider.name}
-            {!provider.enabled ? " (unavailable)" : ""}
-          </Text>
-        </Pressable>
-      ))}
-    </>
+      <View style={twoUp ? oauthStyles.row : oauthStyles.stack}>
+        {providers.map((provider) => (
+          <Pressable
+            key={provider.id}
+            style={[ui.btnSecondary, twoUp ? oauthStyles.half : oauthStyles.full]}
+            onPress={() => void start(provider)}
+            accessibilityRole="button"
+            accessibilityLabel={`Continue with ${provider.name}`}
+          >
+            <Text style={[ui.btnSecondaryText, twoUp ? oauthStyles.halfLabel : null]} numberOfLines={2}>
+              Continue with {provider.name}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }
+
+const oauthStyles = StyleSheet.create({
+  block: { gap: 12 },
+  stack: { gap: 12 },
+  row: { flexDirection: "row", gap: 8 },
+  full: { width: "100%" },
+  half: { flex: 1 },
+  halfLabel: { textAlign: "center", fontSize: 14 },
+});
 
 export function LoginScreen({ navigation }: { navigation: any }) {
   const { login } = useAuth();
