@@ -8,14 +8,27 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.bunny.mobile"
+      "bundleIdentifier": "app.bunny.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Bunny uses the camera so you can take a live selfie for identity verification.",
+        "NSPhotoLibraryUsageDescription": "Bunny uses your photo library so you can upload a selfie for identity verification."
+      }
     },
     "android": {
       "package": "app.bunny.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#E11D74"
-      }
+      },
+      "permissions": ["CAMERA"]
     },
-    "plugins": []
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Bunny uses the camera so you can take a live selfie for identity verification.",
+          "photosPermission": "Bunny uses your photo library so you can upload a selfie for identity verification."
+        }
+      ]
+    ]
   }
 }

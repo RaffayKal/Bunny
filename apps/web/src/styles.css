@@ -141,6 +141,9 @@ h1, h2, h3 { font-family: Fraunces, serif; margin: 0 0 0.4em; }
 }
 .county-chips button.active, .county-chips button:hover { background: #fdf2f8; border-color: var(--pink); }
 .stack { display: grid; gap: 16px; }
+.identity-methods { display: grid; gap: 16px; margin: 12px 0; }
+.identity-method { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: #fffafc; }
+.selfie-preview { width: 128px; height: 128px; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); }
 .notice { padding: 12px 14px; border-radius: 12px; background: #fdf2f8; color: #9d174d; }
 .error { padding: 12px 14px; border-radius: 12px; background: #f8e0dc; color: var(--danger); }
 .chat { display: grid; gap: 8px; max-height: 320px; overflow: auto; }

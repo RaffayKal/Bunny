@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, findAdvertisingSpam, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { compressSelfieFile } from "../lib/selfie";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
@@ -55,6 +56,13 @@ export function ProfilePage() {
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [contactMethod, setContactMethod] = useState<"email" | "phone">("email");
+  const [contactValue, setContactValue] = useState(user?.email || "");
+  const [selfiePreview, setSelfiePreview] = useState("");
+  const [selfieBusy, setSelfieBusy] = useState(false);
+  const [stripeBusy, setStripeBusy] = useState(false);
+  const [refreshingIdentity, setRefreshingIdentity] = useState(false);
+  const [refreshingBackground, setRefreshingBackground] = useState(false);
 
   useEffect(() => {
     void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
@@ -106,7 +114,8 @@ export function ProfilePage() {
     );
     setCustomServices((user.services || []).filter((service) => service.isCustom));
     setCustomForm((current) => ({ ...current, currency: current.id ? current.currency : user.currency || "USD" }));
-  }, [user]);
+    setContactValue((current) => (contactMethod === "email" ? user.email || current : current));
+  }, [user, contactMethod]);
 
   if (loading) {
     return (
@@ -444,40 +453,154 @@ export function ProfilePage() {
 
       <div className="card">
         <h2>Identity verification</h2>
-        <p>Helpers can complete Stripe Identity to receive a Verified badge. Local test mode simulates verification when Stripe is not configured.</p>
+        <p>Verify with a free, instant phone or email check plus a live selfie, or use Stripe Identity. A Verified badge appears on your profile after verification.</p>
+        {saved && <div className="notice">{saved}</div>}
+        {error && <div className="error">{error}</div>}
         {user.verifiedBadge ? (
-          <span className="badge">Verified</span>
+          <span className="badge trust">Verified</span>
         ) : (
-          <button
-            className="btn"
-            type="button"
-            onClick={async () => {
-              setError("");
-              try {
-                const data = await api<{ simulated: boolean; url?: string; user?: SessionUser }>("/api/verification/stripe-identity", { method: "POST" });
-                if (data.url) {
-                  window.location.href = data.url;
-                  return;
-                }
-                if (data.user) setUser(data.user);
-                setSaved(data.simulated ? "Identity verified in local test mode" : "Identity verification started");
-              } catch (err) {
-                setError(err instanceof Error ? err.message : "Could not start identity verification");
-              }
-            }}
-          >
-            Verify with Stripe Identity
-          </button>
+          <div className="identity-methods">
+            <div className="identity-method">
+              <h3>Quick Selfie Verification (Free & Instant)</h3>
+              <p className="muted">Confirm an email or phone number, then take or upload a live selfie. No membership is required.</p>
+              <div className="row">
+                <button
+                  className={`btn ${contactMethod === "email" ? "" : "secondary"}`}
+                  type="button"
+                  onClick={() => {
+                    setContactMethod("email");
+                    setContactValue(user.email || "");
+                  }}
+                >
+                  Email
+                </button>
+                <button
+                  className={`btn ${contactMethod === "phone" ? "" : "secondary"}`}
+                  type="button"
+                  onClick={() => {
+                    setContactMethod("phone");
+                    setContactValue("");
+                  }}
+                >
+                  Phone
+                </button>
+              </div>
+              <label className="field">
+                {contactMethod === "email" ? "Email" : "Phone"}
+                <input
+                  type={contactMethod === "email" ? "email" : "tel"}
+                  value={contactValue}
+                  onChange={(e) => setContactValue(e.target.value)}
+                  autoComplete={contactMethod === "email" ? "email" : "tel"}
+                  placeholder={contactMethod === "email" ? "you@example.com" : "Phone number"}
+                />
+              </label>
+              <label className="field">
+                Live selfie
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="user"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    setError("");
+                    try {
+                      const dataUrl = await compressSelfieFile(file);
+                      setSelfiePreview(dataUrl);
+                    } catch (err) {
+                      setSelfiePreview("");
+                      setError(err instanceof Error ? err.message : "Could not read that selfie photo");
+                    }
+                  }}
+                />
+              </label>
+              {selfiePreview ? <img className="selfie-preview" src={selfiePreview} alt="Selfie preview" /> : null}
+              <button
+                className="btn"
+                type="button"
+                disabled={selfieBusy}
+                onClick={async () => {
+                  setError("");
+                  setSaved("");
+                  if (!selfiePreview) {
+                    setError("Take or upload a live selfie to verify");
+                    return;
+                  }
+                  setSelfieBusy(true);
+                  try {
+                    const data = await api<{ verified: boolean; method: string; user: SessionUser }>("/api/verification/selfie", {
+                      method: "POST",
+                      body: JSON.stringify({
+                        contactMethod,
+                        contactValue,
+                        selfieDataUrl: selfiePreview,
+                      }),
+                    });
+                    setUser(data.user);
+                    setSaved("Identity verified");
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not complete selfie verification");
+                  } finally {
+                    setSelfieBusy(false);
+                  }
+                }}
+              >
+                {selfieBusy ? "Verifying…" : "Verify identity now"}
+              </button>
+            </div>
+            <div className="identity-method">
+              <h3>Verify with Stripe Identity</h3>
+              <p className="muted">Use Stripe Identity as an alternative document check.</p>
+              <button
+                className="btn secondary"
+                type="button"
+                disabled={stripeBusy}
+                onClick={async () => {
+                  setError("");
+                  setSaved("");
+                  setStripeBusy(true);
+                  try {
+                    const data = await api<{ simulated: boolean; url?: string; user?: SessionUser }>("/api/verification/stripe-identity", { method: "POST" });
+                    if (data.url) {
+                      window.location.href = data.url;
+                      return;
+                    }
+                    if (data.user) setUser(data.user);
+                    setSaved("Identity verification started");
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not start identity verification");
+                  } finally {
+                    setStripeBusy(false);
+                  }
+                }}
+              >
+                {stripeBusy ? "Starting Stripe Identity…" : "Verify with Stripe Identity"}
+              </button>
+            </div>
+          </div>
         )}
         <button
           className="btn secondary"
           type="button"
+          disabled={refreshingIdentity}
           onClick={async () => {
-            const data = await api<{ user: SessionUser }>("/api/verification/stripe-identity/sync", { method: "POST" });
-            setUser(data.user);
+            setError("");
+            setSaved("");
+            setRefreshingIdentity(true);
+            try {
+              const data = await api<{ user: SessionUser; verified?: boolean }>("/api/verification/stripe-identity/sync", { method: "POST" });
+              setUser(data.user);
+              setSaved(data.user.verifiedBadge ? "Verification status refreshed" : "Verification is not complete yet");
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not refresh verification status");
+            } finally {
+              setRefreshingIdentity(false);
+            }
           }}
         >
-          Refresh verification status
+          {refreshingIdentity ? "Refreshing…" : "Refresh verification status"}
         </button>
       </div>
       {user.offerServices ? (
@@ -511,12 +634,23 @@ export function ProfilePage() {
         <button
           className="btn secondary"
           type="button"
+          disabled={refreshingBackground}
           onClick={async () => {
-            const data = await api<{ user: SessionUser }>("/api/verification/background-check/sync", { method: "POST" });
-            setUser(data.user);
+            setError("");
+            setSaved("");
+            setRefreshingBackground(true);
+            try {
+              const data = await api<{ user: SessionUser; backgroundChecked?: boolean }>("/api/verification/background-check/sync", { method: "POST" });
+              setUser(data.user);
+              setSaved(data.user.backgroundCheckedBadge ? "Background check status refreshed" : "Background check is not complete yet");
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not refresh background check status");
+            } finally {
+              setRefreshingBackground(false);
+            }
           }}
         >
-          Refresh background check status
+          {refreshingBackground ? "Refreshing…" : "Refresh background check status"}
         </button>
       </div>
       ) : null}

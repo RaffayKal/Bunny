@@ -78,7 +78,7 @@ export function HelperScreen({ route, navigation }: { route: any; navigation: an
       <Text style={ui.title}>{helper.name}</Text>
       <Text style={ui.muted}>{locationLabel(helper)}</Text>
       {helper.topBunny ? <Text style={ui.badge}>Top Bunny</Text> : null}
-      {helper.verifiedBadge ? <Text style={ui.badge}>ID Verified (Stripe Identity)</Text> : null}
+      {helper.verifiedBadge ? <Text style={ui.badge}>ID Verified</Text> : null}
       {helper.backgroundCheckedBadge && helper.offerServices ? <Text style={ui.badge}>Background Checked (Checkr, worker-only)</Text> : null}
       <Text style={ui.badge}>{helper.reliabilityPercent}% reliable</Text>
       {helper.completedJobsCount > 0 ? <Text style={ui.badge}>{helper.completedJobsCount} jobs</Text> : null}

@@ -26,7 +26,7 @@ export function OfferInterestBanner({
         <View key={offer.id} style={{ gap: 4 }}>
           <Text style={ui.h2}>{offer.helper.name}</Text>
           <Text>{formatMoney(offer.proposedAmount || request.budgetAmount, request.currency, localeForCountry(request.country))}</Text>
-          {offer.helper.verifiedBadge ? <Text style={ui.badge}>ID Verified (Stripe Identity)</Text> : null}
+          {offer.helper.verifiedBadge ? <Text style={ui.badge}>ID Verified</Text> : null}
           {offer.helper.backgroundCheckedBadge && offer.helper.offerServices ? (
             <Text style={ui.badge}>Background Checked (Checkr, worker-only)</Text>
           ) : null}
