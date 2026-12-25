@@ -7,6 +7,7 @@ import {
 } from "@bunny/shared";
 import { api } from "../lib/api";
 import { AuthImage } from "../components/AuthImage";
+import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 
 type MarketplaceQuery = {
   q: string;
@@ -42,6 +43,8 @@ export function AdminMarketplacePanel({
   onLightbox: (src: string, alt: string) => void;
 }) {
   const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<null | { title: string; warning: string; run: () => Promise<void> }>(null);
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
@@ -57,6 +60,19 @@ export function AdminMarketplacePanel({
 
   return (
     <div className="stack">
+      {notice && <div className="notice">{notice}</div>}
+      {pendingDelete && (
+        <AdminConfirmDelete
+          title={pendingDelete.title}
+          warning={pendingDelete.warning}
+          busy={Boolean(busy)}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={async () => {
+            await pendingDelete.run();
+            setPendingDelete(null);
+          }}
+        />
+      )}
       <div className="card">
         <h2>Marketplace Listings</h2>
         <p className="muted">Search Buy & Sell listings, remove or restore them, mark items sold, and suspend sellers.</p>
@@ -141,6 +157,16 @@ export function AdminMarketplacePanel({
                   await api(`/api/admin/marketplace/listings/${listing.id}/suspend-seller`, { method: "POST", body: JSON.stringify({ reason: "Suspended from Marketplace moderation" }) });
                 })}>Suspend seller</button>
               )}
+              <button className="btn danger" disabled={Boolean(busy)} onClick={() => setPendingDelete({
+                title: "Permanently delete this listing?",
+                warning: `This permanently deletes ${listing.title} and its photos, offers, messages, saves, and reports.`,
+                run: async () => {
+                  await run(`delete-${listing.id}`, async () => {
+                    await api(`/api/admin/marketplace/listings/${listing.id}`, { method: "DELETE" });
+                    setNotice(`${listing.title} was permanently deleted.`);
+                  });
+                },
+              })}>Permanently delete listing</button>
             </div>
           </div>
         ))}
@@ -192,6 +218,16 @@ export function AdminMarketplacePanel({
                 })}>Suspend seller</button>
               </div>
             )}
+            <button className="btn danger" disabled={Boolean(busy)} onClick={() => setPendingDelete({
+              title: "Permanently delete this Marketplace report?",
+              warning: `This permanently deletes the report on ${report.listing.title}.`,
+              run: async () => {
+                await run(`delete-report-${report.id}`, async () => {
+                  await api(`/api/admin/marketplace/reports/${report.id}`, { method: "DELETE" });
+                  setNotice("Marketplace report permanently deleted.");
+                });
+              },
+            })}>Delete report</button>
           </div>
         ))}
       </div>

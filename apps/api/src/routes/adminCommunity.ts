@@ -17,6 +17,11 @@ import {
   suspendAccount,
 } from "../lib/adminCommunity.js";
 import { writeAuditLog } from "../lib/audit.js";
+import {
+  deleteDatingReportRecord,
+  deleteMarketplaceReportRecord,
+  permanentlyDeleteMarketplaceListing,
+} from "../lib/adminDeletion.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import type { AuthedRequest } from "../middleware/auth.js";
 
@@ -191,6 +196,15 @@ export function registerAdminCommunityRoutes(adminRouter: Router) {
     }),
   );
 
+  adminRouter.delete(
+    "/dating/reports/:id",
+    asyncHandler(async (req, res) => {
+      const admin = (req as AuthedRequest).user;
+      await deleteDatingReportRecord(admin.id, routeParam(req.params.id));
+      res.json({ ok: true, deleted: true });
+    }),
+  );
+
   adminRouter.post(
     "/dating/reports/:id/resolve",
     asyncHandler(async (req, res) => {
@@ -298,6 +312,15 @@ export function registerAdminCommunityRoutes(adminRouter: Router) {
     }),
   );
 
+  adminRouter.delete(
+    "/marketplace/listings/:id",
+    asyncHandler(async (req, res) => {
+      const admin = (req as AuthedRequest).user;
+      await permanentlyDeleteMarketplaceListing(admin.id, routeParam(req.params.id));
+      res.json({ ok: true, deleted: true });
+    }),
+  );
+
   adminRouter.post(
     "/marketplace/listings/:id/remove",
     asyncHandler(async (req, res) => {
@@ -356,6 +379,15 @@ export function registerAdminCommunityRoutes(adminRouter: Router) {
         reason: body.reason?.trim() || `Suspended seller of ${listing.title}`,
       });
       res.json({ listing: await serializeAdminMarketplaceListing(listing.id) });
+    }),
+  );
+
+  adminRouter.delete(
+    "/marketplace/reports/:id",
+    asyncHandler(async (req, res) => {
+      const admin = (req as AuthedRequest).user;
+      await deleteMarketplaceReportRecord(admin.id, routeParam(req.params.id));
+      res.json({ ok: true, deleted: true });
     }),
   );
 

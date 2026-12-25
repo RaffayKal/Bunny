@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { AdminDatingProfileDto, AdminDatingReportDto } from "@bunny/shared";
 import { api } from "../lib/api";
 import { AuthImage } from "../components/AuthImage";
+import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 
 type DatingQuery = {
   q: string;
@@ -34,6 +35,8 @@ export function AdminDatingPanel({
   onLightbox: (src: string, alt: string) => void;
 }) {
   const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<null | { title: string; warning: string; run: () => Promise<void> }>(null);
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
@@ -49,6 +52,19 @@ export function AdminDatingPanel({
 
   return (
     <div className="stack">
+      {notice && <div className="notice">{notice}</div>}
+      {pendingDelete && (
+        <AdminConfirmDelete
+          title={pendingDelete.title}
+          warning={pendingDelete.warning}
+          busy={Boolean(busy)}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={async () => {
+            await pendingDelete.run();
+            setPendingDelete(null);
+          }}
+        />
+      )}
       <div className="card">
         <h2>Dating Profiles</h2>
         <p className="muted">Search and moderate Dating profiles, photos, and accounts. Hidden profiles stay off Discover.</p>
@@ -95,8 +111,15 @@ export function AdminDatingPanel({
                     <button
                       className="btn danger"
                       disabled={Boolean(busy)}
-                      onClick={() => void run(`photo-${photo.id}`, async () => {
-                        await api(`/api/admin/dating/photos/${photo.id}`, { method: "DELETE" });
+                      onClick={() => setPendingDelete({
+                        title: "Permanently delete this Dating photo?",
+                        warning: `This permanently deletes a Dating photo from ${profile.name}.`,
+                        run: async () => {
+                          await run(`photo-${photo.id}`, async () => {
+                            await api(`/api/admin/dating/photos/${photo.id}`, { method: "DELETE" });
+                            setNotice("Dating photo permanently deleted.");
+                          });
+                        },
                       })}
                     >
                       Remove photo
@@ -115,8 +138,15 @@ export function AdminDatingPanel({
                   await api(`/api/admin/dating/profiles/${profile.id}/unhide`, { method: "POST" });
                 })}>Unhide profile</button>
               )}
-              <button className="btn danger" disabled={Boolean(busy)} onClick={() => void run(`delete-${profile.id}`, async () => {
-                await api(`/api/admin/dating/profiles/${profile.id}`, { method: "DELETE" });
+              <button className="btn danger" disabled={Boolean(busy)} onClick={() => setPendingDelete({
+                title: "Permanently delete this Dating profile?",
+                warning: `This permanently deletes ${profile.name}'s Dating profile, photos, likes, matches, and reports. Their Bunny account stays unless you delete the account.`,
+                run: async () => {
+                  await run(`delete-${profile.id}`, async () => {
+                    await api(`/api/admin/dating/profiles/${profile.id}`, { method: "DELETE" });
+                    setNotice(`${profile.name}'s Dating profile was permanently deleted.`);
+                  });
+                },
               })}>Delete profile</button>
               {!profile.suspended && (
                 <>
@@ -180,6 +210,16 @@ export function AdminDatingPanel({
                 })}>Suspend user</button>
               </div>
             )}
+            <button className="btn danger" disabled={Boolean(busy)} onClick={() => setPendingDelete({
+              title: "Permanently delete this Dating report?",
+              warning: `This permanently deletes the Dating report about ${report.reported.name}.`,
+              run: async () => {
+                await run(`delete-report-${report.id}`, async () => {
+                  await api(`/api/admin/dating/reports/${report.id}`, { method: "DELETE" });
+                  setNotice("Dating report permanently deleted.");
+                });
+              },
+            })}>Delete report</button>
           </div>
         ))}
       </div>

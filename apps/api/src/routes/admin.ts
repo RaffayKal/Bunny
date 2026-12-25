@@ -35,6 +35,14 @@ import { isMembershipActive, reliabilityStats } from "../lib/users.js";
 import { requireAdmin, requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { communityOverviewCounts } from "../lib/adminCommunity.js";
 import { permanentlyDeleteUserAccount } from "../lib/accountDeletion.js";
+import {
+  deleteDisputeRecord,
+  deleteJobMessage,
+  deleteJobOffer,
+  deletePlatformCategory,
+  permanentlyDeleteJob,
+  permanentlyDeleteJobPhoto,
+} from "../lib/adminDeletion.js";
 import { registerAdminCommunityRoutes } from "./adminCommunity.js";
 
 export const adminRouter = Router();
@@ -132,6 +140,7 @@ async function serializeAdminBooking(jobId: string) {
       photos: true,
       dispute: true,
       messages: { include: { sender: true }, orderBy: { createdAt: "asc" } },
+      offers: { include: { helper: true }, orderBy: { createdAt: "asc" } },
     },
   });
   return {
@@ -173,6 +182,13 @@ async function serializeAdminBooking(jobId: string) {
       body: message.body,
       createdAt: message.createdAt.toISOString(),
       sender: { id: message.sender.id, name: message.sender.name },
+    })),
+    offers: job.offers.map((offer) => ({
+      id: offer.id,
+      message: offer.message,
+      status: offer.status,
+      proposedAmount: offer.proposedAmount,
+      helperName: offer.helper.name,
     })),
   };
 }
@@ -558,7 +574,6 @@ adminRouter.get(
     const status = typeof req.query.status === "string" ? req.query.status : "";
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
     const where = {
-      hiredHelperId: { not: null },
       status: status || undefined,
       OR: q
         ? [
@@ -603,6 +618,42 @@ adminRouter.get(
     const job = await prisma.job.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!job) throw new HttpError(404, "Booking not found");
     res.json({ booking: await serializeAdminBooking(job.id) });
+  }),
+);
+
+adminRouter.delete(
+  "/bookings/:id",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    await permanentlyDeleteJob(admin.id, routeParam(req.params.id));
+    res.json({ ok: true, deleted: true });
+  }),
+);
+
+adminRouter.delete(
+  "/jobs/:id",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    await permanentlyDeleteJob(admin.id, routeParam(req.params.id));
+    res.json({ ok: true, deleted: true });
+  }),
+);
+
+adminRouter.delete(
+  "/messages/:id",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    await deleteJobMessage(admin.id, routeParam(req.params.id));
+    res.json({ ok: true, deleted: true });
+  }),
+);
+
+adminRouter.delete(
+  "/offers/:id",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    await deleteJobOffer(admin.id, routeParam(req.params.id));
+    res.json({ ok: true, deleted: true });
   }),
 );
 
@@ -734,6 +785,15 @@ adminRouter.get(
   }),
 );
 
+adminRouter.delete(
+  "/disputes/:id",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    await deleteDisputeRecord(admin.id, routeParam(req.params.id));
+    res.json({ ok: true, deleted: true });
+  }),
+);
+
 adminRouter.post(
   "/disputes/:id/resolve",
   asyncHandler(async (req, res) => {
@@ -827,12 +887,9 @@ adminRouter.delete(
     const admin = (req as AuthedRequest).user;
     const job = await prisma.job.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!job || !job.isCustomRequest) throw new HttpError(404, "Custom request not found");
-    await prisma.job.delete({ where: { id: job.id } });
-    await writeAuditLog({
-      actorId: admin.id,
+    await permanentlyDeleteJob(admin.id, job.id, {
       action: "delete_custom_request",
       targetType: "custom_request",
-      targetId: job.id,
       details: `Removed custom request ${job.title}`,
     });
     res.json({ ok: true });
@@ -1036,6 +1093,15 @@ adminRouter.post(
       details: `Added category ${category.name}`,
     });
     res.status(201).json({ category });
+  }),
+);
+
+adminRouter.delete(
+  "/categories/:id",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    await deletePlatformCategory(admin.id, routeParam(req.params.id));
+    res.json({ ok: true, deleted: true });
   }),
 );
 
@@ -1359,6 +1425,15 @@ adminRouter.post(
       details: `Purged expired ${photoKindLabel(photo.kind)} uploaded by ${photo.uploadedBy.name} for ${photo.job.title}`,
     });
     res.json({ ok: true });
+  }),
+);
+
+adminRouter.delete(
+  "/photos/:id/permanent",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    await permanentlyDeleteJobPhoto(admin.id, routeParam(req.params.id));
+    res.json({ ok: true, deleted: true });
   }),
 );
 

@@ -273,6 +273,16 @@ export async function deleteDatingProfileAsAdmin(adminId: string, profileId: str
   for (const photo of profile.photos) {
     await deleteStoredPhoto(photo.filePath);
   }
+  await prisma.datingPhoto.deleteMany({ where: { profileId: profile.id } });
+  await prisma.datingAction.deleteMany({
+    where: { OR: [{ fromUserId: profile.userId }, { toUserId: profile.userId }] },
+  });
+  await prisma.datingReport.deleteMany({
+    where: { OR: [{ reporterId: profile.userId }, { reportedId: profile.userId }] },
+  });
+  await prisma.datingBlock.deleteMany({
+    where: { OR: [{ blockerId: profile.userId }, { blockedId: profile.userId }] },
+  });
   await prisma.datingProfile.delete({ where: { id: profile.id } });
   await writeAuditLog({
     actorId: adminId,

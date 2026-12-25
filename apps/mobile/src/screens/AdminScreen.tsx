@@ -32,6 +32,9 @@ export function AdminScreen() {
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deletingUser, setDeletingUser] = useState(false);
   const [userNotice, setUserNotice] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<null | { title: string; warning: string; run: () => Promise<void> }>(null);
+  const [contentDeleteConfirmation, setContentDeleteConfirmation] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
   const [bookings, setBookings] = useState<any[]>([]);
   const [bookingQuery, setBookingQuery] = useState("");
   const [booking, setBooking] = useState<any>(null);
@@ -142,6 +145,36 @@ export function AdminScreen() {
         ))}
       </View>
       {error ? <Text style={ui.error}>{error}</Text> : null}
+      {actionNotice ? <Text>{actionNotice}</Text> : null}
+      {pendingDelete ? (
+        <View style={ui.card}>
+          <Text style={ui.h2}>{pendingDelete.title}</Text>
+          <Text>{pendingDelete.warning} This cannot be undone.</Text>
+          <TextInput style={ui.input} placeholder="Type DELETE to confirm" value={contentDeleteConfirmation} onChangeText={setContentDeleteConfirmation} autoCapitalize="characters" autoCorrect={false} />
+          <Pressable
+            style={ui.btn}
+            onPress={async () => {
+              if (contentDeleteConfirmation !== "DELETE") {
+                setError("Type DELETE to confirm permanent deletion");
+                return;
+              }
+              setError("");
+              try {
+                await pendingDelete.run();
+                setPendingDelete(null);
+                setContentDeleteConfirmation("");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not delete this item");
+              }
+            }}
+          >
+            <Text style={ui.btnText}>Permanently delete</Text>
+          </Pressable>
+          <Pressable style={ui.btnSecondary} onPress={() => { setPendingDelete(null); setContentDeleteConfirmation(""); }}>
+            <Text style={ui.btnSecondaryText}>Cancel</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {tab === "Overview" && overview ? (
         <>
@@ -255,11 +288,39 @@ export function AdminScreen() {
                   <AuthPhoto photo={photo} />
                 </Pressable>
               ))}
-              {booking.messages?.map((message: any) => <Text key={message.id}>{message.sender.name}: {message.body}</Text>)}
+              {booking.messages?.map((message: any) => (
+                <View key={message.id}>
+                  <Text>{message.sender.name}: {message.body}</Text>
+                  <Pressable style={ui.btnSecondary} onPress={() => setPendingDelete({
+                    title: "Permanently delete this message?",
+                    warning: `This permanently deletes ${message.sender.name}'s message on ${booking.title}.`,
+                    run: async () => {
+                      await api(`/api/admin/messages/${message.id}`, { method: "DELETE" });
+                      const data = await api<{ booking: any }>(`/api/admin/bookings/${booking.id}`);
+                      setBooking(data.booking);
+                      setActionNotice("Message permanently deleted.");
+                    },
+                  })}>
+                    <Text style={ui.btnSecondaryText}>Delete message</Text>
+                  </Pressable>
+                </View>
+              ))}
               <Pressable style={ui.btnSecondary} onPress={async () => { const data = await api<{ booking: any }>(`/api/admin/bookings/${booking.id}/freeze`, { method: "POST" }); setBooking(data.booking); }}><Text style={ui.btnSecondaryText}>Freeze Payment</Text></Pressable>
               <Pressable style={ui.btn} onPress={async () => { const data = await api<{ booking: any }>(`/api/admin/bookings/${booking.id}/release`, { method: "POST" }); setBooking(data.booking); }}><Text style={ui.btnText}>Force-Release Payment to Helper</Text></Pressable>
               <Pressable style={ui.btnSecondary} onPress={async () => { const data = await api<{ booking: any }>(`/api/admin/bookings/${booking.id}/refund`, { method: "POST" }); setBooking(data.booking); }}><Text style={ui.btnSecondaryText}>Full Refund</Text></Pressable>
               <Pressable style={ui.btnSecondary} onPress={async () => { const data = await api<{ booking: any }>(`/api/admin/bookings/${booking.id}/cancel`, { method: "POST" }); setBooking(data.booking); }}><Text style={ui.btnSecondaryText}>Cancel Booking</Text></Pressable>
+              <Pressable style={ui.btnSecondary} onPress={() => setPendingDelete({
+                title: "Permanently delete this job?",
+                warning: `This permanently deletes ${booking.title} and its offers, messages, reviews, photos, payment, and dispute records.`,
+                run: async () => {
+                  await api(`/api/admin/jobs/${booking.id}`, { method: "DELETE" });
+                  setBooking(null);
+                  setActionNotice(`${booking.title} was permanently deleted.`);
+                  await load();
+                },
+              })}>
+                <Text style={ui.btnSecondaryText}>Delete job</Text>
+              </Pressable>
             </View>
           ) : null}
         </>
@@ -299,6 +360,17 @@ export function AdminScreen() {
               <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/photos/${photo.id}/freeze`, { method: "POST" }); await load(); }}><Text style={ui.btnSecondaryText}>Freeze Payment</Text></Pressable>
               <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/photos/${photo.id}/legal-hold`, { method: "POST", body: JSON.stringify({ legalHold: !photo.legalHold, reason: holdReason[photo.id] || undefined }) }); await load(); }}><Text style={ui.btnSecondaryText}>{photo.legalHold ? "Release Legal Hold" : "Enable Legal Hold"}</Text></Pressable>
               <Pressable style={ui.btnSecondary} disabled={photo.hiddenFromUsers} onPress={async () => { await api(`/api/admin/photos/${photo.id}`, { method: "DELETE" }); await load(); }}><Text style={ui.btnSecondaryText}>{photo.hiddenFromUsers ? "Hidden from users" : "Hide from users"}</Text></Pressable>
+              <Pressable style={ui.btnSecondary} onPress={() => setPendingDelete({
+                title: "Permanently delete this photo?",
+                warning: `This permanently deletes the photo uploaded by ${photo.uploadedBy?.name} for ${photo.job?.title}.`,
+                run: async () => {
+                  await api(`/api/admin/photos/${photo.id}/permanent`, { method: "DELETE" });
+                  setActionNotice("Photo permanently deleted.");
+                  await load();
+                },
+              })}>
+                <Text style={ui.btnSecondaryText}>Permanently delete photo</Text>
+              </Pressable>
             </View>
           ))}
         </>
@@ -327,6 +399,17 @@ export function AdminScreen() {
           ) : (
             <Text style={ui.muted}>Resolved: {dispute.resolution.replaceAll("_", " ")}</Text>
           )}
+          <Pressable style={ui.btnSecondary} onPress={() => setPendingDelete({
+            title: "Permanently delete this dispute?",
+            warning: `This permanently deletes the dispute on ${dispute.jobTitle}.`,
+            run: async () => {
+              await api(`/api/admin/disputes/${dispute.id}`, { method: "DELETE" });
+              setActionNotice("Dispute permanently deleted.");
+              await load();
+            },
+          })}>
+            <Text style={ui.btnSecondaryText}>Delete dispute</Text>
+          </Pressable>
         </View>
       )) : null}
 
@@ -336,21 +419,45 @@ export function AdminScreen() {
           {requests.map((item) => (
             <View key={item.id} style={ui.card}>
               <Text>{item.title}</Text>
-              <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/moderation/custom-requests/${item.id}`, { method: "DELETE" }); await load(); }}><Text style={ui.btnSecondaryText}>Remove</Text></Pressable>
+              <Pressable style={ui.btnSecondary} onPress={() => setPendingDelete({
+                title: "Permanently delete this job request?",
+                warning: `This permanently deletes ${item.title} and its related offers, messages, reviews, and photos.`,
+                run: async () => {
+                  await api(`/api/admin/moderation/custom-requests/${item.id}`, { method: "DELETE" });
+                  setActionNotice(`${item.title} was permanently deleted.`);
+                  await load();
+                },
+              })}><Text style={ui.btnSecondaryText}>Delete</Text></Pressable>
             </View>
           ))}
           <Text style={ui.h2}>Custom Worker Services</Text>
           {services.map((item) => (
             <View key={item.id} style={ui.card}>
               <Text>{item.title} · {item.helperName}</Text>
-              <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/moderation/custom-services/${item.id}`, { method: "DELETE" }); await load(); }}><Text style={ui.btnSecondaryText}>Remove</Text></Pressable>
+              <Pressable style={ui.btnSecondary} onPress={() => setPendingDelete({
+                title: "Permanently delete this service?",
+                warning: `This permanently deletes ${item.title} by ${item.helperName}.`,
+                run: async () => {
+                  await api(`/api/admin/moderation/custom-services/${item.id}`, { method: "DELETE" });
+                  setActionNotice(`${item.title} was permanently deleted.`);
+                  await load();
+                },
+              })}><Text style={ui.btnSecondaryText}>Delete</Text></Pressable>
             </View>
           ))}
           <Text style={ui.h2}>Reviews</Text>
           {reviews.map((item) => (
             <View key={item.id} style={ui.card}>
               <Text>{item.rating}★ {item.reviewerName} → {item.revieweeName}</Text>
-              <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/moderation/reviews/${item.id}`, { method: "DELETE" }); await load(); }}><Text style={ui.btnSecondaryText}>Remove</Text></Pressable>
+              <Pressable style={ui.btnSecondary} onPress={() => setPendingDelete({
+                title: "Permanently delete this review?",
+                warning: `This permanently deletes the review from ${item.reviewerName} to ${item.revieweeName}.`,
+                run: async () => {
+                  await api(`/api/admin/moderation/reviews/${item.id}`, { method: "DELETE" });
+                  setActionNotice("Review permanently deleted.");
+                  await load();
+                },
+              })}><Text style={ui.btnSecondaryText}>Delete</Text></Pressable>
             </View>
           ))}
         </>
