@@ -87,7 +87,11 @@ export function OAuthButtons({
   if (!loaded || providers.length === 0) return null;
 
   const layoutClass =
-    providers.length === 1 ? "oauth-buttons oauth-buttons-one" : providers.length === 2 ? "oauth-buttons oauth-buttons-two" : "oauth-buttons";
+    providers.length === 1
+      ? "oauth-buttons oauth-buttons-one"
+      : providers.length === 2
+        ? "oauth-buttons oauth-buttons-two"
+        : "oauth-buttons";
 
   return (
     <div className="oauth-block">

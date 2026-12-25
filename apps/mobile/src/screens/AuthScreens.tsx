@@ -73,23 +73,19 @@ function OAuthButtons({
 
   if (!loaded || providers.length === 0) return null;
 
-  const twoUp = providers.length === 2;
-
   return (
     <View style={oauthStyles.block}>
       <Text style={ui.muted}>Or continue with</Text>
-      <View style={twoUp ? oauthStyles.row : oauthStyles.stack}>
+      <View style={oauthStyles.stack}>
         {providers.map((provider) => (
           <Pressable
             key={provider.id}
-            style={[ui.btnSecondary, twoUp ? oauthStyles.half : oauthStyles.full]}
+            style={[ui.btnSecondary, oauthStyles.full]}
             onPress={() => void start(provider)}
             accessibilityRole="button"
             accessibilityLabel={`Continue with ${provider.name}`}
           >
-            <Text style={[ui.btnSecondaryText, twoUp ? oauthStyles.halfLabel : null]} numberOfLines={2}>
-              Continue with {provider.name}
-            </Text>
+            <Text style={ui.btnSecondaryText}>Continue with {provider.name}</Text>
           </Pressable>
         ))}
       </View>
@@ -100,10 +96,7 @@ function OAuthButtons({
 const oauthStyles = StyleSheet.create({
   block: { gap: 12 },
   stack: { gap: 12 },
-  row: { flexDirection: "row", gap: 8 },
   full: { width: "100%" },
-  half: { flex: 1 },
-  halfLabel: { textAlign: "center", fontSize: 14 },
 });
 
 export function LoginScreen({ navigation }: { navigation: any }) {

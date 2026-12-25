@@ -117,13 +117,12 @@ h1, h2, h3 { font-family: Fraunces, serif; margin: 0 0 0.4em; }
 }
 .oauth-divider::before, .oauth-divider::after { content: ""; height: 1px; background: var(--line); }
 .oauth-buttons { display: grid; gap: 8px; }
-.oauth-buttons-one { grid-template-columns: 1fr; }
-.oauth-buttons-two { grid-template-columns: 1fr 1fr; }
+.oauth-buttons-one,
+.oauth-buttons-two { grid-template-columns: 1fr; }
 .oauth-btn {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   width: 100%; min-height: 44px; background: white;
 }
-.oauth-buttons-two .oauth-btn { padding-inline: 10px; font-size: 0.92rem; }
 .oauth-mark {
   min-width: 22px; height: 22px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
   background: #fff1f6; color: var(--pink-dark); font-weight: 800; font-size: 0.72rem;
@@ -411,7 +410,6 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
 @media (max-width: 640px) {
   input, select, textarea { font-size: 16px; }
   .btn { min-height: 44px; }
-  .oauth-buttons-two { grid-template-columns: 1fr; }
   .assistant-fab {
     min-height: 44px;
     min-width: 44px;
