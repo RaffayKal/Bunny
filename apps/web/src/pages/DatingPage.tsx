@@ -6,7 +6,6 @@ import {
   DATING_MEMBERSHIP_NOTE,
   DATING_PHOTO_GUIDELINES,
   DATING_PHOTO_LIMIT,
-  DATING_SFW_NOTE,
   datingContactInfoError,
   prohibitedServicesError,
   type DatingProfileDto,
@@ -16,7 +15,6 @@ import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { DatingPhotoCarousel } from "../components/DatingPhotoCarousel";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
-import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 
 type DatingTab = "discover" | "likes" | "matches";
 type DatingView = "deck" | "grid";
@@ -147,7 +145,7 @@ export function DatingPage() {
       }),
     });
     setMine(data.profile);
-    setNotice("Dating profile saved. You can add up to 6 safe-for-work photos.");
+    setNotice("Dating profile saved. You can upload up to 6 photos.");
     setEditing(false);
     await load();
   }
@@ -155,7 +153,7 @@ export function DatingPage() {
   async function uploadPhotos(files: FileList | null) {
     if (!files?.length) return;
     if (!sfwConfirmed) {
-      setError("Confirm that Dating photos are safe for work, with no nudity or explicit content.");
+      setError("Confirm these photos are of you before uploading.");
       return;
     }
     const body = new FormData();
@@ -271,7 +269,7 @@ export function DatingPage() {
       <header className="dating-top">
         <div>
           <p className="dating-kicker">Bunny Dating</p>
-          <h1>Discover people nearby</h1>
+          <h1>Meet local people near you</h1>
         </div>
         <button className="btn secondary" type="button" onClick={() => (user ? setEditing((value) => !value) : navigate("/login"))}>
           {mine ? "Edit profile" : "Create profile"}
@@ -296,7 +294,6 @@ export function DatingPage() {
           <h2>{mine ? "Edit Dating profile" : "Create Dating profile"}</h2>
           <p className="muted">{DATING_PHOTO_GUIDELINES}</p>
           <ContactInfoWarning dating values={[user?.name, form.bio, form.interests, form.lookingFor, form.promptQuestion, form.promptAnswer]} />
-          <ProhibitedServicesWarning values={[form.bio, form.interests, form.lookingFor, form.promptQuestion, form.promptAnswer]} />
           <label className="field">Age<input required type="number" min={18} max={99} value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} /></label>
           <label className="field">Bio<textarea required minLength={10} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} /></label>
           <label className="field">Interests<input value={form.interests} onChange={(e) => setForm({ ...form, interests: e.target.value })} placeholder="Coffee, live music, hiking" /></label>
@@ -324,9 +321,9 @@ export function DatingPage() {
             <div className="stack" style={{ marginTop: 16 }}>
               <label className="row">
                 <input type="checkbox" checked={sfwConfirmed} onChange={(e) => setSfwConfirmed(e.target.checked)} />
-                I confirm these photos are safe for work, with no nudity or explicit content.
+                These photos are of me.
               </label>
-              <label className="field">Upload photos
+              <label className="field">Upload up to 6 photos
                 <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => void uploadPhotos(e.target.files)} />
               </label>
               <div className="dating-editor-photos">
@@ -388,7 +385,7 @@ export function DatingPage() {
                     {current.activityLabel} · {[current.city, current.county].filter(Boolean).join(", ")}
                   </p>
                   {current.intentTags[0] ? <span className="dating-intent">{current.intentTags[0]}</span> : null}
-                  <span className="dating-expand-hint">{expanded ? "Hide details" : "Tap for bio, prompts, and safety"}</span>
+                  <span className="dating-expand-hint">{expanded ? "Hide details" : "Tap for bio and prompts"}</span>
                 </button>
                 {expanded && (
                   <div className="dating-details">
@@ -399,7 +396,6 @@ export function DatingPage() {
                       {current.intentTags.map((tag) => <span key={tag} className="dating-intent">{tag}</span>)}
                       {current.interests.map((interest) => <span key={interest} className="badge">{interest}</span>)}
                     </div>
-                    <p className="muted">{DATING_SFW_NOTE}</p>
                     <div className="row">
                       <Link className="btn secondary" to={`/dating/${current.userId}`}>View profile</Link>
                       <button className="btn danger" type="button" onClick={() => void reportAndBlock(current.userId)}>Report & Block</button>
@@ -563,7 +559,6 @@ export function DatingProfilePage({ userId }: { userId: string }) {
           {profile.intentTags.map((tag) => <span key={tag} className="dating-intent">{tag}</span>)}
           {profile.interests.map((interest) => <span key={interest} className="badge">{interest}</span>)}
         </div>
-        <p className="muted">{DATING_SFW_NOTE}</p>
         <label className="field">Optional intro note
           <input maxLength={DATING_INTRO_NOTE_MAX} value={introNote} onChange={(e) => setIntroNote(e.target.value)} />
         </label>

@@ -275,7 +275,7 @@ export async function saveDatingPhoto(opts: {
   sfwConfirmed: boolean;
 }) {
   if (!opts.sfwConfirmed) {
-    throw new HttpError(400, "Confirm that Dating photos are safe for work, with no nudity or explicit content");
+    throw new HttpError(400, "Confirm these photos are of you before uploading");
   }
   const sniffed = sniffDatingImage(opts.buffer);
   if (!sniffed) throw new HttpError(400, "Dating photos must be JPEG, PNG, or WebP images");

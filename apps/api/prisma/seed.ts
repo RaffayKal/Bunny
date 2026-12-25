@@ -907,7 +907,7 @@ async function main() {
     {
       posterId: maya.id,
       title: "Coffee date companion this Sunday",
-      description: "Looking for a strictly non-sexual dating companion for a casual coffee meetup and conversation in Austin.",
+      description: "Looking for a dating companion for a casual coffee meetup and conversation in Austin.",
       category: "Dating",
       categoryGroup: "Events & Creative",
       country: "US",

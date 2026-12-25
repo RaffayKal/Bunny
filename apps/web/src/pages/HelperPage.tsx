@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import {
   NO_MINIMUM_HOURS_NOTE,
   categoryByName,
-  MARKETPLACE_POLICY_NOTE,
   contactInfoError,
   prohibitedServicesError,
   formatMoney,
@@ -248,7 +247,7 @@ export function HelperPage() {
         </p>
         {service?.isCustom && <p>{service.description}</p>}
         <label className="field">What do you need done?<textarea required minLength={10} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-        <p className="muted">{MARKETPLACE_POLICY_NOTE}</p>
+        <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
         <ContactInfoWarning values={[form.description, form.neighborhood]} />
         <ProhibitedServicesWarning values={[form.description, form.neighborhood]} />
         <div className="filters">

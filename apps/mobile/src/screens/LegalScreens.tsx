@@ -18,10 +18,9 @@ export function TermsScreen() {
       <Text style={ui.h2}>Disputes</Text>
       <Text>A hirer can freeze the Protected Payment. Bunny reviews the booking and can release payment, issue a partial refund, or refund the hirer in full.</Text>
       <Text style={ui.h2}>Allowed services</Text>
-      <Text>Dating covers strictly non-sexual casual dating meetups, coffee or dinner dates, and social introductions. Dating photos must be safe for work, with no nudity or explicit content.</Text>
-      <Text>{CUSTOM_JOB_POLICY_NOTE}</Text>
+      <Text>Dating is for meeting local people for coffee, dinner, and social introductions. See Community Guidelines for photo and conduct rules.</Text>
       <Text style={ui.h2}>Acceptable use</Text>
-      <Text>Do not use Bunny for illegal work, harassment, or fraud. {PROHIBITED_SERVICES_NOTE} This applies to every category, custom service, custom job, booking, profile, and message.</Text>
+      <Text>Do not use Bunny for illegal work, harassment, or fraud. See Community Guidelines for what you can post.</Text>
     </ScrollView>
   );
 }
@@ -60,7 +59,7 @@ export function SafetyScreen() {
       <Text style={ui.title}>Payment Protection & Safety</Text>
       <Text>Protected Payment holds the job amount until the hirer approves. Helpers remain independent contractors.</Text>
       <Text>The helper checks in with the arrival PIN, uploads completion proof, and the hirer has 48 hours to sign off or report an issue. A no-show before check-in is refunded. Disputes freeze payment until the owner resolves them.</Text>
-      <Text>{PROHIBITED_SERVICES_NOTE} Dating bookings and Dating photos must stay strictly non-sexual and safe for work.</Text>
+      <Text>See Community Guidelines for Dating photo and conduct rules.</Text>
     </ScrollView>
   );
 }

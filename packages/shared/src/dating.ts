@@ -13,10 +13,10 @@ export const DATING_INTENT_TAGS = [
 export type DatingIntentTag = (typeof DATING_INTENT_TAGS)[number];
 
 export const DATING_PHOTO_GUIDELINES =
-  "Dating photos must be safe for work: no nudity, no explicit or sexual content, and no photos of anyone under 18. Upload up to 6 JPEG, PNG, or WebP images, each under 4.5 MB.";
+  "Upload up to 6 photos. JPEG, PNG, or WebP, each under 4.5 MB.";
 
 export const DATING_MEMBERSHIP_NOTE =
-  "Join, create a Dating profile, browse, like, rewind a pass, switch counties or cities, see who liked you, and get match notifications for free. Likes are unlimited. A $0.99/month (+ applicable tax) membership unlocks messaging and connecting. There are no paid boosts, super-likes, daily like caps, or Gold tiers.";
+  "Meet local people near you. Create a profile, browse, like, and see who liked you for free. A $0.99/month (+ applicable tax) membership unlocks messaging.";
 
 export function isDatingIntentTag(value: string): value is DatingIntentTag {
   return (DATING_INTENT_TAGS as readonly string[]).includes(value);

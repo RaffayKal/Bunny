@@ -5,7 +5,6 @@ import {
   CUSTOM_CATEGORY_NAME,
   CUSTOM_SERVICE_DEFAULT_GROUP,
   CUSTOM_SERVICE_GROUPS,
-  MARKETPLACE_POLICY_NOTE,
   NO_MINIMUM_HOURS_NOTE,
   categoryByName,
   contactInfoError,
@@ -172,7 +171,7 @@ export function CustomRequestFormPage() {
       {!user && <p className="notice">Sign in to post a custom job for free. <Link to={withReturnTo("/login", returnTo)}>Sign in</Link></p>}
       {user && !user.membershipActive && <p className="notice">Posting is free. An active {priceLabel} membership is required later to hire a helper.</p>}
       {error && <div className="error">{error}</div>}
-      <p className="muted">{MARKETPLACE_POLICY_NOTE} See the <Link to="/guidelines">Community Guidelines</Link>.</p>
+      <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
       <ContactInfoWarning values={[form.title, form.description, form.neighborhood]} />
       <ProhibitedServicesWarning values={[form.title, form.description, form.neighborhood]} />
       <label className="field">Title<input required minLength={3} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>

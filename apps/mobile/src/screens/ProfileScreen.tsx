@@ -291,7 +291,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
         <Text style={ui.btnText}>Save services</Text>
       </Pressable>
       <Text style={ui.h2}>Custom Services / Custom Jobs I Can Help With</Text>
-      <Text style={ui.muted}>Add a custom title, description, rate, currency, and optional category group. Custom services may include strictly non-sexual dating meetups. {NO_MINIMUM_HOURS_NOTE}.</Text>
+      <Text style={ui.muted}>Add a custom title, description, rate, currency, and optional category group. Custom services may include dating meetups. {NO_MINIMUM_HOURS_NOTE}.</Text>
       <Text style={ui.muted}>{MARKETPLACE_POLICY_NOTE}</Text>
       {!user.membershipActive ? <Text style={ui.muted}>Custom service listings are free. An active membership is required to send offers or accept bookings.</Text> : null}
       {customServices.map((service) => (

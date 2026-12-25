@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_POLICY_NOTE, NO_MINIMUM_HOURS_NOTE, contactInfoError, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
+import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, NO_MINIMUM_HOURS_NOTE, contactInfoError, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
@@ -286,7 +286,7 @@ export function ProfilePage() {
       <form className="card" onSubmit={saveServices}>
         <h2>Offer Services</h2>
         <p className="muted">Turn this on to appear in category listings. Rates use your local currency ({user.currency}). {NO_MINIMUM_HOURS_NOTE}.</p>
-        <p className="muted">{MARKETPLACE_POLICY_NOTE}</p>
+        <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
         {error && <div className="error">{error}</div>}
         {!user.membershipActive && <p className="notice">Listing services is free. An active membership is required to send offers or accept bookings.</p>}
         <label className="row">
@@ -350,8 +350,8 @@ export function ProfilePage() {
 
       <form className="card" onSubmit={saveCustomService}>
         <h2>Custom Services / Custom Jobs I Can Help With</h2>
-        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. Custom services may include strictly non-sexual dating meetups. {NO_MINIMUM_HOURS_NOTE}.</p>
-        <p className="muted">{MARKETPLACE_POLICY_NOTE}</p>
+        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. Custom services may include dating meetups. {NO_MINIMUM_HOURS_NOTE}.</p>
+        <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
         {!user.membershipActive && <p className="notice">Custom service listings are free. An active membership is required to send offers or accept bookings.</p>}
         {customServices.map((service) => (
           <div key={service.id} className="card" style={{ marginTop: 10 }}>

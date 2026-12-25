@@ -4,7 +4,6 @@ import { useFocusEffect } from "@react-navigation/native";
 import {
   DATING_INTENT_TAGS,
   DATING_MEMBERSHIP_NOTE,
-  DATING_PHOTO_GUIDELINES,
   type DatingProfileDto,
 } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
@@ -72,9 +71,9 @@ export function DatingScreen({ navigation }: { navigation: any }) {
 
   return (
     <ScrollView contentContainerStyle={ui.page}>
-      <Text style={ui.title}>Bunny Dating</Text>
+      <Text style={ui.title}>Meet local people near you</Text>
       <Text style={ui.muted}>{DATING_MEMBERSHIP_NOTE}</Text>
-      <Text style={ui.muted}>{DATING_PHOTO_GUIDELINES}</Text>
+      <Text style={ui.muted}>Upload up to 6 photos.</Text>
       {error ? <Text style={ui.error}>{error}</Text> : null}
       <View style={ui.row}>
         {(["discover", "likes", "matches"] as const).map((item) => (

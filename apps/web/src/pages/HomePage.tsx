@@ -52,7 +52,7 @@ export function HomePage() {
           </p>
           <h1>Local jobs, helpers, and Dating.</h1>
           <p>
-            Book nearby help for everyday jobs, or open Dating for strictly non-sexual coffee dates and social introductions.
+            Book nearby help for everyday jobs, or meet local people on Dating.
             Compare rates in local currency and keep everything in-app.
             Protected Payment: payment held until you approve after arrival PIN, proof photos, and hirer sign-off.
           </p>
@@ -73,7 +73,7 @@ export function HomePage() {
         <div className="spread">
           <div>
             <h2>Custom job requests</h2>
-            <p className="muted">Need help that is not a listed category? Post a custom job for lawful, non-sexual help, including dating meetups, or browse open requests and send an offer.</p>
+            <p className="muted">Need help that is not a listed category? Post a custom job, including a dating meetup, or browse open requests and send an offer.</p>
           </div>
           <div className="row">
             <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>

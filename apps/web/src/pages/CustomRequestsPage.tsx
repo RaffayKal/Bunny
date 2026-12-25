@@ -41,7 +41,7 @@ export function CustomRequestsPage() {
       <div className="spread">
         <div>
           <h1>Custom Requests</h1>
-          <p className="muted">Hirers post one-off jobs, including strictly non-sexual dating meetups. Adult, erotic, or sexual services are not allowed. Helpers browse open requests and send an offer.</p>
+          <p className="muted">Hirers post one-off jobs, including dating meetups. Helpers browse open requests and send an offer.</p>
         </div>
         <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
       </div>

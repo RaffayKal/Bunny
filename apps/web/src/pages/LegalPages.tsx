@@ -18,10 +18,10 @@ export function TermsPage() {
       <h2>Disputes</h2>
       <p>A hirer can report an issue and freeze the Protected Payment. Bunny reviews photos, messages, and booking records, then releases payment, issues a partial refund, or refunds the hirer in full.</p>
       <h2>Allowed services</h2>
-      <p>Bunny lists everyday local help, including Dating. Dating covers strictly non-sexual casual dating meetups, coffee or dinner dates, and social introductions. Dating photos must be safe for work, with no nudity or explicit content.</p>
-      <p>{CUSTOM_JOB_POLICY_NOTE}</p>
+      <p>Bunny lists everyday local help, including Dating. Dating is for meeting local people for coffee, dinner, and social introductions. See the <Link to="/guidelines">Community Guidelines</Link> for photo and conduct rules.</p>
+      <p>Custom jobs may cover one-off local help that does not fit a listed category. See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
       <h2>Acceptable use</h2>
-      <p>Do not use Bunny for illegal work, harassment, or fraud. {PROHIBITED_SERVICES_NOTE} This prohibition applies to every listed category, custom service, custom job request, booking, profile, and message. Bunny may suspend accounts that break these terms. Bunny is not a venue for adult businesses, erotic services, or prostitution, including activity restricted by payment processors.</p>
+      <p>Do not use Bunny for illegal work, harassment, or fraud. See the <Link to="/guidelines">Community Guidelines</Link> for what you can post. Bunny may suspend accounts that break these terms.</p>
       <p><Link to="/guidelines">Community Guidelines</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
     </article>
   );
@@ -88,7 +88,7 @@ export function SafetyPage() {
       <p>Reporting an issue freezes the Protected Payment. Both sides can share photos and messages. The Bunny owner reviews the booking and can release payment, refund part of the amount, or refund the hirer in full.</p>
       <h2>Safety</h2>
       <p>Meet in appropriate places, keep communication in Bunny, and do not share full bank or card numbers in chat. Report unsafe behavior through a dispute or by contacting the owner.</p>
-      <p>{PROHIBITED_SERVICES_NOTE} Dating bookings and Dating photos must stay strictly non-sexual and safe for work. Meet in appropriate public places, and cancel or report a booking or profile if the other person asks for prohibited services or shares explicit imagery.</p>
+      <p>Meet in appropriate public places. See the <Link to="/guidelines">Community Guidelines</Link> for Dating photo and conduct rules.</p>
       <p><Link to="/terms">Terms of Service</Link> · <Link to="/guidelines">Community Guidelines</Link> · <Link to="/privacy">Privacy Policy</Link></p>
     </article>
   );
