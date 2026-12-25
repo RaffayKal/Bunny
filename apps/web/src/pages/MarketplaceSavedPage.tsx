@@ -1,0 +1,47 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { formatMarketplacePrice, marketplaceListedRecently, type MarketplaceListingDto } from "@bunny/shared";
+import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { MarketplacePhoto } from "../components/MarketplacePhoto";
+
+export function MarketplaceSavedPage() {
+  const { user } = useAuth();
+  const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    void api<{ listings: MarketplaceListingDto[] }>("/api/marketplace/saved").then((data) => setListings(data.listings));
+  }, [user?.id]);
+
+  if (!user) {
+    return (
+      <div className="card">
+        <h1>Saved Items</h1>
+        <Link className="btn" to="/login">Sign in</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack">
+      <h1>Saved Items</h1>
+      <div className="marketplace-grid">
+        {listings.map((listing) => (
+          <Link key={listing.id} to={`/marketplace/${listing.id}`} className="marketplace-card">
+            <div className="marketplace-card-photo">
+              {listing.coverPhoto ? <MarketplacePhoto src={listing.coverPhoto.url} alt={listing.title} /> : <div className="marketplace-photo-fallback" />}
+              <span className="marketplace-price">{formatMarketplacePrice(listing.priceCents)}</span>
+            </div>
+            <div className="marketplace-card-body">
+              <strong>{listing.title}</strong>
+              <p className="muted">{[listing.city, listing.county].filter(Boolean).join(" · ")}</p>
+              <p className="muted">{marketplaceListedRecently(listing.createdAt)}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+      {listings.length === 0 ? <p className="muted">No saved Marketplace items yet.</p> : null}
+    </div>
+  );
+}

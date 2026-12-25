@@ -72,7 +72,7 @@ async function cancelStripeMembership(user: User) {
 }
 
 async function hasHistoricalRecords(userId: string) {
-  const [payments, photos, disputes, jobs, messages, reviews] = await Promise.all([
+  const [payments, photos, disputes, jobs, messages, reviews, marketplaceListings, marketplaceMessages] = await Promise.all([
     prisma.jobPayment.count({ where: { OR: [{ hirerId: userId }, { workerId: userId }] } }),
     prisma.jobPhoto.count({ where: { uploadedById: userId } }),
     prisma.dispute.count({ where: { OR: [{ hirerId: userId }, { job: { hiredHelperId: userId } }] } }),
@@ -84,8 +84,10 @@ async function hasHistoricalRecords(userId: string) {
     }),
     prisma.message.count({ where: { senderId: userId } }),
     prisma.review.count({ where: { OR: [{ reviewerId: userId }, { revieweeId: userId }] } }),
+    prisma.marketplaceListing.count({ where: { sellerId: userId } }),
+    prisma.marketplaceMessage.count({ where: { OR: [{ senderId: userId }, { recipientId: userId }] } }),
   ]);
-  return payments + photos + disputes + jobs + messages + reviews > 0;
+  return payments + photos + disputes + jobs + messages + reviews + marketplaceListings + marketplaceMessages > 0;
 }
 
 async function removeOpenListings(userId: string) {
@@ -95,6 +97,11 @@ async function removeOpenListings(userId: string) {
   await prisma.favorite.deleteMany({ where: { OR: [{ hirerId: userId }, { helperId: userId }] } });
   await prisma.hireInterest.deleteMany({ where: { OR: [{ hirerId: userId }, { helperId: userId }] } });
   await removeDatingData(userId);
+  await prisma.marketplaceSave.deleteMany({ where: { userId } });
+  await prisma.marketplaceOffer.deleteMany({ where: { buyerId: userId } });
+  await prisma.marketplaceMessage.deleteMany({ where: { OR: [{ senderId: userId }, { recipientId: userId }] } });
+  await prisma.marketplaceReport.deleteMany({ where: { reporterId: userId } });
+  await prisma.marketplaceListing.deleteMany({ where: { sellerId: userId } });
   await prisma.savedPaymentMethod.deleteMany({ where: { userId } });
   await prisma.authToken.deleteMany({ where: { userId } });
 }

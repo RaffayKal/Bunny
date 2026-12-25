@@ -62,12 +62,16 @@ export function JobsScreen({ navigation }: { navigation: any }) {
       <Text style={ui.title}>Local jobs, helpers, and Dating</Text>
       {accountDeleted ? <Text style={ui.muted}>Your Bunny account was deleted.</Text> : null}
       {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
+      <Text style={{ fontWeight: "700" }}>Need someone?</Text>
       <Text style={{ fontWeight: "700" }}>Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.</Text>
       <Pressable style={ui.btn} onPress={() => navigation.navigate("Dating")}>
         <Text style={ui.btnText}>Open Dating</Text>
       </Pressable>
-      <Pressable style={ui.btn} onPress={() => navigation.navigate("Custom")}>
-        <Text style={ui.btnText}>Custom Requests</Text>
+      <Pressable style={ui.btn} onPress={() => navigation.navigate("Marketplace")}>
+        <Text style={ui.btnText}>Marketplace</Text>
+      </Pressable>
+      <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("Custom")}>
+        <Text style={ui.btnSecondaryText}>Custom Requests</Text>
       </Pressable>
       <Pressable style={ui.btnSecondary} onPress={() => navigation.navigate("PostCustomRequest")}>
         <Text style={ui.btnSecondaryText}>Post Custom Job</Text>

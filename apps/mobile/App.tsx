@@ -25,6 +25,13 @@ import { PostCustomRequestScreen } from "./src/screens/PostCustomRequestScreen";
 import { FavoritesScreen } from "./src/screens/FavoritesScreen";
 import { JobBoardScreen } from "./src/screens/JobBoardScreen";
 import { DatingScreen } from "./src/screens/DatingScreen";
+import {
+  MarketplaceDetailScreen,
+  MarketplaceMineScreen,
+  MarketplaceSavedScreen,
+  MarketplaceScreen,
+  MarketplaceSellScreen,
+} from "./src/screens/MarketplaceScreens";
 import { useAvailabilityAlerts } from "./src/screens/AvailabilityAlerts";
 import { BunnyAssistant } from "./src/screens/BunnyAssistant";
 import { navigationRef } from "./src/lib/navigation";
@@ -47,6 +54,7 @@ function Tabs() {
     >
       <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny · Jobs & Dating", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
       <Tab.Screen name="DatingTab" component={DatingScreen} options={{ title: "Dating" }} />
+      <Tab.Screen name="Marketplace" component={MarketplaceScreen} options={{ title: "Marketplace" }} />
       <Tab.Screen name="JobBoard" component={JobBoardScreen} options={{ title: "Job Board", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
       <Tab.Screen name="Custom" component={CustomRequestsScreen} options={{ title: "Custom Requests", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
       <Tab.Screen name="Member" component={MembershipScreen} options={{ title: "Membership" }} />
@@ -99,6 +107,10 @@ function Root() {
       <Stack.Screen name="CustomRequests" component={CustomRequestsScreen} options={{ title: "Custom Requests" }} />
       <Stack.Screen name="CustomRequestDetail" component={CustomRequestDetailScreen} options={{ title: "Custom Request" }} />
       <Stack.Screen name="PostCustomRequest" component={PostCustomRequestScreen} options={{ title: "Post Custom Job" }} />
+      <Stack.Screen name="MarketplaceSell" component={MarketplaceSellScreen} options={{ title: "Sell an Item" }} />
+      <Stack.Screen name="MarketplaceDetail" component={MarketplaceDetailScreen} options={{ title: "Listing" }} />
+      <Stack.Screen name="MarketplaceMine" component={MarketplaceMineScreen} options={{ title: "My Listings" }} />
+      <Stack.Screen name="MarketplaceSaved" component={MarketplaceSavedScreen} options={{ title: "Saved Items" }} />
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Signup" component={SignupScreen} options={{ title: "Join Bunny" }} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: "Forgot password" }} />

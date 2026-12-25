@@ -47,10 +47,11 @@ export function HomePage() {
       <section className="hero">
         <div>
           <p className="badge gold">Worldwide helpers, {priceMoWithTax}</p>
+          <h1>Need someone?</h1>
           <p className="hero-free-posting" style={{ fontWeight: 700, fontSize: 18 }}>
             Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99/mo + applicable tax) unlocks messaging, sending or accepting offers, and hiring.
           </p>
-          <h1>Local jobs, helpers, and Dating.</h1>
+          <p className="hero-subhead">Local jobs, helpers, and Dating.</p>
           <p>
             Book nearby help for everyday jobs, or meet local people on Dating.
             Compare rates in local currency and keep everything in-app.
@@ -66,6 +67,19 @@ export function HomePage() {
           <p>1. Choose a category, including Dating, and filter by country or city.</p>
           <p>2. Book a helper or like a Dating profile. Messaging uses membership.</p>
           <p>3. For jobs, the helper checks in with a PIN, uploads proof, then you sign off to release payout.</p>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="spread">
+          <div>
+            <h2>Marketplace</h2>
+            <p className="muted">Buy and sell locally with photo listings. $0 listing fees, $0 seller commissions, and $0 paid boosts. Every item needs at least 3 photos.</p>
+          </div>
+          <div className="row">
+            <Link className="btn" to="/marketplace">Browse Marketplace</Link>
+            <Link className="btn secondary" to="/marketplace/sell">Sell an Item</Link>
+          </div>
         </div>
       </section>
 

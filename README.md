@@ -9,6 +9,7 @@ Bunny is a worldwide marketplace for local helpers, everyday jobs, and Dating. C
 - **$0.99/month (+ applicable tax)** membership to unlock user-to-user messaging, sending/accepting offers, and hiring
 - **Protected Payment** release with a 4-digit arrival PIN check-in, completion proof photos, hirer sign-off, and dispute freeze
 - **38 worldwide categories**, including Dating, a county-filterable Worker Job Board, optional Checkr background checks for workers, and in-app account deletion
+- **Buy & Sell Marketplace** at `/marketplace`: $0 listing fees, $0 seller commissions, $0 paid boosts, and at least 3 photos required on every listing
 
 Legal pages: [Terms](https://playbunny.app/terms), [Community Guidelines](https://playbunny.app/guidelines), [Privacy](https://playbunny.app/privacy), and [Safety](https://playbunny.app/safety).
 

@@ -48,6 +48,12 @@ describe("Bunny API", () => {
       env: { ...process.env, DATABASE_URL: "file:./test.db" },
       stdio: "pipe",
     });
+    await prisma.marketplaceMessage.deleteMany();
+    await prisma.marketplaceReport.deleteMany();
+    await prisma.marketplaceOffer.deleteMany();
+    await prisma.marketplaceSave.deleteMany();
+    await prisma.marketplaceListingPhoto.deleteMany();
+    await prisma.marketplaceListing.deleteMany();
     await prisma.review.deleteMany();
     await prisma.message.deleteMany();
     await prisma.jobPhoto.deleteMany();
