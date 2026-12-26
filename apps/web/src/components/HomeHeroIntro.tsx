@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 
 export const HOME_HERO_TITLE = "Bunny — Need someone?";
+export const HOME_HERO_OFFER =
+  "Post jobs for free. Find work for free. Only $0.99/month when you're ready to connect.";
 export const HOME_HERO_EXPLANATION =
   "Hire local or remote help, buy and sell with $0 fees, or meet someone new — worldwide, flat $0.99/mo.";
 
@@ -8,6 +10,7 @@ export function HomeHeroIntro() {
   return (
     <section className="royal-hero-intro" aria-labelledby="home-hero-title">
       <h1 id="home-hero-title">{HOME_HERO_TITLE}</h1>
+      <p className="royal-hero-offer">{HOME_HERO_OFFER}</p>
       <p className="royal-hero-explain">{HOME_HERO_EXPLANATION}</p>
     </section>
   );

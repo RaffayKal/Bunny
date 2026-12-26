@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import {
   HOME_HERO_EXPLANATION,
+  HOME_HERO_OFFER,
   HOME_HERO_TITLE,
   HomeHeroActions,
   HomeHeroIntro,
@@ -15,7 +16,7 @@ function render(node: ReturnType<typeof createElement>) {
 }
 
 describe("homepage hero", () => {
-  it("renders the explanation line, action buttons, and Protected Payments strip", () => {
+  it("renders the original headline, offer line, action buttons, and Protected Payments strip", () => {
     const html = [
       render(createElement(HomeHeroIntro)),
       render(createElement(HomeHeroActions)),
@@ -23,7 +24,11 @@ describe("homepage hero", () => {
     ].join("");
 
     expect(html).toContain(HOME_HERO_TITLE);
+    expect(html).toContain(HOME_HERO_OFFER.replaceAll("'", "&#x27;"));
     expect(html).toContain(HOME_HERO_EXPLANATION);
+    expect(HOME_HERO_OFFER).toBe(
+      "Post jobs for free. Find work for free. Only $0.99/month when you're ready to connect.",
+    );
     expect(html).toContain("Post a job");
     expect(html).toContain('href="/custom-requests/new"');
     expect(html).toContain("Sell an item");
