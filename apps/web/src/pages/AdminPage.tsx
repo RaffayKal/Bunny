@@ -8,8 +8,9 @@ import { CountrySelect } from "../components/CountrySelect";
 import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 import { AdminDatingPanel } from "./AdminDatingPanel";
 import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
+import { AdminHelpersPanel } from "./AdminHelpersPanel";
 
-type Tab = "overview" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
+type Tab = "overview" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
 
 type OpsEscalationRow = {
   id: string;
@@ -128,6 +129,7 @@ type BookingDetail = BookingRow & {
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "helpers", label: "AI Helpers" },
   { id: "users", label: "Users & Members" },
   { id: "bookings", label: "Bookings & Payments" },
   { id: "photos", label: "Photos" },
@@ -171,6 +173,7 @@ export function AdminPage() {
   const [escalations, setEscalations] = useState<OpsEscalationRow[]>([]);
   const [escalationCounts, setEscalationCounts] = useState({ openCount: 0, urgentCount: 0 });
   const [escalationNote, setEscalationNote] = useState<Record<string, string>>({});
+  const [escalationReply, setEscalationReply] = useState<Record<string, string>>({});
   const [openTranscript, setOpenTranscript] = useState<Record<string, boolean>>({});
   const [disputePartial, setDisputePartial] = useState<Record<string, string>>({});
   const [resolutionNote, setResolutionNote] = useState<Record<string, string>>({});
@@ -178,7 +181,23 @@ export function AdminPage() {
   const [services, setServices] = useState<Array<{ id: string; title: string; description: string; helperName: string }>>([]);
   const [reviews, setReviews] = useState<Array<{ id: string; rating: number; comment: string; reviewerName: string; revieweeName: string; jobTitle: string }>>([]);
   const [modQuery, setModQuery] = useState("");
-  const [settings, setSettings] = useState({ membershipPriceCents: 99, signOffWindowHours: 48, allowNewSignups: true, announcementBanner: "", photoRetentionDays: 180 });
+  const [settings, setSettings] = useState({
+    membershipPriceCents: 99,
+    signOffWindowHours: 48,
+    allowNewSignups: true,
+    announcementBanner: "",
+    photoRetentionDays: 180,
+    maintenanceMode: false,
+    jobsEnabled: true,
+    marketplaceEnabled: true,
+    datingEnabled: true,
+  });
+  const [broadcast, setBroadcast] = useState({ audience: "all_users" as "all_users" | "active_members", subject: "", message: "" });
+  const [broadcastPreview, setBroadcastPreview] = useState<number | null>(null);
+  const [broadcastConfirm, setBroadcastConfirm] = useState(false);
+  const [broadcastNotice, setBroadcastNotice] = useState("");
+  const [helpersOpen, setHelpersOpen] = useState(false);
+  const [quickCommand, setQuickCommand] = useState("");
   const [categories, setCategories] = useState<Array<{ id: string; name: string; slug: string; group: string; active: boolean; icon: string }>>([]);
   const [newCategory, setNewCategory] = useState({ name: "", group: "Home & Repairs", icon: "⭐", description: "" });
   const [logs, setLogs] = useState<Array<{ id: string; action: string; targetType: string; details: string; createdAt: string; actor: { name: string; email: string } }>>([]);
@@ -307,10 +326,11 @@ export function AdminPage() {
 
   useEffect(() => {
     if (window.location.hash === "#escalations") setTab("escalations");
+    if (window.location.hash === "#helpers") setTab("helpers");
   }, []);
 
   useEffect(() => {
-    if (user?.isAdmin) void loadTab(tab);
+    if (user?.isAdmin && tab !== "helpers") void loadTab(tab);
   }, [user?.id, tab, userPage]);
 
   async function runAdminAction(work: () => Promise<void>, fallback = "Could not complete that admin action") {
@@ -339,18 +359,51 @@ export function AdminPage() {
   }
 
   return (
-    <div className="stack">
-      <div className="card">
+    <div className="stack owner-os">
+      <div className="card owner-os-hero">
+        <p className="royal-kicker">Owner OS</p>
         <h1>Owner Command Center</h1>
-        <p className="muted">Full visibility and control over members, bookings, Dating, Marketplace, disputes, moderation, and live platform settings.</p>
-        <div className="admin-tabs">
+        <p className="muted">Full visibility and control over members, bookings, Dating, Marketplace, disputes, moderation, AI Helpers, and live platform settings.</p>
+        <form
+          className="owner-command-bar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setTab("helpers");
+            setHelpersOpen(true);
+            window.history.replaceState(null, "", "#helpers");
+          }}
+        >
+          <input
+            value={quickCommand}
+            onChange={(e) => setQuickCommand(e.target.value)}
+            placeholder="Ask AI Helpers or jump to a live control"
+            aria-label="Owner quick command"
+          />
+          <button className="btn" type="submit">Open Helpers</button>
+        </form>
+        <div className="owner-command-chips">
+          {["Show overview metrics", "List open escalations", "Read kill switches", "Recent signups"].map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => {
+                setQuickCommand(chip);
+                setTab("helpers");
+                setHelpersOpen(true);
+              }}
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+        <div className="admin-tabs owner-os-tabs">
           {TABS.map((item) => (
             <button
               key={item.id}
               className={tab === item.id ? "active" : ""}
               onClick={() => {
                 setTab(item.id);
-                window.history.replaceState(null, "", item.id === "escalations" ? "#escalations" : window.location.pathname);
+                window.history.replaceState(null, "", item.id === "escalations" ? "#escalations" : item.id === "helpers" ? "#helpers" : window.location.pathname);
               }}
             >
               {item.label}
@@ -691,6 +744,8 @@ export function AdminPage() {
         </div>
       )}
 
+      {tab === "helpers" && <AdminHelpersPanel initialMessage={quickCommand} />}
+
       {tab === "escalations" && (
         <div className="card" id="escalations">
           <h2>Owner Escalations</h2>
@@ -715,10 +770,39 @@ export function AdminPage() {
               {openTranscript[item.id] ? (
                 <div className="stack" style={{ marginTop: 8 }}>
                   {item.transcript.map((turn, index) => (
-                    <p key={`${item.id}-${index}`}><strong>{turn.role === "assistant" ? "Bunny Desk" : "Visitor"}:</strong> {turn.text}</p>
+                    <p key={`${item.id}-${index}`}><strong>{turn.role === "assistant" ? "Bunny Desk" : turn.role === "owner" ? "Owner" : "Visitor"}:</strong> {turn.text}</p>
                   ))}
                 </div>
               ) : null}
+              <div className="stack royal-escalation-reply" style={{ marginTop: 8 }}>
+                <label className="field">
+                  Reply to {item.contactEmail || "this ticket"}
+                  <textarea
+                    value={escalationReply[item.id] || ""}
+                    onChange={(e) => setEscalationReply({ ...escalationReply, [item.id]: e.target.value })}
+                    placeholder="Write a direct owner reply"
+                    rows={3}
+                  />
+                </label>
+                <div className="row">
+                  <button className="btn" type="button" onClick={() => void runAdminAction(async () => {
+                    const message = (escalationReply[item.id] || "").trim();
+                    if (!message) throw new Error("Enter a reply before sending");
+                    await api(`/api/admin/escalations/${item.id}/reply`, { method: "POST", body: JSON.stringify({ message }) });
+                    setEscalationReply({ ...escalationReply, [item.id]: "" });
+                    setActionNotice("Reply sent to the ticket contact.");
+                    await loadTab("escalations");
+                  })}>Send Reply</button>
+                  <button className="btn secondary" type="button" onClick={() => void runAdminAction(async () => {
+                    const message = (escalationReply[item.id] || "").trim();
+                    if (!message) throw new Error("Enter a reply before resolving");
+                    await api(`/api/admin/escalations/${item.id}/reply`, { method: "POST", body: JSON.stringify({ message, status: "resolved" }) });
+                    setEscalationReply({ ...escalationReply, [item.id]: "" });
+                    setActionNotice("Reply sent and ticket resolved.");
+                    await loadTab("escalations");
+                  })}>Reply & Resolve</button>
+                </div>
+              </div>
               {item.status !== "resolved" ? (
                 <div className="stack" style={{ marginTop: 8 }}>
                   <input
@@ -892,6 +976,90 @@ export function AdminPage() {
       {tab === "settings" && !ownerPayouts && <div className="card"><p className="muted">Loading live settings…</p></div>}
       {tab === "settings" && ownerPayouts && (
         <div className="stack">
+          <div className="card royal-kill-switches">
+            <h2>Platform Kill Switches</h2>
+            <p className="muted">Pause writes instantly. Admins always bypass these switches so the owner cannot lock themselves out.</p>
+            <label className="royal-kill-switch">
+              <input
+                type="checkbox"
+                checked={settings.maintenanceMode}
+                onChange={(e) => {
+                  const maintenanceMode = e.target.checked;
+                  setSettings({ ...settings, maintenanceMode });
+                  void runAdminAction(async () => {
+                    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ maintenanceMode }) });
+                    window.dispatchEvent(new Event("bunny-meta"));
+                    setActionNotice(maintenanceMode ? "Maintenance mode is on." : "Maintenance mode is off.");
+                    await loadTab("settings");
+                  });
+                }}
+              />
+              <span>
+                <strong>{settings.maintenanceMode ? "Maintenance mode is on" : "Maintenance mode is off"}</strong>
+                <span className="muted">When on, members see a maintenance notice and write actions pause. Admins keep full access.</span>
+              </span>
+            </label>
+            <label className="royal-kill-switch">
+              <input
+                type="checkbox"
+                checked={!settings.jobsEnabled}
+                onChange={(e) => {
+                  const jobsEnabled = !e.target.checked;
+                  setSettings({ ...settings, jobsEnabled });
+                  void runAdminAction(async () => {
+                    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ jobsEnabled }) });
+                    window.dispatchEvent(new Event("bunny-meta"));
+                    setActionNotice(jobsEnabled ? "Jobs and bookings are live." : "Jobs and bookings are paused.");
+                    await loadTab("settings");
+                  });
+                }}
+              />
+              <span>
+                <strong>{settings.jobsEnabled ? "Jobs and bookings are live" : "Jobs and bookings are paused"}</strong>
+                <span className="muted">Pause new job and booking creation for members.</span>
+              </span>
+            </label>
+            <label className="royal-kill-switch">
+              <input
+                type="checkbox"
+                checked={!settings.marketplaceEnabled}
+                onChange={(e) => {
+                  const marketplaceEnabled = !e.target.checked;
+                  setSettings({ ...settings, marketplaceEnabled });
+                  void runAdminAction(async () => {
+                    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ marketplaceEnabled }) });
+                    window.dispatchEvent(new Event("bunny-meta"));
+                    setActionNotice(marketplaceEnabled ? "Marketplace listings are live." : "Marketplace listings are paused.");
+                    await loadTab("settings");
+                  });
+                }}
+              />
+              <span>
+                <strong>{settings.marketplaceEnabled ? "Marketplace listings are live" : "Marketplace listings are paused"}</strong>
+                <span className="muted">Pause new Marketplace listing creation for members.</span>
+              </span>
+            </label>
+            <label className="royal-kill-switch">
+              <input
+                type="checkbox"
+                checked={!settings.datingEnabled}
+                onChange={(e) => {
+                  const datingEnabled = !e.target.checked;
+                  setSettings({ ...settings, datingEnabled });
+                  void runAdminAction(async () => {
+                    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingEnabled }) });
+                    window.dispatchEvent(new Event("bunny-meta"));
+                    setActionNotice(datingEnabled ? "Dating actions are live." : "Dating actions are paused.");
+                    await loadTab("settings");
+                  });
+                }}
+              />
+              <span>
+                <strong>{settings.datingEnabled ? "Dating actions are live" : "Dating actions are paused"}</strong>
+                <span className="muted">Pause Dating swipes and actions for members.</span>
+              </span>
+            </label>
+          </div>
           <form className="card" onSubmit={(e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
@@ -901,6 +1069,10 @@ export function AdminPage() {
               allowNewSignups: form.get("allowNewSignups") === "on",
               announcementBanner: String(form.get("announcementBanner") || ""),
               photoRetentionDays: Number(form.get("photoRetentionDays")),
+              maintenanceMode: settings.maintenanceMode,
+              jobsEnabled: settings.jobsEnabled,
+              marketplaceEnabled: settings.marketplaceEnabled,
+              datingEnabled: settings.datingEnabled,
             };
             void runAdminAction(async () => {
               await api("/api/admin/settings", { method: "PUT", body: JSON.stringify(next) });
@@ -917,6 +1089,43 @@ export function AdminPage() {
             <p className="muted">Default is 180 days, covering the standard card chargeback and dispute window. Photos stay longer only while a legal hold is active. Changing this value applies to new uploads.</p>
             <button className="btn" type="submit">Save settings</button>
           </form>
+          <div className="card royal-owner-broadcast">
+            <h2>Owner Broadcast</h2>
+            <p className="muted">Email members who opted into notices. Deleted, banned, and opted-out accounts are skipped.</p>
+            <label className="field">Audience
+              <select value={broadcast.audience} onChange={(e) => { setBroadcast({ ...broadcast, audience: e.target.value as "all_users" | "active_members" }); setBroadcastPreview(null); setBroadcastConfirm(false); }}>
+                <option value="all_users">All users</option>
+                <option value="active_members">Active members</option>
+              </select>
+            </label>
+            <label className="field">Subject<input value={broadcast.subject} onChange={(e) => setBroadcast({ ...broadcast, subject: e.target.value })} /></label>
+            <label className="field">Message<textarea rows={4} value={broadcast.message} onChange={(e) => setBroadcast({ ...broadcast, message: e.target.value })} /></label>
+            {broadcastPreview != null ? <p>Preview count: {broadcastPreview} recipient{broadcastPreview === 1 ? "" : "s"}.</p> : null}
+            {broadcastNotice ? <div className="notice">{broadcastNotice}</div> : null}
+            <div className="row">
+              <button className="btn secondary" type="button" onClick={() => void runAdminAction(async () => {
+                const data = await api<{ recipientCount: number }>("/api/admin/broadcast", { method: "POST", body: JSON.stringify({ ...broadcast, dryRun: true }) });
+                setBroadcastPreview(data.recipientCount);
+                setBroadcastConfirm(false);
+                setBroadcastNotice("");
+              })}>Preview Count</button>
+              {!broadcastConfirm ? (
+                <button className="btn" type="button" onClick={() => void runAdminAction(async () => {
+                  if (!broadcast.subject.trim() || !broadcast.message.trim()) throw new Error("Enter a subject and message");
+                  const data = await api<{ recipientCount: number }>("/api/admin/broadcast", { method: "POST", body: JSON.stringify({ ...broadcast, dryRun: true }) });
+                  setBroadcastPreview(data.recipientCount);
+                  setBroadcastConfirm(true);
+                })}>Send Broadcast</button>
+              ) : (
+                <button className="btn" type="button" onClick={() => void runAdminAction(async () => {
+                  const data = await api<{ sentCount: number; recipientCount: number }>("/api/admin/broadcast", { method: "POST", body: JSON.stringify({ ...broadcast, dryRun: false }) });
+                  setBroadcastConfirm(false);
+                  setBroadcastNotice(`Broadcast sent to ${data.sentCount} of ${data.recipientCount} recipients.`);
+                  setActionNotice(`Broadcast sent to ${data.sentCount} recipients.`);
+                })}>Confirm send to {broadcastPreview ?? 0} recipients</button>
+              )}
+            </div>
+          </div>
           <div className="card">
             <h2>Job Categories Manager</h2>
             <form className="filters" onSubmit={(e) => {
@@ -1099,6 +1308,34 @@ export function AdminPage() {
         </div>
       )}
       {lightbox && <PhotoLightbox src={lightbox.src} alt={lightbox.alt} onClose={() => setLightbox(null)} />}
+      {helpersOpen && tab !== "helpers" ? (
+        <div className="owner-ai-slideover" role="dialog" aria-label="Owner AI Helpers">
+          <button className="owner-ai-slideover-backdrop" type="button" aria-label="Close AI Helpers" onClick={() => setHelpersOpen(false)} />
+          <AdminHelpersPanel compact initialMessage={quickCommand} onClose={() => setHelpersOpen(false)} />
+        </div>
+      ) : null}
+      <nav className="owner-os-dock" aria-label="Owner shortcuts">
+        {[
+          { id: "overview" as const, label: "Home" },
+          { id: "helpers" as const, label: "Helpers" },
+          { id: "escalations" as const, label: "Tickets" },
+          { id: "users" as const, label: "Members" },
+          { id: "settings" as const, label: "Controls" },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={tab === item.id ? "active" : ""}
+            onClick={() => {
+              setTab(item.id);
+              if (item.id === "helpers") setHelpersOpen(false);
+              window.history.replaceState(null, "", item.id === "escalations" ? "#escalations" : item.id === "helpers" ? "#helpers" : window.location.pathname);
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

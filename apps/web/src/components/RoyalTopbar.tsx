@@ -87,6 +87,12 @@ export function RoyalTopbar() {
             <IconBell />
           </Link>
         )}
+        {user?.isAdmin ? (
+          <Link className="royal-admin-pill" to="/admin" aria-label="Owner Command Center">
+            <span className="royal-admin-pill-full">Command Center</span>
+            <span className="royal-admin-pill-short">Admin</span>
+          </Link>
+        ) : null}
         {user ? (
           <Link className="royal-account" to="/profile">{user.name}</Link>
         ) : (

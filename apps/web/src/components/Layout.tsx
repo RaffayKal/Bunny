@@ -17,6 +17,8 @@ export function Layout() {
   const [params] = useSearchParams();
   const { priceUsdWithTax } = useMembershipPrice();
   const [banner, setBanner] = useState("");
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
   const accountDeleted = params.get("accountDeleted") === "1";
   const datingRoute = isDatingPath(location.pathname);
   const homeRoute = location.pathname === "/";
@@ -28,9 +30,18 @@ export function Layout() {
 
   useEffect(() => {
     const refresh = () => {
-      void api<{ announcementBanner?: string }>("/api/meta")
-        .then((data) => setBanner(data.announcementBanner || ""))
-        .catch(() => setBanner(""));
+      void api<{ announcementBanner?: string; maintenanceMode?: boolean }>("/api/meta")
+        .then((data) => {
+          const nextBanner = data.announcementBanner || "";
+          setBanner(nextBanner);
+          setMaintenanceMode(Boolean(data.maintenanceMode));
+          const dismissed = sessionStorage.getItem("bunny-announcement-dismissed");
+          setBannerDismissed(Boolean(nextBanner) && dismissed === nextBanner);
+        })
+        .catch(() => {
+          setBanner("");
+          setMaintenanceMode(false);
+        });
     };
     refresh();
     window.addEventListener("bunny-meta", refresh);
@@ -43,7 +54,32 @@ export function Layout() {
 
   return (
     <div className={`${datingRoute ? "shell dating-shell" : "shell"} royal-route has-tabbar${homeRoute ? " home-route" : ""}`}>
-      {banner ? <div className="banner">{banner}</div> : null}
+      {banner && !bannerDismissed ? (
+        <div className="royal-announcement-banner" role="status">
+          <p>{banner}</p>
+          <button
+            type="button"
+            className="royal-announcement-dismiss"
+            aria-label="Dismiss announcement"
+            onClick={() => {
+              sessionStorage.setItem("bunny-announcement-dismissed", banner);
+              setBannerDismissed(true);
+            }}
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+      {maintenanceMode && !user?.isAdmin ? (
+        <div className="royal-maintenance-banner" role="status">
+          Bunny is temporarily paused for maintenance. You can still browse, and the owner will reopen writes soon.
+        </div>
+      ) : null}
+      {maintenanceMode && user?.isAdmin ? (
+        <div className="royal-maintenance-banner owner" role="status">
+          Maintenance mode is on. Members cannot make changes until you turn it off in Command Center.
+        </div>
+      ) : null}
       <RoyalTopbar />
       {accountDeleted ? <div className="notice account-deleted-banner">Your Bunny account was deleted.</div> : null}
       <main className={datingRoute ? "page dating-page" : homeRoute ? "page home-main" : "page"}>

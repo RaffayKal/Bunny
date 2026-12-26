@@ -436,6 +436,42 @@ p { margin: 0 0 0.75em; }
 .admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-tabs button { border: 1px solid var(--line); background: white; color: var(--pink-dark); border-radius: 999px; padding: 8px 12px; cursor: pointer; font-weight: 700; }
 .admin-tabs button.active { background: var(--pink); color: white; border-color: var(--pink); }
+.owner-os { padding-bottom: 12px; }
+.owner-os-hero { display: grid; gap: 12px; }
+.owner-command-bar { display: flex; gap: 8px; }
+.owner-command-bar input { flex: 1; min-width: 0; min-height: 48px; }
+.owner-command-chips, .owner-helper-pills {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.owner-command-chips button, .owner-helper-pills button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: #fffdf6;
+  color: var(--pink-dark);
+  padding: 0 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.owner-helper-pills button.active { background: var(--pink); color: white; border-color: var(--pink); }
+.owner-os-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+.owner-os-tabs button { flex: 0 0 auto; min-height: 44px; }
+.owner-ai-console { display: grid; gap: 12px; }
+.owner-ai-thread { display: grid; gap: 10px; max-height: 48vh; overflow: auto; }
+.owner-ai-turn { padding: 12px; border-radius: 16px; background: var(--pink-soft); }
+.owner-ai-turn pre { white-space: pre-wrap; word-break: break-word; font-size: 0.82rem; }
+.owner-action-plan { display: grid; gap: 8px; margin-top: 8px; }
+.owner-ai-compose { display: flex; gap: 8px; }
+.owner-ai-compose input { flex: 1; min-width: 0; min-height: 48px; }
+.owner-ai-slideover { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: flex-end; }
+.owner-ai-slideover-backdrop { position: absolute; inset: 0; border: 0; background: rgba(42, 21, 32, 0.38); }
+.owner-ai-slideover .owner-ai-console { position: relative; width: min(440px, 100%); height: 100%; overflow: auto; border-radius: 0; }
+.owner-os-dock { display: none; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
 .stat-card { background: var(--pink-soft); border-radius: 14px; padding: 12px; border: 1px solid rgba(212, 175, 55, 0.28); }
 .stat-card strong { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
@@ -1146,6 +1182,87 @@ body:has(.home-route) {
 .royal-home .notification-bell-icon,
 .royal-route .notification-bell-icon { display: inline-flex; }
 .royal-account { color: var(--royal-pink-text); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.royal-admin-pill {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #fff7fb, #fde8f1) padding-box,
+    var(--royal-gold-metal, var(--gold-metal)) border-box;
+  color: var(--royal-pink-text, var(--pink-dark));
+  padding: 0 12px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.royal-admin-pill-full { display: none; }
+.royal-admin-pill-short { display: inline; }
+.royal-owner-command {
+  display: grid;
+  gap: 8px;
+  text-decoration: none;
+  background:
+    linear-gradient(180deg, #fffdfb, #fde8f1) padding-box,
+    var(--gold-metal) border-box;
+  border: 1.5px solid transparent;
+}
+.royal-owner-command h2 { margin: 0; }
+.royal-owner-command .btn { justify-self: start; }
+.royal-announcement-banner,
+.royal-maintenance-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 16px;
+  text-align: center;
+  font-weight: 700;
+}
+.royal-announcement-banner {
+  background: linear-gradient(90deg, #fde8f1, #f8efd2 55%, #fde8f1);
+  color: #7a1848;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.45);
+}
+.royal-announcement-banner p { margin: 0; }
+.royal-announcement-dismiss {
+  border: 1px solid rgba(184, 138, 40, 0.55);
+  background: #fffdf6;
+  color: #7a5b16;
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.royal-maintenance-banner {
+  background: #fff4e8;
+  color: #7a3b12;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.4);
+}
+.royal-maintenance-banner.owner {
+  background: #f8efd2;
+  color: #7a5b16;
+}
+.royal-kill-switches { display: grid; gap: 12px; }
+.royal-kill-switch {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--pink-soft);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+}
+.royal-kill-switch input { width: 20px; height: 20px; margin-top: 4px; }
+.royal-kill-switch span { display: grid; gap: 4px; }
+.royal-escalation-reply textarea { width: 100%; }
+.royal-owner-broadcast { display: grid; gap: 10px; }
 .royal-desk-btn {
   min-width: 48px;
   min-height: 48px;
@@ -1558,6 +1675,9 @@ body:has(.home-route) {
   .royal-desktop-nav a.active { color: var(--royal-pink-text); }
   .royal-near-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .royal-topbar { padding: 10px 28px 4px; }
+  .royal-admin-pill { padding: 0 16px; font-size: 0.9rem; }
+  .royal-admin-pill-full { display: inline; }
+  .royal-admin-pill-short { display: none; }
   .royal-showpiece-crown { width: min(500px, 40vw); }
 }
 
@@ -1574,9 +1694,37 @@ body:has(.home-route) {
     background: transparent;
     box-shadow: none;
   }
+  .owner-os { padding-bottom: 84px; }
+  .owner-command-bar { flex-wrap: wrap; }
+  .owner-os-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    z-index: 60;
+    gap: 4px;
+    padding: 8px;
+    border-radius: 18px;
+    background: rgba(255, 253, 251, 0.96);
+    border: 1px solid rgba(212, 175, 55, 0.4);
+    box-shadow: 0 10px 28px rgba(157, 23, 77, 0.12);
+  }
+  .owner-os-dock button {
+    min-height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--pink-dark);
+    font-weight: 700;
+    font-size: 0.75rem;
+  }
+  .owner-os-dock button.active { background: var(--pink-soft); }
   .royal-topbar { flex-wrap: nowrap; padding: 8px 14px 2px; }
-  .royal-account { max-width: 120px; }
-  .royal-topbar-actions { margin-left: auto; }
+  .royal-account { max-width: 88px; }
+  .royal-topbar-actions { margin-left: auto; gap: 6px; }
+  .royal-admin-pill { min-height: 44px; padding: 0 10px; }
   .royal-route .notification-bell, .royal-icon-btn, .royal-desk-btn { min-width: 44px; min-height: 44px; padding: 0 10px; }
   .ops-drawer { width: 100%; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
   .ops-thread { min-height: 120px; max-height: 28vh; }

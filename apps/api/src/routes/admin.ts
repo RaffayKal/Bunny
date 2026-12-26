@@ -24,6 +24,10 @@ import {
   ensurePlatformDefaults,
   getAllowNewSignups,
   getAnnouncementBanner,
+  getDatingEnabled,
+  getJobsEnabled,
+  getMaintenanceMode,
+  getMarketplaceEnabled,
   getMembershipPriceCents,
   getPhotoRetentionDays,
   getSignOffWindowHours,
@@ -31,6 +35,8 @@ import {
   slugifyCategory,
   writeSetting,
 } from "../lib/settings.js";
+import { sendOwnerBroadcast } from "../lib/broadcast.js";
+import { executeOwnerWrite, OWNER_HELPERS, runOwnerAssistant } from "../lib/ownerAssistant.js";
 import { isMembershipActive, reliabilityStats } from "../lib/users.js";
 import { requireAdmin, requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { communityOverviewCounts } from "../lib/adminCommunity.js";
@@ -44,7 +50,7 @@ import {
   permanentlyDeleteJobPhoto,
 } from "../lib/adminDeletion.js";
 import { registerAdminCommunityRoutes } from "./adminCommunity.js";
-import { listOpsEscalations, OPS_STATUSES, updateOpsEscalation } from "../lib/ops.js";
+import { listOpsEscalations, OPS_STATUSES, replyOpsEscalation, updateOpsEscalation } from "../lib/ops.js";
 
 export const adminRouter = Router();
 
@@ -1003,18 +1009,26 @@ adminRouter.delete(
   }),
 );
 
+async function serializeAdminSettings() {
+  return {
+    membershipPriceCents: await getMembershipPriceCents(),
+    signOffWindowHours: await getSignOffWindowHours(),
+    allowNewSignups: await getAllowNewSignups(),
+    announcementBanner: await getAnnouncementBanner(),
+    photoRetentionDays: await getPhotoRetentionDays(),
+    maintenanceMode: await getMaintenanceMode(),
+    jobsEnabled: await getJobsEnabled(),
+    marketplaceEnabled: await getMarketplaceEnabled(),
+    datingEnabled: await getDatingEnabled(),
+  };
+}
+
 adminRouter.get(
   "/settings",
   asyncHandler(async (_req, res) => {
     await ensurePlatformDefaults();
     res.json({
-      settings: {
-        membershipPriceCents: await getMembershipPriceCents(),
-        signOffWindowHours: await getSignOffWindowHours(),
-        allowNewSignups: await getAllowNewSignups(),
-        announcementBanner: await getAnnouncementBanner(),
-        photoRetentionDays: await getPhotoRetentionDays(),
-      },
+      settings: await serializeAdminSettings(),
       categories: await listPlatformCategories({ includeHidden: true }),
       ownerPayouts: await listOwnerPayoutState(),
       vault: await vaultSummary(),
@@ -1033,6 +1047,10 @@ adminRouter.put(
         allowNewSignups: z.boolean().optional(),
         announcementBanner: z.string().max(280).optional(),
         photoRetentionDays: z.number().int().positive().max(36500).optional(),
+        maintenanceMode: z.boolean().optional(),
+        jobsEnabled: z.boolean().optional(),
+        marketplaceEnabled: z.boolean().optional(),
+        datingEnabled: z.boolean().optional(),
       })
       .parse(req.body);
     if (body.membershipPriceCents) await writeSetting(SETTING_KEYS.membershipPriceCents, String(body.membershipPriceCents));
@@ -1040,6 +1058,10 @@ adminRouter.put(
     if (body.allowNewSignups !== undefined) await writeSetting(SETTING_KEYS.allowNewSignups, body.allowNewSignups ? "true" : "false");
     if (body.announcementBanner !== undefined) await writeSetting(SETTING_KEYS.announcementBanner, body.announcementBanner.trim());
     if (body.photoRetentionDays) await writeSetting(SETTING_KEYS.photoRetentionDays, String(body.photoRetentionDays));
+    if (body.maintenanceMode !== undefined) await writeSetting(SETTING_KEYS.maintenanceMode, body.maintenanceMode ? "true" : "false");
+    if (body.jobsEnabled !== undefined) await writeSetting(SETTING_KEYS.jobsEnabled, body.jobsEnabled ? "true" : "false");
+    if (body.marketplaceEnabled !== undefined) await writeSetting(SETTING_KEYS.marketplaceEnabled, body.marketplaceEnabled ? "true" : "false");
+    if (body.datingEnabled !== undefined) await writeSetting(SETTING_KEYS.datingEnabled, body.datingEnabled ? "true" : "false");
     await writeAuditLog({
       actorId: admin.id,
       action: "update_settings",
@@ -1047,13 +1069,7 @@ adminRouter.put(
       details: JSON.stringify(body),
     });
     res.json({
-      settings: {
-        membershipPriceCents: await getMembershipPriceCents(),
-        signOffWindowHours: await getSignOffWindowHours(),
-        allowNewSignups: await getAllowNewSignups(),
-        announcementBanner: await getAnnouncementBanner(),
-        photoRetentionDays: await getPhotoRetentionDays(),
-      },
+      settings: await serializeAdminSettings(),
     });
   }),
 );
@@ -1586,6 +1602,102 @@ adminRouter.patch(
       details: `Updated Bunny Desk escalation ${updated.id} to ${updated.status}`,
     });
     res.json({ escalation: updated });
+  }),
+);
+
+adminRouter.post(
+  "/escalations/:id/reply",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        message: z.string().trim().min(1, "Enter a reply").max(4000),
+        status: z.enum(OPS_STATUSES).optional(),
+      })
+      .parse(req.body ?? {});
+    const updated = await replyOpsEscalation(routeParam(req.params.id), body);
+    if (!updated) throw new HttpError(404, "Escalation not found");
+    await writeAuditLog({
+      actorId: admin.id,
+      action: "reply_ops_escalation",
+      targetType: "ops_escalation",
+      targetId: updated.id,
+      details: `Replied to Bunny Desk escalation ${updated.id} (${updated.status})`,
+    });
+    res.json({ escalation: updated });
+  }),
+);
+
+adminRouter.post(
+  "/broadcast",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        audience: z.enum(["all_users", "active_members"]),
+        subject: z.string().trim().min(1).max(160),
+        message: z.string().trim().min(1).max(4000),
+        dryRun: z.boolean().optional(),
+      })
+      .parse(req.body ?? {});
+    const result = await sendOwnerBroadcast({
+      audience: body.audience,
+      subject: body.subject,
+      message: body.message,
+      dryRun: Boolean(body.dryRun),
+    });
+    if (!body.dryRun) {
+      await writeAuditLog({
+        actorId: admin.id,
+        action: "owner_broadcast",
+        targetType: "broadcast",
+        details: JSON.stringify({
+          audience: body.audience,
+          subject: body.subject,
+          recipientCount: result.recipientCount,
+          sentCount: result.sentCount,
+        }),
+      });
+    }
+    if (body.dryRun) {
+      res.json({ recipientCount: result.recipientCount });
+      return;
+    }
+    res.json({ sentCount: result.sentCount, recipientCount: result.recipientCount });
+  }),
+);
+
+adminRouter.post(
+  "/assistant",
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        helper: z.enum(OWNER_HELPERS).optional(),
+        message: z.string().trim().min(1).max(2000),
+        action: z.string().trim().max(80).optional(),
+        params: z.record(z.string(), z.unknown()).optional(),
+      })
+      .parse(req.body ?? {});
+    res.json(await runOwnerAssistant(body));
+  }),
+);
+
+adminRouter.post(
+  "/assistant/execute",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        action: z.string().trim().min(1).max(80),
+        params: z.record(z.string(), z.unknown()).optional(),
+      })
+      .parse(req.body ?? {});
+    const result = await executeOwnerWrite({
+      adminId: admin.id,
+      action: body.action,
+      params: body.params || {},
+    });
+    res.json({ ok: true, result });
   }),
 );
 
