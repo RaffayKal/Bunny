@@ -8,11 +8,11 @@ export const HOME_HERO_EXPLANATION =
 export const HOME_HERO_EXPLANATION_PHASE1 =
   "Hire local or remote help, or buy and sell with $0 fees — worldwide, flat $0.99/mo.";
 
-export function homeHeroExplanation(datingEnabled = false) {
+export function homeHeroExplanation(datingEnabled = true) {
   return datingEnabled ? HOME_HERO_EXPLANATION : HOME_HERO_EXPLANATION_PHASE1;
 }
 
-export function HomeHeroIntro({ datingEnabled = false }: { datingEnabled?: boolean }) {
+export function HomeHeroIntro({ datingEnabled = true }: { datingEnabled?: boolean }) {
   return (
     <section className="royal-hero-intro" aria-labelledby="home-hero-title">
       <h1 id="home-hero-title">{HOME_HERO_TITLE}</h1>
@@ -25,7 +25,7 @@ export function HomeHeroIntro({ datingEnabled = false }: { datingEnabled?: boole
   );
 }
 
-export function HomeHeroActions({ datingEnabled = false }: { datingEnabled?: boolean }) {
+export function HomeHeroActions({ datingEnabled = true }: { datingEnabled?: boolean }) {
   return (
     <nav className="royal-hero-actions" aria-label="Get started on Bunny">
       <Link className="royal-cta" to="/custom-requests/new">Post a job</Link>
@@ -47,7 +47,7 @@ export function HomeProtectStrip() {
   );
 }
 
-export function HomeCrests({ datingEnabled = false }: { datingEnabled?: boolean }) {
+export function HomeCrests({ datingEnabled = true }: { datingEnabled?: boolean }) {
   return (
     <section
       className={`royal-crests${datingEnabled ? "" : " royal-crests-two"}`}

@@ -24,6 +24,7 @@ import {
   ensurePlatformDefaults,
   getAllowNewSignups,
   getAnnouncementBanner,
+  getDatingActive,
   getDatingEnabled,
   getJobsEnabled,
   getMaintenanceMode,
@@ -40,6 +41,7 @@ import { executeOwnerWrite, OWNER_HELPERS, runOwnerAssistant } from "../lib/owne
 import { isMembershipActive, reliabilityStats } from "../lib/users.js";
 import { requireAdmin, requireAuth, type AuthedRequest } from "../middleware/auth.js";
 import { communityOverviewCounts } from "../lib/adminCommunity.js";
+import { getAdminMetricDrilldown } from "../lib/adminMetrics.js";
 import { permanentlyDeleteUserAccount } from "../lib/accountDeletion.js";
 import {
   deleteDisputeRecord,
@@ -313,6 +315,13 @@ adminRouter.get(
       },
       activity,
     });
+  }),
+);
+
+adminRouter.get(
+  "/metrics/:metricKey",
+  asyncHandler(async (req, res) => {
+    res.json(await getAdminMetricDrilldown(routeParam(req.params.metricKey)));
   }),
 );
 
@@ -1020,6 +1029,7 @@ async function serializeAdminSettings() {
     jobsEnabled: await getJobsEnabled(),
     marketplaceEnabled: await getMarketplaceEnabled(),
     datingEnabled: await getDatingEnabled(),
+    datingActive: await getDatingActive(),
   };
 }
 
@@ -1051,6 +1061,7 @@ adminRouter.put(
         jobsEnabled: z.boolean().optional(),
         marketplaceEnabled: z.boolean().optional(),
         datingEnabled: z.boolean().optional(),
+        datingActive: z.boolean().optional(),
       })
       .parse(req.body);
     if (body.membershipPriceCents) await writeSetting(SETTING_KEYS.membershipPriceCents, String(body.membershipPriceCents));
@@ -1062,6 +1073,7 @@ adminRouter.put(
     if (body.jobsEnabled !== undefined) await writeSetting(SETTING_KEYS.jobsEnabled, body.jobsEnabled ? "true" : "false");
     if (body.marketplaceEnabled !== undefined) await writeSetting(SETTING_KEYS.marketplaceEnabled, body.marketplaceEnabled ? "true" : "false");
     if (body.datingEnabled !== undefined) await writeSetting(SETTING_KEYS.datingEnabled, body.datingEnabled ? "true" : "false");
+    if (body.datingActive !== undefined) await writeSetting(SETTING_KEYS.datingActive, body.datingActive ? "true" : "false");
     await writeAuditLog({
       actorId: admin.id,
       action: "update_settings",

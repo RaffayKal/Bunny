@@ -35,11 +35,11 @@ describe("desktop navigation", () => {
     Object.defineProperty(globalThis, "sessionStorage", { value: memoryStorage(), configurable: true });
   });
 
-  it("hides the Dating link until datingEnabled is turned on", () => {
+  it("shows the Dating link by default for Phase 3", () => {
     const html = renderTopbar();
     expect(html).toContain("Jobs");
     expect(html).toContain("Marketplace");
-    expect(html).not.toContain(">Dating<");
-    expect(html).not.toContain('href="/dating"');
+    expect(html).toContain(">Dating<");
+    expect(html).toContain('href="/dating"');
   });
 });

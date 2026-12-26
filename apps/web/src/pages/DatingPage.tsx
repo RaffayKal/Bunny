@@ -26,6 +26,7 @@ import { RoyalPageCrest } from "../components/RoyalChrome";
 import { verificationHref, withReturnTo } from "../lib/drafts";
 import { useToast } from "../lib/toast";
 import { useRoyalLocation } from "../lib/location";
+import { usePlatformControls } from "../lib/platformControls";
 import { appendGeoParams } from "../lib/geo";
 import { DistancePill } from "../components/DistancePill";
 import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
@@ -54,6 +55,7 @@ const emptyFilters = {
 
 export function DatingPage() {
   const { user, loading: authLoading } = useAuth();
+  const { datingActive } = usePlatformControls();
   const { latitude, longitude, radiusMiles } = useRoyalLocation();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -272,6 +274,10 @@ export function DatingPage() {
       navigate("/login");
       return;
     }
+    if (!datingActive) {
+      showError("Dating activity is paused right now. New profiles, likes, and matches are temporarily unavailable.");
+      return;
+    }
     const blocked = datingContactInfoError(user.name, form.bio, form.interests, form.lookingFor, form.promptQuestion, form.promptAnswer)
       || prohibitedServicesError(form.bio, form.interests, form.lookingFor, form.promptQuestion, form.promptAnswer);
     if (blocked) {
@@ -332,6 +338,10 @@ export function DatingPage() {
     if (!profile) return;
     if (!user) {
       navigate("/login");
+      return;
+    }
+    if (!datingActive) {
+      setError("Dating activity is paused right now. New profiles, likes, and matches are temporarily unavailable.");
       return;
     }
     const note = action === "interested" ? introNote.trim() : "";
@@ -585,6 +595,9 @@ export function DatingPage() {
             Choose gender and preferences
           </button>
         </div>
+      ) : null}
+      {!datingActive ? (
+        <div className="notice">Dating activity is paused right now. You can still browse, but new profiles, likes, and matches are temporarily unavailable.</div>
       ) : null}
       {filtersOpen ? (
         <div className="filter-drawer" role="dialog" aria-label="Dating filters">
