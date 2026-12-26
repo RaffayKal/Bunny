@@ -251,7 +251,11 @@ export function MarketplaceSellPage() {
         <div className="field"><label>State / region</label><input value={state} onChange={(event) => setState(event.target.value)} /></div>
         <div className="field"><label>County</label><input value={county} onChange={(event) => setCounty(event.target.value)} /></div>
         <div className="field"><label>City</label><input value={city} onChange={(event) => setCity(event.target.value)} required /></div>
-        <UseCurrentLocationButton onLocated={(coords) => { setLatitude(coords.latitude); setLongitude(coords.longitude); }} />
+        <UseCurrentLocationButton
+          active={latitude != null && longitude != null}
+          onLocated={(coords) => { setLatitude(coords.latitude); setLongitude(coords.longitude); }}
+          onCleared={() => { setLatitude(null); setLongitude(null); }}
+        />
       </div>
       </>
       )}

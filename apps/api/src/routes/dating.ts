@@ -45,8 +45,8 @@ const profileSchema = z.object({
   country: z.string().length(2).optional(),
   city: z.string().max(80).optional(),
   county: z.string().max(80).optional(),
-  latitude: z.number().min(-90).max(90).optional(),
-  longitude: z.number().min(-180).max(180).optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
   active: z.boolean().optional(),
 });
 

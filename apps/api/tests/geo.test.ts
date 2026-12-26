@@ -155,4 +155,47 @@ describe("geolocation distance discovery", () => {
     const invalid = await request(app).get("/api/jobs/board?lat=120&lng=-97");
     expect(invalid.status).toBe(400);
   });
+
+  it("saves precise location and clears latitude and longitude when location is turned off", async () => {
+    const austin = { latitude: 30.2672, longitude: -97.7431 };
+    const member = await signup("geo-toggle@example.com", "Geo Toggle");
+
+    const saved = await request(app)
+      .patch("/api/users/me/location")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({ ...austin, enabled: true });
+    expect(saved.status).toBe(200);
+    expect(saved.body.enabled).toBe(true);
+    expect(saved.body.latitude).toBeCloseTo(austin.latitude);
+    expect(saved.body.longitude).toBeCloseTo(austin.longitude);
+
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
+    expect(stored.latitude).toBeCloseTo(austin.latitude);
+    expect(stored.longitude).toBeCloseTo(austin.longitude);
+
+    const self = await request(app)
+      .get("/api/users/me/location")
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(self.status).toBe(200);
+    expect(self.body.enabled).toBe(true);
+
+    const publicProfile = await request(app).get(`/api/users/${member.user.id}`);
+    expect(publicProfile.status).toBe(200);
+    assertNoRawCoordinates(publicProfile.body);
+
+    const cleared = await request(app)
+      .patch("/api/users/me/location")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({ latitude: null, longitude: null, enabled: false });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toEqual({ latitude: null, longitude: null, enabled: false });
+
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
+    expect(after.latitude).toBeNull();
+    expect(after.longitude).toBeNull();
+
+    const session = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${member.token}`);
+    expect(session.status).toBe(200);
+    assertNoRawCoordinates(session.body);
+  });
 });

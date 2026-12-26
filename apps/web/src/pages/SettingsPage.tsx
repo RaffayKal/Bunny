@@ -4,6 +4,7 @@ import type { SavedPaymentMethod, SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { DeleteAccountCard } from "../components/DeleteAccountCard";
+import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
 
 export function SettingsPage() {
   const { user, loading, setUser, logout } = useAuth();
@@ -86,6 +87,12 @@ export function SettingsPage() {
       ) : null}
       {saved ? <div className="notice">{saved}</div> : null}
       {error ? <div className="error">{error}</div> : null}
+
+      <section className="card">
+        <h2>Location</h2>
+        <p className="muted">Turn precise location on for closest-first sorting and distance filters. Click the same switch again to turn it off and clear your saved GPS.</p>
+        <LocationDiscoverControls />
+      </section>
 
       <section className="card">
         <h2>Offer Services</h2>

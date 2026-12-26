@@ -16,6 +16,7 @@ import {
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useRoyalLocation } from "../lib/location";
+import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
 import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
 import { BRAND_TAGLINE, CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
 import { IconSearch } from "../components/RoyalIcons";
@@ -267,6 +268,8 @@ export function HomePage() {
       <RoyalShowpiece subtitle={locationText || BRAND_TAGLINE} />
 
       <HomeHeroIntro datingEnabled={datingEnabled} />
+
+      <LocationDiscoverControls />
 
       <form className="royal-search" onSubmit={(e) => void runSearch(e)}>
         <input

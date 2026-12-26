@@ -178,8 +178,8 @@ export function CustomRequestFormPage() {
         ...form,
         budgetAmount: Number(form.budgetAmount),
         hours: Number(form.hours) > 0 ? Number(form.hours) : undefined,
-        latitude: form.latitude ?? undefined,
-        longitude: form.longitude ?? undefined,
+        latitude: form.latitude,
+        longitude: form.longitude,
       };
       const data = id
         ? await api<{ request: JobSummary }>(`/api/custom-requests/${id}`, { method: "PATCH", body: JSON.stringify(payload) })
@@ -257,7 +257,11 @@ export function CustomRequestFormPage() {
         <label className="field">County<input value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })} placeholder="Baltimore County, Greater London…" /></label>
         <label className="field">Neighborhood<input value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} placeholder="Optional neighborhood" /></label>
         <label className="field">Postal code<input required value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
-        <UseCurrentLocationButton onLocated={(coords) => setForm({ ...form, latitude: coords.latitude, longitude: coords.longitude })} />
+        <UseCurrentLocationButton
+          active={form.latitude != null && form.longitude != null}
+          onLocated={(coords) => setForm({ ...form, latitude: coords.latitude, longitude: coords.longitude })}
+          onCleared={() => setForm({ ...form, latitude: null, longitude: null })}
+        />
         <label className="field">Preferred date<input type="date" value={form.preferredDate} onChange={(e) => setForm({ ...form, preferredDate: e.target.value })} /></label>
         <label className="field">Preferred time<input type="time" value={form.preferredTime} onChange={(e) => setForm({ ...form, preferredTime: e.target.value })} /></label>
         <label className="field">Budget type

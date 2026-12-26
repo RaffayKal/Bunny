@@ -9,6 +9,7 @@ import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 import { DeleteAccountCard } from "../components/DeleteAccountCard";
+import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
 import { RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
 import { clearDraft, consumeReturnTo, loadDraft, readReturnTo } from "../lib/drafts";
@@ -303,6 +304,11 @@ export function ProfilePage() {
           <span className="btn">Open Command Center</span>
         </Link>
       ) : null}
+      <section className="card">
+        <h2>Location</h2>
+        <p className="muted">Use my location is a single on/off switch. Turn it on for nearby sorting, or click again to turn it off and clear saved GPS.</p>
+        <LocationDiscoverControls />
+      </section>
       <form className="card" onSubmit={onSubmit}>
         <div className="spread">
           <div className="royal-seller-card">
