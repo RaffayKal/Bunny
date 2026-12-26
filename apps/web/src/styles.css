@@ -841,6 +841,18 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
   box-shadow: var(--glow);
 }
 .marketplace-detail .marketplace-price { position: static; display: inline-flex; }
+.marketplace-safety {
+  display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px;
+  background: var(--pink-soft); color: #9d174d; border: 1px solid rgba(212, 175, 55, 0.28);
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.marketplace-safety.compact { padding: 10px 12px; }
+.marketplace-safety p { margin: 0; }
+.marketplace-trust { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.marketplace-trust .badge { white-space: normal; }
+.marketplace-detail, .marketplace-page, .marketplace-sell { max-width: 100%; overflow-x: clip; }
+.marketplace-detail .row, .marketplace-detail .spread { flex-wrap: wrap; }
+.marketplace-detail input, .marketplace-detail textarea, .marketplace-detail select { max-width: 100%; }
 .marketplace-card-body { display: grid; gap: 8px; padding: 14px; }
 .marketplace-heart {
   border: 0; background: #fff5f8; color: var(--pink); width: 36px; height: 36px; border-radius: 999px;

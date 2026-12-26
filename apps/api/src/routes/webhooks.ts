@@ -8,6 +8,8 @@ import { applyStoreBillingEvent, assertStoreBillingWebhookAuth, parseStoreBillin
 import { saveStripePaymentMethod } from "../lib/methods.js";
 import { getStripe } from "../lib/stripe.js";
 import { applyStripeIdentityVerified } from "../lib/verificationReview.js";
+import { releaseHeldPaymentsForWorker } from "../lib/payments.js";
+import { releaseHeldMarketplacePaymentsForSeller } from "../lib/marketplacePayments.js";
 
 export const webhooksRouter = Router();
 
@@ -154,6 +156,28 @@ webhooksRouter.post("/stripe", async (req: Request, res: Response) => {
         where: { stripeSubscriptionId: subscription.id },
         data: { membershipStatus: "canceled", stripeSubscriptionId: null },
       });
+    }
+
+    if (event.type === "account.updated") {
+      const account = event.data.object as {
+        id?: string;
+        payouts_enabled?: boolean;
+        charges_enabled?: boolean;
+      };
+      if (account.id) {
+        const user = await prisma.user.findFirst({ where: { stripeConnectAccountId: account.id } });
+        if (user) {
+          const active = Boolean(account.payouts_enabled || account.charges_enabled);
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { payoutAccountStatus: active ? "active" : "pending" },
+          });
+          if (active) {
+            await releaseHeldPaymentsForWorker(user.id);
+            await releaseHeldMarketplacePaymentsForSeller(user.id);
+          }
+        }
+      }
     }
 
     if (event.type === "identity.verification_session.verified") {

@@ -41,7 +41,7 @@ export function GuidelinesPage() {
       <h2>What is not allowed</h2>
       <p>{PROHIBITED_SERVICES_NOTE} Do not post, offer, request, or message about adult services, erotic services, sexual services, escort services of a sexual nature, or prostitution. Do not use a listed category or a custom job to disguise that activity.</p>
       <p>Dating photos must be safe for work. Do not upload nudity, explicit content, or photos of anyone under 18. Intro notes must stay respectful and non-sexual. Bunny may hide reported or blocked Dating profiles and photos.</p>
-      <p>Do not use Bunny for illegal work, harassment, fraud, or sharing phone numbers, emails, or outside payment links before a booking is protected in the app.</p>
+      <p>Do not use Bunny for illegal work, harassment, fraud, or sharing phone numbers, emails, or outside payment links before a booking is protected in the app. Marketplace buyers and sellers must meet and pay in person after inspecting the item. Do not ask for deposits, gift cards, wire transfers, crypto, or off-app prepayments.</p>
       <h2>Enforcement</h2>
       <p>Bunny may hide listings, cancel jobs, freeze Protected Payments, or suspend accounts that break these guidelines or the Terms of Service.</p>
       <p><Link to="/terms">Terms of Service</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
@@ -88,8 +88,11 @@ export function SafetyPage() {
       <p>If the helper does not arrive and the hirer reports a no-show before PIN check-in, the held payment is refunded. Helper cancellations before the job starts are also refunded.</p>
       <h2>Disputes</h2>
       <p>Reporting an issue freezes the Protected Payment. Both sides can share photos and messages. The Bunny owner reviews the booking and can release payment, refund part of the amount, or refund the hirer in full.</p>
+      <h2>Marketplace item sales</h2>
+      <p>Local Marketplace pickups can be paid in person after inspecting the item. Never send deposits, gift cards, wire transfers, crypto, or off-app prepayments. When a buyer and seller agree to meet, Bunny creates a 4-digit handoff PIN. The seller enters that PIN after the in-person exchange to record a verified sale.</p>
+      <p>For shipped items, or whenever a buyer chooses Bunny Protection, the buyer pays through Bunny and the amount is held until delivery or verified handoff. The seller can add tracking, the buyer can confirm receipt and release payout, and an open dispute freezes the payment. Listing and seller fees stay $0.</p>
       <h2>Safety</h2>
-      <p>Meet in appropriate places, keep communication in Bunny, and do not share full bank or card numbers in chat. Report unsafe behavior through a dispute or by contacting the owner.</p>
+      <p>Meet in appropriate places, keep communication in Bunny, and do not share full bank or card numbers in chat. Report unsafe behavior through a dispute or by contacting the owner. Report Marketplace scam attempts from the listing so photos stay on legal hold during review.</p>
       <p>Dating stays on its own social tab and is not booked as a paid job. Meet in appropriate public places. See the <Link to="/guidelines">Community Guidelines</Link> for Dating photo and conduct rules.</p>
       <p><Link to="/terms">Terms of Service</Link> · <Link to="/guidelines">Community Guidelines</Link> · <Link to="/privacy">Privacy Policy</Link></p>
     </article>

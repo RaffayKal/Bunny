@@ -407,4 +407,77 @@ export function registerAdminCommunityRoutes(adminRouter: Router) {
       });
     }),
   );
+
+  adminRouter.get(
+    "/marketplace/disputes",
+    asyncHandler(async (_req, res) => {
+      const disputes = await prisma.marketplaceDispute.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          openedBy: true,
+          order: { include: { listing: true, buyer: true, seller: true, payment: true } },
+        },
+      });
+      res.json({
+        disputes: disputes.map((dispute) => ({
+          id: dispute.id,
+          orderId: dispute.orderId,
+          listingId: dispute.listingId,
+          listingTitle: dispute.order.listing.title,
+          reason: dispute.reason,
+          details: dispute.details,
+          status: dispute.status,
+          resolution: dispute.resolution,
+          resolutionNote: dispute.resolutionNote,
+          refundAmountCents: dispute.refundAmountCents,
+          createdAt: dispute.createdAt.toISOString(),
+          resolvedAt: dispute.resolvedAt?.toISOString() ?? null,
+          buyerName: dispute.order.buyer.name,
+          sellerName: dispute.order.seller.name,
+          openedByName: dispute.openedBy.name,
+          paymentStatus: dispute.order.payment?.status || "",
+          paymentAmountCents: dispute.order.payment?.amountCents || 0,
+        })),
+      });
+    }),
+  );
+
+  adminRouter.post(
+    "/marketplace/disputes/:id/resolve",
+    asyncHandler(async (req, res) => {
+      const admin = (req as AuthedRequest).user;
+      const body = z
+        .object({
+          action: z.enum(["release", "partial_refund", "full_refund"]),
+          refundAmountCents: z.number().int().positive().optional(),
+          refundAmount: z.number().positive().optional(),
+          resolutionNote: z.string().max(800).optional(),
+        })
+        .parse(req.body ?? {});
+      const { resolveMarketplaceDispute } = await import("../lib/marketplaceOrders.js");
+      const refundAmountCents =
+        body.refundAmountCents ?? (body.refundAmount ? Math.round(body.refundAmount * 100) : undefined);
+      const dispute = await resolveMarketplaceDispute({
+        disputeId: routeParam(req.params.id),
+        adminId: admin.id,
+        action: body.action,
+        refundAmountCents,
+        resolutionNote: body.resolutionNote,
+      });
+      await writeAuditLog({
+        actorId: admin.id,
+        action: `resolve_marketplace_dispute_${body.action}`,
+        targetType: "marketplace_dispute",
+        targetId: dispute.id,
+        details: body.resolutionNote?.trim() || `${body.action} on ${dispute.order.listing.title}`,
+      });
+      res.json({
+        dispute: {
+          id: dispute.id,
+          status: dispute.status,
+          resolution: dispute.resolution,
+        },
+      });
+    }),
+  );
 }

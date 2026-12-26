@@ -14,6 +14,8 @@ import { CountrySelect } from "../components/CountrySelect";
 import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalCorners, RoyalHeartSave, RoyalMember, RoyalPageCrest } from "../components/RoyalChrome";
 import { DistancePill } from "../components/DistancePill";
+import { MarketplaceSafetyCallout } from "../components/MarketplaceSafetyCallout";
+import { MarketplaceSellerTrust } from "../components/MarketplaceSellerTrust";
 import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
 import { useRoyalLocation } from "../lib/location";
 import { appendGeoParams } from "../lib/geo";
@@ -133,6 +135,7 @@ export function MarketplacePage() {
         ) : null}
       </form>
       <LocationDiscoverControls />
+      <MarketplaceSafetyCallout compact />
 
       {error ? <div className="error">{error}</div> : null}
 
@@ -155,6 +158,7 @@ export function MarketplacePage() {
                 <p className="muted">{[listing.city, listing.county].filter(Boolean).join(" · ")}</p>
                 <DistancePill miles={listing.distanceMiles} />
                 <p className="muted">{marketplaceListedRecently(listing.createdAt)}</p>
+                <MarketplaceSellerTrust seller={listing.seller} />
               </div>
               <div className="royal-listing-side">
                 <RoyalHeartSave

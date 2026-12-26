@@ -29,7 +29,7 @@ export function DeleteAccountCard() {
   return (
     <div className="card danger-zone">
       <h2>Delete account</h2>
-      <p>Deleting your account cancels any active membership, permanently removes your account and listings, and signs you out. You cannot delete an account while you have active jobs, open disputes, or unsettled Protected Payments.</p>
+      <p>Deleting your account cancels any active membership, permanently removes your account and listings, and signs you out. You cannot delete an account while a payment or payout is still pending to send or receive, including job Protected Payments, Marketplace Protected Payments, held seller payouts, or open payment disputes.</p>
       {error && !open ? <div className="error">{error}</div> : null}
       <button
         className="btn danger"

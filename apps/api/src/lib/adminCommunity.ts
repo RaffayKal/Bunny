@@ -199,6 +199,9 @@ export async function serializeAdminMarketplaceReport(reportId: string): Promise
     details: report.details,
     status: report.status,
     createdAt: report.createdAt.toISOString(),
+    legalHold: Boolean(
+      await prisma.marketplaceListingPhoto.count({ where: { listingId: report.listingId, legalHold: true } }),
+    ),
     reporter: { id: report.reporter.id, name: report.reporter.name, email: report.reporter.email },
     listing: {
       id: report.listing.id,
@@ -419,13 +422,23 @@ export async function resolveMarketplaceReport(opts: {
     });
   }
   const status = opts.action === "dismiss" ? "dismissed" : "resolved";
-  await prisma.marketplaceReport.update({ where: { id: report.id }, data: { status } });
+  await prisma.marketplaceReport.update({
+    where: { id: report.id },
+    data: {
+      status,
+      resolution: opts.action,
+      resolvedAt: new Date(),
+      resolvedById: opts.adminId,
+    },
+  });
   if (opts.action === "remove_listing" || opts.action === "suspend_seller") {
     await prisma.marketplaceReport.updateMany({
       where: { listingId: report.listingId, status: "open" },
-      data: { status: "resolved" },
+      data: { status: "resolved", resolution: opts.action, resolvedAt: new Date(), resolvedById: opts.adminId },
     });
   }
+  const { releaseListingLegalHoldIfClear } = await import("./buySell.js");
+  await releaseListingLegalHoldIfClear(report.listingId);
   await writeAuditLog({
     actorId: opts.adminId,
     action: `marketplace_report_${opts.action}`,

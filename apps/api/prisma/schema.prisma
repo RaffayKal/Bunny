@@ -107,6 +107,17 @@ model User {
   marketplaceReports  MarketplaceReport[]
   marketplaceMessagesSent MarketplaceMessage[] @relation("MarketplaceMessageSender")
   marketplaceMessagesGot  MarketplaceMessage[] @relation("MarketplaceMessageRecipient")
+  marketplaceMeetupsAsBuyer  MarketplaceMeetup[] @relation("MarketplaceMeetupBuyer")
+  marketplaceMeetupsAsSeller MarketplaceMeetup[] @relation("MarketplaceMeetupSeller")
+  marketplaceReviewsGiven    MarketplaceReview[] @relation("MarketplaceReviewer")
+  marketplaceReviewsReceived MarketplaceReview[] @relation("MarketplaceReviewee")
+  marketplaceBlocksMade      MarketplaceBlock[] @relation("MarketplaceBlocker")
+  marketplaceBlocksGot       MarketplaceBlock[] @relation("MarketplaceBlocked")
+  marketplaceOrdersBought    MarketplaceOrder[] @relation("MarketplaceOrderBuyer")
+  marketplaceOrdersSold      MarketplaceOrder[] @relation("MarketplaceOrderSeller")
+  marketplacePaymentsAsBuyer MarketplacePayment[] @relation("MarketplacePaymentBuyer")
+  marketplacePaymentsAsSeller MarketplacePayment[] @relation("MarketplacePaymentSeller")
+  marketplaceDisputesOpened  MarketplaceDispute[] @relation("MarketplaceDisputeOpener")
   socialAccounts     SocialAccount[]
   opsEscalations     OpsEscalation[]
   verificationSubmissions VerificationSubmission[] @relation("VerificationSubmitter")
@@ -652,6 +663,9 @@ model MarketplaceListing {
   offers   MarketplaceOffer[]
   reports  MarketplaceReport[]
   messages MarketplaceMessage[]
+  meetups  MarketplaceMeetup[]
+  orders   MarketplaceOrder[]
+  reviews  MarketplaceReview[]
 
   @@index([status, createdAt])
   @@index([category])
@@ -671,9 +685,12 @@ model MarketplaceListingPhoto {
   filePath     String
   sortOrder    Int      @default(0)
   isCover      Boolean  @default(false)
+  legalHold    Boolean  @default(false)
+  legalHoldReason String @default("")
   createdAt    DateTime @default(now())
 
   @@index([listingId, sortOrder])
+  @@index([legalHold])
   @@map("marketplace_listing_photos")
 }
 
@@ -708,17 +725,23 @@ model MarketplaceOffer {
 }
 
 model MarketplaceReport {
-  id         String   @id @default(cuid())
-  listingId  String
-  reporterId String
-  listing    MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  reporter   User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
-  reason     String
-  details    String   @default("")
-  status     String   @default("open")
-  createdAt  DateTime @default(now())
+  id             String    @id @default(cuid())
+  listingId      String
+  reporterId     String
+  meetupId       String?
+  listing        MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporter       User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason         String
+  details        String    @default("")
+  status         String    @default("open")
+  resolution     String    @default("")
+  resolutionNote String    @default("")
+  createdAt      DateTime  @default(now())
+  resolvedAt     DateTime?
+  resolvedById   String?
 
   @@index([listingId, status])
+  @@index([status, createdAt])
   @@map("marketplace_reports")
 }
 
@@ -735,4 +758,144 @@ model MarketplaceMessage {
 
   @@index([listingId, createdAt])
   @@map("marketplace_messages")
+}
+
+model MarketplaceMeetup {
+  id          String    @id @default(cuid())
+  listingId   String
+  listing     MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId     String
+  buyer       User      @relation("MarketplaceMeetupBuyer", fields: [buyerId], references: [id])
+  sellerId    String
+  seller      User      @relation("MarketplaceMeetupSeller", fields: [sellerId], references: [id])
+  offerId     String?
+  amountCents Int
+  status      String    @default("reserved")
+  handoffPin  String    @default("")
+  handedOffAt DateTime?
+  cancelledBy String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  reviews     MarketplaceReview[]
+
+  @@index([listingId, status])
+  @@index([buyerId, createdAt])
+  @@index([sellerId, createdAt])
+  @@map("marketplace_meetups")
+}
+
+model MarketplaceReview {
+  id         String   @id @default(cuid())
+  meetupId   String?
+  meetup     MarketplaceMeetup? @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  orderId    String?
+  order      MarketplaceOrder? @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  listingId  String
+  listing    MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reviewerId String
+  reviewer   User     @relation("MarketplaceReviewer", fields: [reviewerId], references: [id])
+  revieweeId String
+  reviewee   User     @relation("MarketplaceReviewee", fields: [revieweeId], references: [id])
+  rating     Int
+  comment    String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@unique([meetupId, reviewerId])
+  @@unique([orderId, reviewerId])
+  @@index([revieweeId, createdAt])
+  @@map("marketplace_reviews")
+}
+
+model MarketplaceOrder {
+  id              String    @id @default(cuid())
+  listingId       String
+  listing         MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId         String
+  buyer           User      @relation("MarketplaceOrderBuyer", fields: [buyerId], references: [id])
+  sellerId        String
+  seller          User      @relation("MarketplaceOrderSeller", fields: [sellerId], references: [id])
+  offerId         String?
+  amountCents     Int
+  currency        String    @default("USD")
+  fulfillment     String    @default("pickup")
+  status          String    @default("funded")
+  handoffPin      String    @default("")
+  trackingNumber  String    @default("")
+  carrier         String    @default("")
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+  handedOffAt     DateTime?
+  signOffDeadline DateTime?
+  cancelledBy     String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  payment MarketplacePayment?
+  dispute MarketplaceDispute?
+  reviews MarketplaceReview[]
+
+  @@index([listingId, status])
+  @@index([buyerId, createdAt])
+  @@index([sellerId, createdAt])
+  @@map("marketplace_orders")
+}
+
+model MarketplacePayment {
+  id                    String    @id @default(cuid())
+  orderId               String    @unique
+  order                 MarketplaceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  listingId             String
+  buyerId               String
+  buyer                 User      @relation("MarketplacePaymentBuyer", fields: [buyerId], references: [id])
+  sellerId              String
+  seller                User      @relation("MarketplacePaymentSeller", fields: [sellerId], references: [id])
+  amountCents           Int
+  currency              String    @default("USD")
+  status                String    @default("held_in_escrow")
+  receiptNumber         String    @unique
+  stripePaymentIntentId String?
+  stripeTransferId      String?
+  refundedAmountCents   Int       @default(0)
+  createdAt             DateTime  @default(now())
+  releasedAt            DateTime?
+  refundedAt            DateTime?
+
+  @@index([sellerId, status])
+  @@index([buyerId, createdAt])
+  @@map("marketplace_payments")
+}
+
+model MarketplaceDispute {
+  id                String    @id @default(cuid())
+  orderId           String    @unique
+  order             MarketplaceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  listingId         String
+  openedById        String
+  openedBy          User      @relation("MarketplaceDisputeOpener", fields: [openedById], references: [id])
+  reason            String
+  details           String
+  status            String    @default("open")
+  resolution        String    @default("")
+  resolutionNote    String    @default("")
+  refundAmountCents Int?
+  createdAt         DateTime  @default(now())
+  resolvedAt        DateTime?
+  resolvedById      String?
+
+  @@index([status, createdAt])
+  @@index([listingId])
+  @@map("marketplace_disputes")
+}
+
+model MarketplaceBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  blocker   User     @relation("MarketplaceBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("MarketplaceBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("marketplace_blocks")
 }

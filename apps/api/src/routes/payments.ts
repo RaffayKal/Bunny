@@ -7,6 +7,12 @@ import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { assertNoRawBankNumbers, assertNoRawCardNumbers, demoBankToken, normalizeCashtag } from "../lib/ids.js";
 import { ensureDefaultPaymentMethod, saveStripePaymentMethod, serializePaymentMethod } from "../lib/methods.js";
 import { releaseHeldPaymentsForWorker, serializeJobPayment } from "../lib/payments.js";
+import { releaseHeldMarketplacePaymentsForSeller } from "../lib/marketplacePayments.js";
+
+async function releaseHeldPayoutsForUser(userId: string) {
+  await releaseHeldPaymentsForWorker(userId);
+  await releaseHeldMarketplacePaymentsForSeller(userId);
+}
 import { getStripe, stripeConnectError, stripeSetupError, stripeTokens } from "../lib/stripe.js";
 import { assertBankInput, assertCardInput } from "../lib/paymentInstruments.js";
 import { toSessionUser } from "../lib/users.js";
@@ -595,7 +601,7 @@ paymentsRouter.post(
         payoutCashtag: body.cashtag ? normalizeCashtag(body.cashtag) : current.payoutCashtag,
       },
     });
-    await releaseHeldPaymentsForWorker(user.id);
+    await releaseHeldPayoutsForUser(user.id);
     res.json({ user: await toSessionUser(user) });
   }),
 );
@@ -673,7 +679,7 @@ paymentsRouter.post(
         payoutCashtag: body.cashtag ? normalizeCashtag(body.cashtag) : current.payoutCashtag,
       },
     });
-    await releaseHeldPaymentsForWorker(user.id);
+    await releaseHeldPayoutsForUser(user.id);
     res.json({ user: await toSessionUser(user) });
   }),
 );
@@ -739,7 +745,7 @@ paymentsRouter.post(
               payoutCashtag: cashtag,
             },
     });
-    await releaseHeldPaymentsForWorker(user.id);
+    await releaseHeldPayoutsForUser(user.id);
     res.json({ user: await toSessionUser(user) });
   }),
 );
@@ -777,7 +783,7 @@ paymentsRouter.post(
         payoutBankToken: demoBankToken(),
       },
     });
-    await releaseHeldPaymentsForWorker(user.id);
+    await releaseHeldPayoutsForUser(user.id);
     res.json({ user: await toSessionUser(user) });
   }),
 );
@@ -821,7 +827,7 @@ paymentsRouter.post(
         payoutCashtag: body.cashtag ? normalizeCashtag(body.cashtag) : undefined,
       },
     });
-    await releaseHeldPaymentsForWorker(user.id);
+    await releaseHeldPayoutsForUser(user.id);
     res.json({ user: await toSessionUser(user) });
   }),
 );
@@ -895,7 +901,7 @@ paymentsRouter.post(
             : user.payoutBankNickname,
         },
       });
-      if (active) await releaseHeldPaymentsForWorker(user.id);
+      if (active) await releaseHeldPayoutsForUser(user.id);
       res.json({ user: await toSessionUser(updated) });
     } catch (err) {
       if (err instanceof HttpError) throw err;

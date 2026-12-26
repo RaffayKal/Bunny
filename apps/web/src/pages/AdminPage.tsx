@@ -178,6 +178,17 @@ export function AdminPage() {
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [partial, setPartial] = useState("");
   const [disputes, setDisputes] = useState<DisputeDto[]>([]);
+  const [marketplaceDisputes, setMarketplaceDisputes] = useState<Array<{
+    id: string;
+    listingTitle: string;
+    buyerName: string;
+    sellerName: string;
+    reason: string;
+    details: string;
+    status: string;
+    resolution: string;
+    paymentAmountCents: number;
+  }>>([]);
   const [escalations, setEscalations] = useState<OpsEscalationRow[]>([]);
   const [escalationCounts, setEscalationCounts] = useState({ openCount: 0, urgentCount: 0 });
   const [escalationNote, setEscalationNote] = useState<Record<string, string>>({});
@@ -300,6 +311,8 @@ export function AdminPage() {
       if (next === "disputes") {
         const data = await api<{ disputes: DisputeDto[] }>("/api/admin/disputes");
         setDisputes(data.disputes);
+        const marketplace = await api<{ disputes: typeof marketplaceDisputes }>("/api/admin/marketplace/disputes");
+        setMarketplaceDisputes(marketplace.disputes);
       }
       if (next === "escalations") {
         const data = await api<{ escalations: OpsEscalationRow[]; openCount: number; urgentCount: number }>("/api/admin/escalations");
@@ -984,6 +997,35 @@ export function AdminPage() {
                   await loadTab("disputes");
                 },
               })}>Delete dispute</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "disputes" && (
+        <div className="card">
+          <h2>Marketplace Protected Payment Disputes</h2>
+          <p>Release payout to the seller, issue a partial refund, or refund the buyer in full.</p>
+          {marketplaceDisputes.length === 0 && <p className="muted">No Marketplace disputes yet.</p>}
+          {marketplaceDisputes.map((dispute) => (
+            <div key={dispute.id} className="card" style={{ marginTop: 12 }}>
+              <div className="spread">
+                <strong>{dispute.listingTitle}</strong>
+                <span className="badge">{dispute.status}</span>
+              </div>
+              <p>{dispute.buyerName} vs {dispute.sellerName}</p>
+              <p>{dispute.reason.replaceAll("_", " ")} · ${(dispute.paymentAmountCents / 100).toFixed(2)}</p>
+              <p>{dispute.details}</p>
+              {dispute.status === "open" ? (
+                <div className="row">
+                  <button className="btn" onClick={() => void runAdminAction(async () => { await api(`/api/admin/marketplace/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "release" }) }); await loadTab("disputes"); })}>Release to Seller</button>
+                  <input placeholder="Partial refund $" value={disputePartial[dispute.id] || ""} onChange={(e) => setDisputePartial({ ...disputePartial, [dispute.id]: e.target.value })} />
+                  <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/marketplace/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "partial_refund", refundAmount: Number(disputePartial[dispute.id]) }) }); await loadTab("disputes"); })}>Partial Refund</button>
+                  <button className="btn danger" onClick={() => void runAdminAction(async () => { await api(`/api/admin/marketplace/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "full_refund" }) }); await loadTab("disputes"); })}>Full Refund to Buyer</button>
+                </div>
+              ) : (
+                <p className="muted">Resolved: {dispute.resolution.replaceAll("_", " ")}</p>
+              )}
             </div>
           ))}
         </div>

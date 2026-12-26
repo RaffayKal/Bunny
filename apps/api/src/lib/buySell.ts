@@ -12,6 +12,7 @@ import {
 import type { MarketplaceListing, MarketplaceListingPhoto, User } from "@prisma/client";
 import { prisma } from "../db.js";
 import { assertNoMarketplaceContent } from "./contactFilter.js";
+import { assertNoMarketplaceProhibitedItems } from "./marketplacePolicy.js";
 import { HttpError } from "./http.js";
 import { parseOptionalGeoInput } from "./geo.js";
 import { storePhotoObject, readStoredPhoto, deleteStoredPhoto } from "./storage.js";
@@ -73,6 +74,9 @@ export function serializeMarketplaceListing(
       city: listing.seller.city,
       country: listing.seller.country,
       membershipActive: isMembershipActive(listing.seller),
+      verifiedBadge: listing.seller.verifiedBadge,
+      memberSince: listing.seller.createdAt.toISOString(),
+      verifiedHandoffCount: 0,
     },
     photos,
     coverPhoto,
@@ -127,6 +131,7 @@ export function parseListingInput(body: Record<string, unknown>, { partial = fal
   }
 
   assertNoMarketplaceContent(title, description, sellerNote);
+  assertNoMarketplaceProhibitedItems(title, description, sellerNote);
 
   return {
     title,
@@ -179,7 +184,47 @@ export async function assertPhotoCapacity(listingId: string) {
   }
 }
 
-export async function assertCanDeletePhoto(listing: { id: string; status: string }) {
+export async function listingHasLegalHold(listingId: string) {
+  const held = await prisma.marketplaceListingPhoto.count({
+    where: { listingId, legalHold: true },
+  });
+  if (held > 0) return true;
+  const openReports = await prisma.marketplaceReport.count({
+    where: { listingId, status: "open" },
+  });
+  if (openReports > 0) return true;
+  const openDisputes = await prisma.marketplaceDispute.count({
+    where: { listingId, status: "open" },
+  });
+  return openDisputes > 0;
+}
+
+export async function enableLegalHoldForListing(listingId: string, reason = "Open scam report") {
+  await prisma.marketplaceListingPhoto.updateMany({
+    where: { listingId, legalHold: false },
+    data: { legalHold: true, legalHoldReason: reason },
+  });
+}
+
+export async function releaseListingLegalHoldIfClear(listingId: string) {
+  const openReports = await prisma.marketplaceReport.count({
+    where: { listingId, status: "open" },
+  });
+  if (openReports > 0) return;
+  const openDisputes = await prisma.marketplaceDispute.count({
+    where: { listingId, status: "open" },
+  });
+  if (openDisputes > 0) return;
+  await prisma.marketplaceListingPhoto.updateMany({
+    where: { listingId, legalHold: true },
+    data: { legalHold: false, legalHoldReason: "" },
+  });
+}
+
+export async function assertCanDeletePhoto(listing: { id: string; status: string }, photo?: { legalHold?: boolean }) {
+  if (photo?.legalHold || (await listingHasLegalHold(listing.id))) {
+    throw new HttpError(403, "These photos are on legal hold while a scam report is under review", "PHOTO_LEGAL_HOLD");
+  }
   if (listing.status !== "active" && listing.status !== "pending") return;
   const count = await prisma.marketplaceListingPhoto.count({ where: { listingId: listing.id } });
   if (count <= MARKETPLACE_MIN_PHOTOS) {
