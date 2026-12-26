@@ -179,7 +179,8 @@ usersRouter.patch(
       if (!allowed.has(service.category)) throw new HttpError(400, `Unknown or hidden category: ${service.category}`);
     }
     const customCount = await prisma.helperService.count({ where: { userId: current.id, isCustom: true } });
-    if (body.offerServices && body.services.length === 0 && customCount === 0) {
+    const offering = body.services.length > 0 || customCount > 0 ? true : body.offerServices;
+    if (offering && body.services.length === 0 && customCount === 0) {
       throw new HttpError(400, "Pick at least one category or add a custom service");
     }
     const currency = current.currency || currencyForCountry(current.country);
@@ -189,7 +190,7 @@ usersRouter.patch(
       prisma.user.update({
         where: { id: current.id },
         data: {
-          offerServices: body.offerServices,
+          offerServices: offering,
           availability: body.availability?.trim() ?? current.availability,
           serviceExperience: body.serviceExperience?.trim() ?? current.serviceExperience,
           availableToday: body.availableToday ?? current.availableToday,

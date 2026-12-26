@@ -221,7 +221,7 @@ async function sendJobBoard(req: AuthedRequest, res: { json: (body: unknown) => 
     },
     (req as AuthedRequest).user?.id,
   );
-  res.json({ jobs: board.jobs, counties: board.counties, requests: board.jobs });
+  res.json({ jobs: board.jobs, counties: board.counties, requests: board.jobs, services: board.services });
 }
 
 jobsRouter.get(

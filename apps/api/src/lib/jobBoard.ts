@@ -3,6 +3,7 @@ import { prisma } from "../db.js";
 import { serializeJob } from "./jobs.js";
 import { sortJobsByBudget } from "./budgetSort.js";
 import { applyDistance, parseViewerGeo, pointFromRecord } from "./geo.js";
+import { listBoardServices } from "./helpers.js";
 
 const jobInclude = {
   poster: true,
@@ -69,7 +70,7 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
     ],
   };
 
-  const [jobs, countyRows] = await Promise.all([
+  const [jobs, countyRows, services] = await Promise.all([
     prisma.job.findMany({
       where,
       include: jobInclude,
@@ -80,6 +81,16 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
       select: { county: true },
       distinct: ["county"],
       orderBy: { county: "asc" },
+    }),
+    listBoardServices({
+      country,
+      city,
+      category,
+      q,
+      sort,
+      lat: filters.lat,
+      lng: filters.lng,
+      radiusMiles: filters.radiusMiles,
     }),
   ]);
 
@@ -104,5 +115,6 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
   return {
     jobs: jobsWithDistance.map((item) => ({ ...item.job, distanceMiles: item.distanceMiles })),
     counties: countyRows.map((row) => row.county).filter(Boolean),
+    services,
   };
 }

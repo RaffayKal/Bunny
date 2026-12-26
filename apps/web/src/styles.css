@@ -1014,6 +1014,9 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
 .page-header { display: grid; gap: 8px; margin-bottom: 8px; }
 .page-header h1 { margin-bottom: 0; }
 .job-board-page .page-heading h1 { font-size: clamp(2.4rem, 4vw, 3.4rem); }
+.job-board-section { display: grid; gap: 10px; margin-top: 8px; }
+.job-board-section h2 { margin: 0; }
+.job-board-section .royal-listing-body .badge { margin-bottom: 6px; }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @keyframes gold-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }

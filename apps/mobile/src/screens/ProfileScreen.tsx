@@ -202,7 +202,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
         <Text style={ui.btnSecondaryText}>Account Settings</Text>
       </Pressable>
       <Text style={ui.h2}>Offer Services</Text>
-      <Text style={ui.muted}>Pick categories, set hourly or flat rates in {user.currency}, and describe your experience. {NO_MINIMUM_HOURS_NOTE}.</Text>
+      <Text style={ui.muted}>Save a service to appear on the Job Board and in category listings. Pick categories, set hourly or flat rates in {user.currency}, and describe your experience. {NO_MINIMUM_HOURS_NOTE}.</Text>
       {!user.membershipActive ? <Text style={ui.muted}>Listing services is free. An active membership is required to send offers or accept bookings.</Text> : null}
       {error ? <Text style={ui.error}>{error}</Text> : null}
       <Pressable style={ui.btnSecondary} onPress={() => setOfferServices(!offerServices)}>
@@ -234,7 +234,10 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
                 setSelected((existing) => {
                   const next = { ...existing };
                   if (next[category.name]) delete next[category.name];
-                  else next[category.name] = { rateType: "hourly", rateAmount: "30", experience: "" };
+                  else {
+                    next[category.name] = { rateType: "hourly", rateAmount: "30", experience: "" };
+                    setOfferServices(true);
+                  }
                   return next;
                 })
               }

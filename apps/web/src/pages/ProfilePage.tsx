@@ -387,7 +387,7 @@ export function ProfilePage() {
 
       <form className="card" onSubmit={saveServices}>
         <h2>Offer Services</h2>
-        <p className="muted">Turn this on to appear in category listings. Rates use your local currency ({user.currency}). {NO_MINIMUM_HOURS_NOTE}.</p>
+        <p className="muted">Save a service to appear on the Job Board and in category listings. Rates use your local currency ({user.currency}). {NO_MINIMUM_HOURS_NOTE}.</p>
         <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
         {error && <div className="error">{error}</div>}
         {!user.membershipActive && <p className="notice">Listing services is free. An active membership is required to send offers or accept bookings.</p>}
@@ -416,8 +416,10 @@ export function ProfilePage() {
                       checked={Boolean(current)}
                       onChange={(e) => {
                         const next = { ...selected };
-                        if (e.target.checked) next[category.name] = { rateType: "hourly", rateAmount: 30, experience: "" };
-                        else delete next[category.name];
+                        if (e.target.checked) {
+                          next[category.name] = { rateType: "hourly", rateAmount: 30, experience: "" };
+                          setOfferServices(true);
+                        } else delete next[category.name];
                         setSelected(next);
                       }}
                     />
