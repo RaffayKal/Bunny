@@ -14,6 +14,14 @@ export function RoyalTopbar() {
   const locationRef = useRef<HTMLDivElement>(null);
   const [locationOpen, setLocationOpen] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
+  const firstName = user?.name.trim().split(/\s+/)[0] || "";
+  const initials = user?.name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("") || "";
 
   useEffect(() => {
     if (!locationOpen) return;
@@ -87,8 +95,22 @@ export function RoyalTopbar() {
             <IconBell />
           </Link>
         )}
+        {user?.isAdmin ? (
+          <Link className="royal-admin-pill" to="/admin" aria-label="Owner Command Center">
+            <span className="royal-admin-pill-full">Command Center</span>
+            <span className="royal-admin-pill-short">Admin</span>
+          </Link>
+        ) : null}
         {user ? (
-          <Link className="royal-account" to="/profile">{user.name}</Link>
+          <Link
+            className={`royal-account${user.isAdmin ? " royal-account-owner" : ""}`}
+            to="/profile"
+            aria-label={user.name}
+            title={user.name}
+          >
+            <span className="royal-account-full">{user.name}</span>
+            <span className="royal-account-short">{user.isAdmin ? firstName || initials : user.name}</span>
+          </Link>
         ) : (
           <Link className="royal-account" to="/login">Sign in</Link>
         )}

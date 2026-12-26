@@ -96,62 +96,64 @@ export function BunnyOpsDrawer({ open, onClose }: { open: boolean; onClose: () =
     <div className="ops-overlay" role="dialog" aria-modal="true" aria-label="Bunny Support and Operations 24/7">
       <button className="ops-backdrop" type="button" aria-label="Close Bunny Desk" onClick={onClose} />
       <aside className="ops-drawer">
-        <div className="spread">
+        <div className="ops-drawer-header spread">
           <div>
             <p className="ops-kicker">Bunny Desk</p>
             <h2>Bunny Support & Operations · 24/7</h2>
           </div>
           <button className="btn secondary" type="button" onClick={onClose}>Close</button>
         </div>
-        <p className="muted">Ask about support, verification, membership, Marketplace, Dating safety, hiring, or partnerships. Routine questions are answered here. Owner review is available any time.</p>
-        <div className="ops-pills">
-          {TOPICS.map((item) => (
-            <button
-              key={item.label}
-              className={`ops-pill${topic === item.label ? " active" : ""}`}
-              type="button"
-              onClick={() => {
-                setTopic(item.label);
-                setCategory(item.category);
-                setMessage(item.prompt);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        {!user ? (
-          <div className="ops-contact">
-            <label className="field">
-              Name (optional)
-              <input value={contactName} onChange={(event) => setContactName(event.target.value)} placeholder="Your name" />
-            </label>
-            <label className="field">
-              Email (optional)
-              <input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} placeholder="So the owner can reply" />
-            </label>
+        <div className="ops-drawer-body">
+          <p className="muted">Ask about support, verification, membership, Marketplace, Dating safety, hiring, or partnerships. Routine questions are answered here. Owner review is available any time.</p>
+          <div className="ops-pills">
+            {TOPICS.map((item) => (
+              <button
+                key={item.label}
+                className={`ops-pill${topic === item.label ? " active" : ""}`}
+                type="button"
+                onClick={() => {
+                  setTopic(item.label);
+                  setCategory(item.category);
+                  setMessage(item.prompt);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-        ) : null}
-        <div className="ops-thread" aria-live="polite">
-          {thread.length === 0 ? (
-            <p className="muted">Bunny Desk is open 24/7. Choose a topic or write your question.</p>
-          ) : (
-            thread.map((turn, index) => (
-              <div key={`${turn.at}-${index}`} className={`ops-bubble ${turn.role}`}>
-                <strong>{turn.role === "assistant" ? "Bunny Desk" : "You"}</strong>
-                <p>{turn.text}</p>
-              </div>
-            ))
-          )}
-          <div ref={endRef} />
-        </div>
-        {ticketId ? (
-          <div className="notice ops-ticket">
-            Escalated to the Bunny owner — Ticket #{ticketId}. The owner has been notified and will review this from the Command Center.
+          {!user ? (
+            <div className="ops-contact">
+              <label className="field">
+                Name (optional)
+                <input value={contactName} onChange={(event) => setContactName(event.target.value)} placeholder="Your name" />
+              </label>
+              <label className="field">
+                Email (optional)
+                <input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} placeholder="So the owner can reply" />
+              </label>
+            </div>
+          ) : null}
+          <div className="ops-thread" aria-live="polite">
+            {thread.length === 0 ? (
+              <p className="muted">Bunny Desk is open 24/7. Choose a topic or write your question.</p>
+            ) : (
+              thread.map((turn, index) => (
+                <div key={`${turn.at}-${index}`} className={`ops-bubble ${turn.role}`}>
+                  <strong>{turn.role === "assistant" ? "Bunny Desk" : "You"}</strong>
+                  <p>{turn.text}</p>
+                </div>
+              ))
+            )}
+            <div ref={endRef} />
           </div>
-        ) : null}
-        {error ? <div className="error">{error}</div> : null}
-        <form className="stack" onSubmit={(event) => void onSubmit(event)}>
+          {ticketId ? (
+            <div className="notice ops-ticket">
+              Escalated to the Bunny owner — Ticket #{ticketId}. The owner has been notified and will review this from the Command Center.
+            </div>
+          ) : null}
+          {error ? <div className="error">{error}</div> : null}
+        </div>
+        <form className="ops-composer stack" onSubmit={(event) => void onSubmit(event)}>
           <label className="field">
             Message Bunny Desk
             <textarea

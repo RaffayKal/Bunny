@@ -9,6 +9,10 @@ export const SETTING_KEYS = {
   announcementBanner: "announcementBanner",
   holdPayoutsInVault: "holdPayoutsInVault",
   photoRetentionDays: "photoRetentionDays",
+  maintenanceMode: "maintenanceMode",
+  jobsEnabled: "jobsEnabled",
+  marketplaceEnabled: "marketplaceEnabled",
+  datingEnabled: "datingEnabled",
 } as const;
 
 export const DEFAULT_PHOTO_RETENTION_DAYS = 180;
@@ -78,6 +82,39 @@ export async function getPhotoRetentionDays() {
   return DEFAULT_PHOTO_RETENTION_DAYS;
 }
 
+async function readBooleanSetting(key: string, fallback: boolean) {
+  const raw = await readSetting(key);
+  if (raw == null) return fallback;
+  return raw !== "false";
+}
+
+export async function getMaintenanceMode() {
+  const raw = await readSetting(SETTING_KEYS.maintenanceMode);
+  if (raw == null) return false;
+  return raw === "true";
+}
+
+export async function getJobsEnabled() {
+  return readBooleanSetting(SETTING_KEYS.jobsEnabled, true);
+}
+
+export async function getMarketplaceEnabled() {
+  return readBooleanSetting(SETTING_KEYS.marketplaceEnabled, true);
+}
+
+export async function getDatingEnabled() {
+  return readBooleanSetting(SETTING_KEYS.datingEnabled, true);
+}
+
+export async function getPlatformControls() {
+  return {
+    maintenanceMode: await getMaintenanceMode(),
+    jobsEnabled: await getJobsEnabled(),
+    marketplaceEnabled: await getMarketplaceEnabled(),
+    datingEnabled: await getDatingEnabled(),
+  };
+}
+
 export async function ensurePlatformDefaults() {
   const existing = await prisma.platformCategory.findMany({
     select: { id: true, slug: true, name: true, icon: true, group: true, description: true, sortOrder: true },
@@ -131,6 +168,10 @@ export async function ensurePlatformDefaults() {
     [SETTING_KEYS.announcementBanner, ""],
     [SETTING_KEYS.holdPayoutsInVault, "true"],
     [SETTING_KEYS.photoRetentionDays, String(DEFAULT_PHOTO_RETENTION_DAYS)],
+    [SETTING_KEYS.maintenanceMode, "false"],
+    [SETTING_KEYS.jobsEnabled, "true"],
+    [SETTING_KEYS.marketplaceEnabled, "true"],
+    [SETTING_KEYS.datingEnabled, "true"],
   ];
   for (const [key, value] of defaults) {
     const existing = await prisma.appSetting.findUnique({ where: { key } });
@@ -197,6 +238,7 @@ export async function getPublicSettings() {
     allowNewSignups: await getAllowNewSignups(),
     announcementBanner: await getAnnouncementBanner(),
     categories: await listPlatformCategories(),
+    ...(await getPlatformControls()),
   };
 }
 

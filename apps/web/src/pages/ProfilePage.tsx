@@ -293,6 +293,14 @@ export function ProfilePage() {
 
   return (
     <div className="stack">
+      {user.isAdmin ? (
+        <Link className="card royal-owner-command" to="/admin">
+          <p className="royal-kicker">Owner access</p>
+          <h2>Owner Command Center</h2>
+          <p>Open live platform controls, escalations, kill switches, and owner broadcasts.</p>
+          <span className="btn">Open Command Center</span>
+        </Link>
+      ) : null}
       <form className="card" onSubmit={onSubmit}>
         <div className="spread">
           <div className="royal-seller-card">

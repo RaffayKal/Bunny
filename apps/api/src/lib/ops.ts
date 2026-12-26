@@ -20,7 +20,7 @@ export type OpsPriority = (typeof OPS_PRIORITIES)[number];
 export type OpsStatus = (typeof OPS_STATUSES)[number];
 
 export type OpsTranscriptTurn = {
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "owner";
   text: string;
   at: string;
 };
@@ -221,7 +221,7 @@ function serializeEscalation(row: {
     const parsed = JSON.parse(row.transcriptJson);
     if (Array.isArray(parsed)) {
       transcript = parsed.map((item) => ({
-        role: item?.role === "assistant" ? "assistant" : "user",
+        role: item?.role === "assistant" || item?.role === "owner" ? item.role : "user",
         text: String(item?.text || ""),
         at: String(item?.at || ""),
       }));
@@ -344,5 +344,63 @@ export async function updateOpsEscalation(
       ...(data.resolutionNote !== undefined ? { resolutionNote: data.resolutionNote } : {}),
     },
   });
+  return serializeEscalation(updated);
+}
+
+export async function replyOpsEscalation(
+  id: string,
+  data: { message: string; status?: OpsStatus },
+) {
+  const existing = await prisma.opsEscalation.findUnique({
+    where: { id },
+    include: { user: { select: { email: true } } },
+  });
+  if (!existing) return null;
+
+  let transcript: OpsTranscriptTurn[] = [];
+  try {
+    const parsed = JSON.parse(existing.transcriptJson);
+    if (Array.isArray(parsed)) {
+      transcript = parsed.map((item) => ({
+        role: item?.role === "assistant" || item?.role === "owner" ? item.role : "user",
+        text: String(item?.text || ""),
+        at: String(item?.at || ""),
+      }));
+    }
+  } catch {
+    transcript = [];
+  }
+
+  const replyAt = new Date().toISOString();
+  transcript.push({ role: "owner", text: data.message, at: replyAt });
+
+  const nextStatus: OpsStatus =
+    data.status || (existing.status === "open" ? "in_review" : (existing.status as OpsStatus));
+
+  const updated = await prisma.opsEscalation.update({
+    where: { id },
+    data: {
+      transcriptJson: JSON.stringify(transcript),
+      status: nextStatus,
+      ...(nextStatus === "resolved" ? { resolutionNote: data.message } : {}),
+    },
+  });
+
+  const recipient = (existing.contactEmail || existing.user?.email || "").trim();
+  if (recipient) {
+    await notifyUsers(
+      [recipient],
+      `Re: [Bunny Support] ${existing.subject}`,
+      [
+        "The Bunny owner replied to your support ticket.",
+        "",
+        `Ticket: ${existing.id}`,
+        `Subject: ${existing.subject}`,
+        "",
+        data.message,
+      ].join("\n"),
+    );
+  }
+
   return serializeEscalation(updated);
 }

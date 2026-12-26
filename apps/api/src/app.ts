@@ -21,6 +21,8 @@ import { datingRouter } from "./routes/dating.js";
 import { buySellRouter } from "./routes/buySell.js";
 import { partnersRouter } from "./routes/partners.js";
 import { errorHandler, HttpError } from "./lib/http.js";
+import { optionalAuth } from "./middleware/auth.js";
+import { platformControlGuard } from "./middleware/platform.js";
 import { CATEGORY_GROUPS, COUNTRIES, CURRENCIES, formatMembershipPriceWithTax } from "@bunny/shared";
 import { getPublicSettings } from "./lib/settings.js";
 import { checkrEnabled, env } from "./env.js";
@@ -62,6 +64,8 @@ export function createApp() {
   });
   app.use("/api/webhooks", express.raw({ type: "application/json" }), webhooksRouter);
   app.use(express.json({ limit: "8mb" }));
+  app.use(optionalAuth);
+  app.use(platformControlGuard);
 
   app.get("/api/health", async (_req, res) => {
     try {
@@ -86,6 +90,10 @@ export function createApp() {
       signOffWindowHours: settings.signOffWindowHours,
       allowNewSignups: settings.allowNewSignups,
       announcementBanner: settings.announcementBanner,
+      maintenanceMode: settings.maintenanceMode,
+      jobsEnabled: settings.jobsEnabled,
+      marketplaceEnabled: settings.marketplaceEnabled,
+      datingEnabled: settings.datingEnabled,
       checkrEnabled: checkrEnabled(),
       stripePublishableKey: env.stripePublishableKey || null,
     });
