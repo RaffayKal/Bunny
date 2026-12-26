@@ -46,6 +46,25 @@ export function IconProfile({ className }: IconProps) {
   );
 }
 
+export function IconBriefcase({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3.5" y="8" width="17" height="11.5" rx="2" />
+      <path d="M9 8V6.4A1.9 1.9 0 0 1 10.9 4.5h2.2A1.9 1.9 0 0 1 15 6.4V8" />
+      <path d="M3.5 12.2h17" />
+    </svg>
+  );
+}
+
+export function IconBag({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6.2 8.2h11.6l-.8 11.1H7z" />
+      <path d="M9 8.2V7a3 3 0 0 1 6 0v1.2" />
+    </svg>
+  );
+}
+
 export function IconBell({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

@@ -26,8 +26,10 @@ export function CardCorner({ className = "", alt = "" }: OrnamentProps) {
 export function RoyalShowpiece({ subtitle = "Jobs & Dating" }: { subtitle?: string }) {
   return (
     <div className="royal-showpiece">
-      <HeartCrest className="royal-showpiece-heart" />
-      <ArchHeader className="royal-showpiece-arch" />
+      <div className="royal-showpiece-crown">
+        <ArchHeader className="royal-showpiece-arch" />
+        <HeartCrest className="royal-showpiece-heart" />
+      </div>
       <p className="royal-wordmark">BUNNY</p>
       <p className="royal-wordmark-sub">{subtitle}</p>
     </div>

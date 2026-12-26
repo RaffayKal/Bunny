@@ -17,8 +17,8 @@ import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { NotificationCenter, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 import { MarketplacePhoto } from "../components/MarketplacePhoto";
-import { DividerGem, HeartCrest, RoyalShowpiece } from "../components/Ornaments";
-import { IconBell } from "../components/RoyalIcons";
+import { AvatarRing, DividerGem, HeartCrest, RoyalShowpiece } from "../components/Ornaments";
+import { IconBag, IconBell, IconBriefcase } from "../components/RoyalIcons";
 
 type CategoryCacheEntry = {
   categories: CategorySummary[];
@@ -291,13 +291,21 @@ export function HomePage() {
       <section className="royal-crests" aria-label="Bunny services">
         <Link className="royal-crest" to="/job-board">
           <span className="royal-crest-frame">
-            <HeartCrest />
+            <span className="royal-crest-emblem">
+              <AvatarRing />
+              <IconBriefcase />
+              <span className="royal-crest-gem" aria-hidden="true" />
+            </span>
             <span>Jobs</span>
           </span>
         </Link>
         <Link className="royal-crest" to="/marketplace">
           <span className="royal-crest-frame">
-            <HeartCrest />
+            <span className="royal-crest-emblem">
+              <AvatarRing />
+              <IconBag />
+              <span className="royal-crest-gem" aria-hidden="true" />
+            </span>
             <span>Marketplace</span>
           </span>
         </Link>
