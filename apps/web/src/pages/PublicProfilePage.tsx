@@ -51,7 +51,7 @@ export function PublicProfilePage() {
           </p>
         )}
       </div>
-      {user.services && user.services.length > 0 && (
+      {user.offerServices && user.services && user.services.length > 0 && (
         <div className="card">
           <h2>Services</h2>
           {user.services.map((service) => (

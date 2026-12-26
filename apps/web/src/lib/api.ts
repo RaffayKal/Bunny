@@ -51,8 +51,10 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  const method = (options.method || "GET").toUpperCase();
   const key = cacheKey(path, options);
-  const res = await fetch(apiUrl(path), { ...options, headers });
+  if (method !== "GET") getCache.clear();
+  const res = await fetch(apiUrl(path), { cache: "no-store", ...options, headers });
   if (res.status === 304 && key && getCache.has(key)) {
     return getCache.get(key) as T;
   }

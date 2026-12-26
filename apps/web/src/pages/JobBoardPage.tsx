@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, paidJobCategories, type CategorySummary, type JobSummary, type OfferedServiceListing } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -19,6 +19,7 @@ export function JobBoardPage() {
   const { user } = useAuth();
   const { latitude, longitude, radiusMiles } = useRoyalLocation();
   const navigate = useNavigate();
+  const location = useLocation();
   const [search] = useSearchParams();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [services, setServices] = useState<OfferedServiceListing[]>([]);
@@ -66,7 +67,19 @@ export function JobBoardPage() {
 
   useEffect(() => {
     void load().catch((err) => setError(err.message));
-  }, [user?.id, sort, category, latitude, longitude, radiusMiles]);
+  }, [user?.id, sort, category, latitude, longitude, radiusMiles, location.key]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load().catch((err) => setError(err.message));
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [user?.id, sort, category, latitude, longitude, radiusMiles, q, county, country, city]);
 
   function applyCounty(nextCounty: string) {
     setCounty(nextCounty);

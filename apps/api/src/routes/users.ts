@@ -179,10 +179,10 @@ usersRouter.patch(
       if (!allowed.has(service.category)) throw new HttpError(400, `Unknown or hidden category: ${service.category}`);
     }
     const customCount = await prisma.helperService.count({ where: { userId: current.id, isCustom: true } });
-    const offering = body.services.length > 0 || customCount > 0 ? true : body.offerServices;
-    if (offering && body.services.length === 0 && customCount === 0) {
+    if (body.offerServices && body.services.length === 0 && customCount === 0) {
       throw new HttpError(400, "Pick at least one category or add a custom service");
     }
+    const offering = body.offerServices && (body.services.length > 0 || customCount > 0);
     const currency = current.currency || currencyForCountry(current.country);
     const customServices = await prisma.helperService.findMany({ where: { userId: current.id, isCustom: true } });
     await runDbBatch([
@@ -321,7 +321,20 @@ usersRouter.delete(
     });
     if (!existing) throw new HttpError(404, "Custom service not found");
     await prisma.helperService.delete({ where: { id: existing.id } });
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: current.id } });
+    const remaining = await prisma.helperService.findMany({
+      where: { userId: current.id },
+      orderBy: [{ isCustom: "asc" }, { category: "asc" }, { title: "asc" }],
+    });
+    const user = await prisma.user.update({
+      where: { id: current.id },
+      data: {
+        skills: JSON.stringify([
+          ...remaining.filter((service) => !service.isCustom).map((service) => service.category),
+          ...remaining.filter((service) => service.isCustom).map((service) => service.title),
+        ]),
+        offerServices: remaining.length > 0 ? current.offerServices : false,
+      },
+    });
     res.json({ user: await toSessionUser(user) });
   }),
 );
