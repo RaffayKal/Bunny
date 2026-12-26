@@ -14,7 +14,6 @@ import { toSessionUser } from "../lib/users.js";
 import { requireAuth, requireAuthAllowSuspended, signToken, type AuthedRequest } from "../middleware/auth.js";
 import { ACCOUNT_DELETE_CONFIRMATION, deleteUserAccount } from "../lib/accountDeletion.js";
 import { oauthRouter } from "./oauth.js";
-import { isPlaceholderOAuthEmail, userHasSocialAccount } from "../lib/oauth.js";
 
 export const authRouter = Router();
 authRouter.use(oauthRouter);
@@ -145,7 +144,12 @@ authRouter.post(
       res.json({ ok: true, alreadyVerified: true });
       return;
     }
-    await sendVerificationEmail(user);
+    try {
+      await sendVerificationEmail(user);
+    } catch (error) {
+      console.error("Verification email failed", error);
+      throw new HttpError(503, "Could not send the verification email. Try again in a moment.");
+    }
     res.json({ ok: true });
   }),
 );
@@ -157,13 +161,18 @@ authRouter.post(
     const body = z.object({ email: z.string().email() }).parse(req.body);
     const user = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
     if (user) {
-      const token = await issueAuthToken(user.id, "password_reset", 1);
-      const link = `${env.appUrl}/reset-password?token=${token}`;
-      await sendEmail({
-        to: user.email,
-        subject: "Reset your Bunny password",
-        text: `Hi ${user.name},\n\nReset your Bunny password with this link:\n${link}\n\nThis link expires in 1 hour and can be used once.`,
-      });
+      try {
+        const token = await issueAuthToken(user.id, "password_reset", 1);
+        const link = `${env.appUrl}/reset-password?token=${token}`;
+        await sendEmail({
+          to: user.email,
+          subject: "Reset your Bunny password",
+          text: `Hi ${user.name},\n\nReset your Bunny password with this link:\n${link}\n\nThis link expires in 1 hour and can be used once.`,
+        });
+      } catch (error) {
+        console.error("Password reset email failed", error);
+        throw new HttpError(503, "Could not send the password reset email. Try again in a moment.");
+      }
     }
     res.json({ ok: true, message: "If that email is registered, a reset link is on its way." });
   }),
@@ -188,28 +197,38 @@ authRouter.post(
   }),
 );
 
+function isAccountDeleteConfirmed(body: unknown) {
+  if (body == null) return true;
+  if (typeof body !== "object" || Array.isArray(body)) return false;
+  const record = body as Record<string, unknown>;
+  if (Object.keys(record).length === 0) return true;
+  if (record.confirmed === true) return true;
+  if (record.confirmation === ACCOUNT_DELETE_CONFIRMATION) return true;
+  return false;
+}
+
+async function handleAccountDelete(req: AuthedRequest, res: { json: (body: unknown) => void }) {
+  if (!isAccountDeleteConfirmed(req.body)) {
+    throw new HttpError(400, "Confirm account deletion to continue", "DELETE_CONFIRMATION_REQUIRED");
+  }
+  const result = await deleteUserAccount(req.user);
+  res.json({ ok: true, deleted: true, mode: result.mode });
+}
+
+authRouter.delete(
+  "/account",
+  requireAuthAllowSuspended,
+  authRateLimit,
+  asyncHandler(async (req, res) => {
+    await handleAccountDelete(req as AuthedRequest, res);
+  }),
+);
+
 authRouter.post(
   "/delete-account",
   requireAuthAllowSuspended,
   authRateLimit,
   asyncHandler(async (req, res) => {
-    const user = (req as AuthedRequest).user;
-    const body = z
-      .object({
-        password: z.string().optional(),
-        confirmation: z.string().optional(),
-      })
-      .parse(req.body);
-    if (body.confirmation !== ACCOUNT_DELETE_CONFIRMATION) {
-      throw new HttpError(400, "Type DELETE to confirm account deletion", "DELETE_CONFIRMATION_REQUIRED");
-    }
-    const socialOnly = isPlaceholderOAuthEmail(user.email) && (await userHasSocialAccount(user.id));
-    if (!socialOnly) {
-      if (!body.password || !(await bcrypt.compare(body.password, user.passwordHash))) {
-        throw new HttpError(401, "Email or password is incorrect");
-      }
-    }
-    const result = await deleteUserAccount(user);
-    res.json({ ok: true, deleted: true, mode: result.mode });
+    await handleAccountDelete(req as AuthedRequest, res);
   }),
 );

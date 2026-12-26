@@ -19,6 +19,7 @@ export function MembershipPage() {
   const [selectedMethodId, setSelectedMethodId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [canceling, setCanceling] = useState(false);
 
   async function load() {
     if (!user) return;
@@ -138,7 +139,7 @@ export function MembershipPage() {
       {checkoutOpen && info && !info.active && (
         <div className="card">
           <h2>In-app checkout</h2>
-          <p className="muted">Local test mode simulates Stripe Checkout. Choose a saved method or a quick payment option.</p>
+          <p className="muted">Choose a saved method or a quick payment option.</p>
           <p className="muted">Checkout is covered by the <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>. Membership is {priceUsdWithTax}.</p>
           <div className="checkout-options">
           {methods.map((method) => (
@@ -188,13 +189,22 @@ export function MembershipPage() {
           <h2>Manage membership</h2>
           <button
             className="btn danger"
+            disabled={canceling}
             onClick={async () => {
-              const data = await api<{ user: SessionUser }>("/api/membership/cancel", { method: "POST" });
-              setUser(data.user);
-              await load();
+              setError("");
+              setCanceling(true);
+              try {
+                const data = await api<{ user: SessionUser }>("/api/membership/cancel", { method: "POST" });
+                setUser(data.user);
+                await load();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not cancel membership");
+              } finally {
+                setCanceling(false);
+              }
             }}
           >
-            Cancel membership
+            {canceling ? "Canceling…" : "Cancel membership"}
           </button>
         </div>
       )}

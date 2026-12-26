@@ -18,38 +18,52 @@ export function useAvailabilityAlerts() {
   const { user } = useAuth();
   const [count, setCount] = useState(0);
   const [items, setItems] = useState<AvailabilityNotice[]>([]);
+  const [error, setError] = useState("");
 
   async function refresh() {
     if (!user) {
       setCount(0);
       setItems([]);
+      setError("");
       return;
     }
     const data = await api<{ count: number; items: AvailabilityNotice[] }>("/api/notifications");
     setCount(data.count);
     setItems(data.items);
+    setError("");
   }
 
   async function dismiss(id: string) {
-    await api("/api/notifications/dismiss", { method: "POST", body: JSON.stringify({ id }) });
-    setItems((current) => current.filter((item) => item.id !== id));
-    setCount((current) => Math.max(0, current - 1));
+    try {
+      await api("/api/notifications/dismiss", { method: "POST", body: JSON.stringify({ id }) });
+      setItems((current) => current.filter((item) => item.id !== id));
+      setCount((current) => Math.max(0, current - 1));
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not dismiss that notification");
+    }
   }
 
   async function dismissAll() {
-    await api("/api/notifications/dismiss-all", { method: "POST" });
-    setItems([]);
-    setCount(0);
+    try {
+      await api("/api/notifications/dismiss-all", { method: "POST" });
+      setItems([]);
+      setCount(0);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not dismiss notifications");
+    }
   }
 
   useEffect(() => {
-    void refresh().catch(() => {
+    void refresh().catch((err) => {
       setCount(0);
       setItems([]);
+      setError(err instanceof Error ? err.message : "Could not load notifications");
     });
   }, [user?.id, user?.membershipActive, user?.notifyInApp]);
 
-  return { count, items, refresh, dismiss, dismissAll };
+  return { count, items, error, refresh, dismiss, dismissAll };
 }
 
 export function AvailabilityAlerts({
@@ -57,15 +71,18 @@ export function AvailabilityAlerts({
   membershipActive,
   onDismiss,
   onDismissAll,
+  error,
 }: {
   items: AvailabilityNotice[];
   membershipActive: boolean;
   onDismiss?: (id: string) => void;
   onDismissAll?: () => void;
+  error?: string;
 }) {
-  if (items.length === 0) return null;
+  if (items.length === 0 && !error) return null;
   return (
     <div className="stack">
+      {error ? <div className="error">{error}</div> : null}
       {onDismissAll ? (
         <div className="spread">
           <strong>Notifications</strong>
@@ -111,12 +128,14 @@ export function NotificationCenter({
   membershipActive,
   onDismiss,
   onDismissAll,
+  error,
 }: {
   items: AvailabilityNotice[];
   count: number;
   membershipActive: boolean;
   onDismiss: (id: string) => void;
   onDismissAll: () => void;
+  error?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -133,6 +152,7 @@ export function NotificationCenter({
               <button className="btn secondary" type="button" onClick={() => setOpen(false)}>Close</button>
             </div>
           </div>
+          {error ? <div className="error">{error}</div> : null}
           {items.length === 0 ? <p className="muted">No notifications.</p> : (
             <AvailabilityAlerts items={items} membershipActive={membershipActive} onDismiss={onDismiss} />
           )}

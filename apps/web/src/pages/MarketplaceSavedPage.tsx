@@ -8,10 +8,17 @@ import { MarketplacePhoto } from "../components/MarketplacePhoto";
 export function MarketplaceSavedPage() {
   const { user } = useAuth();
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!user) return;
-    void api<{ listings: MarketplaceListingDto[] }>("/api/marketplace/saved").then((data) => setListings(data.listings));
+    setLoading(true);
+    setError("");
+    void api<{ listings: MarketplaceListingDto[] }>("/api/marketplace/saved")
+      .then((data) => setListings(data.listings))
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load saved items"))
+      .finally(() => setLoading(false));
   }, [user?.id]);
 
   if (!user) {
@@ -26,6 +33,8 @@ export function MarketplaceSavedPage() {
   return (
     <div className="stack">
       <h1>Saved Items</h1>
+      {error ? <div className="error">{error}</div> : null}
+      {loading ? <p>Loading saved items…</p> : null}
       <div className="marketplace-grid">
         {listings.map((listing) => (
           <Link key={listing.id} to={`/marketplace/${listing.id}`} className="marketplace-card">
@@ -41,7 +50,7 @@ export function MarketplaceSavedPage() {
           </Link>
         ))}
       </div>
-      {listings.length === 0 ? <p className="muted">No saved Marketplace items yet.</p> : null}
+      {!loading && !error && listings.length === 0 ? <p className="muted">No saved Marketplace items yet.</p> : null}
     </div>
   );
 }

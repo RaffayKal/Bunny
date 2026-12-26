@@ -7,10 +7,17 @@ import { useAuth } from "../lib/auth";
 export function FavoritesPage() {
   const { user } = useAuth();
   const [favorites, setFavorites] = useState<HelperListing[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!user) return;
-    api<{ favorites: HelperListing[] }>("/api/favorites").then((data) => setFavorites(data.favorites));
+    setLoading(true);
+    setError("");
+    api<{ favorites: HelperListing[] }>("/api/favorites")
+      .then((data) => setFavorites(data.favorites))
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load favorites"))
+      .finally(() => setLoading(false));
   }, [user?.id]);
 
   if (!user) {
@@ -25,6 +32,8 @@ export function FavoritesPage() {
   return (
     <div className="stack">
       <h1>Favorites</h1>
+      {error ? <div className="error">{error}</div> : null}
+      {loading ? <p>Loading favorites…</p> : null}
       <div className="grid jobs">
         {favorites.map((helper) => (
           <div key={helper.id} className="card">
@@ -44,7 +53,7 @@ export function FavoritesPage() {
           </div>
         ))}
       </div>
-      {favorites.length === 0 && <p className="muted">Favorite a helper from their profile to rebook quickly.</p>}
+      {!loading && !error && favorites.length === 0 && <p className="muted">Favorite a helper from their profile to rebook quickly.</p>}
     </div>
   );
 }

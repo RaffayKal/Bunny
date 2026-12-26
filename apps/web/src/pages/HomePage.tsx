@@ -24,7 +24,7 @@ function readCategoryCache(q: string, country: string, city: string) {
 
 export function HomePage() {
   const { user } = useAuth();
-  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
+  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
@@ -103,7 +103,7 @@ export function HomePage() {
 
   return (
     <div className="stack">
-      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} /> : null}
+      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} error={alertError} /> : null}
       <section className="hero">
         <div>
           <p className="badge gold">Worldwide helpers, {priceMoWithTax}</p>

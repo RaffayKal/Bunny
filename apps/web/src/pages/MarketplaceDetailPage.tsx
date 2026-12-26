@@ -124,9 +124,12 @@ export function MarketplaceDetailPage() {
               navigate("/login");
               return;
             }
+            setError("");
             void api<{ listing: MarketplaceListingDto }>(`/api/marketplace/listings/${listing.id}/save`, {
               method: listing.saved ? "DELETE" : "POST",
-            }).then((data) => setListing(data.listing));
+            })
+              .then((data) => setListing(data.listing))
+              .catch((err) => setError(err instanceof Error ? err.message : "Could not update saved listing"));
           }}
         >
           {listing.saved ? "♥ Saved" : "♡ Save"}
@@ -206,8 +209,30 @@ export function MarketplaceDetailPage() {
               </div>
               {offer.status === "pending" ? (
                 <div className="row">
-                  <button className="btn" type="button" onClick={() => void api(`/api/marketplace/offers/${offer.id}/accept`, { method: "POST" }).then(() => load())}>Accept</button>
-                  <button className="btn secondary" type="button" onClick={() => void api(`/api/marketplace/offers/${offer.id}/decline`, { method: "POST" }).then(() => load())}>Decline</button>
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      void api(`/api/marketplace/offers/${offer.id}/accept`, { method: "POST" })
+                        .then(() => load())
+                        .catch((err) => setError(err instanceof Error ? err.message : "Could not accept that offer"));
+                    }}
+                  >
+                    Accept
+                  </button>
+                  <button
+                    className="btn secondary"
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      void api(`/api/marketplace/offers/${offer.id}/decline`, { method: "POST" })
+                        .then(() => load())
+                        .catch((err) => setError(err instanceof Error ? err.message : "Could not decline that offer"));
+                    }}
+                  >
+                    Decline
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -233,10 +258,13 @@ export function MarketplaceDetailPage() {
                 navigate("/login");
                 return;
               }
+              setError("");
               void api(`/api/marketplace/listings/${listing.id}/report`, {
                 method: "POST",
                 body: JSON.stringify({ reason: reportReason }),
-              }).then(() => setNotice("Thanks. This listing was reported."));
+              })
+                .then(() => setNotice("Thanks. This listing was reported."))
+                .catch((err) => setError(err instanceof Error ? err.message : "Could not report this listing"));
             }}
           >
             Report

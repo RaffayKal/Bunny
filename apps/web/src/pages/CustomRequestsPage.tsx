@@ -10,7 +10,7 @@ export function CustomRequestsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const mode = params.get("mode") === "offer" ? "offer" : "request";
-  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
+  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const [requests, setRequests] = useState<JobSummary[]>([]);
   const [mine, setMine] = useState<JobSummary[]>([]);
   const [helpOffers, setHelpOffers] = useState<CustomServiceListing[]>([]);
@@ -68,6 +68,7 @@ export function CustomRequestsPage() {
           membershipActive={user.membershipActive}
           onDismiss={(id) => void dismiss(id)}
           onDismissAll={() => void dismissAll()}
+          error={alertError}
         />
       ) : null}
       <form

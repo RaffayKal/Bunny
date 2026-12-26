@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { SavedPaymentMethod, SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { DeleteAccountCard } from "../components/DeleteAccountCard";
 
 export function SettingsPage() {
   const { user, loading, setUser, logout } = useAuth();
@@ -214,6 +215,8 @@ export function SettingsPage() {
           </button>
         </div>
       </section>
+
+      <DeleteAccountCard />
     </div>
   );
 }

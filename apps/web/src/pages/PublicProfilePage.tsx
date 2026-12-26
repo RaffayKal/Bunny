@@ -7,15 +7,27 @@ export function PublicProfilePage() {
   const { id } = useParams();
   const [user, setUser] = useState<(PublicUser & Partial<HelperListing>) | null>(null);
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api<{ user: PublicUser; helper: HelperListing; reviews: ReviewDto[] }>(`/api/users/${id}`).then((data) => {
-      setUser(data.helper || data.user);
-      setReviews(data.reviews);
-    });
+    if (!id) return;
+    setLoading(true);
+    setError("");
+    api<{ user: PublicUser; helper: HelperListing; reviews: ReviewDto[] }>(`/api/users/${id}`)
+      .then((data) => {
+        setUser(data.helper || data.user);
+        setReviews(data.reviews);
+      })
+      .catch((err) => {
+        setUser(null);
+        setError(err instanceof Error ? err.message : "Could not load this profile");
+      })
+      .finally(() => setLoading(false));
   }, [id]);
 
-  if (!user) return <p>Loading profile…</p>;
+  if (loading) return <p>Loading profile…</p>;
+  if (error || !user) return <div className="error">{error || "Could not load this profile"}</div>;
 
   return (
     <div className="stack">
