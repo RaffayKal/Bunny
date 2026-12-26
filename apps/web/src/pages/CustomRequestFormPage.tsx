@@ -7,6 +7,7 @@ import {
   CUSTOM_SERVICE_GROUPS,
   NO_MINIMUM_HOURS_NOTE,
   categoryByName,
+  categoryBySlug,
   contactInfoError,
   currencyForCountry,
   prohibitedServicesError,
@@ -21,6 +22,7 @@ import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 import { DividerGem } from "../components/Ornaments";
+import { BunnyListingHelper } from "../components/BunnyListingHelper";
 
 export function CustomRequestFormPage() {
   const { id } = useParams();
@@ -189,6 +191,20 @@ export function CustomRequestFormPage() {
       {!user && <p className="notice">Sign in to post a custom job for free. <Link to={withReturnTo("/login", returnTo)}>Sign in</Link></p>}
       {user && !user.membershipActive && <p className="notice">Posting is free. An active {priceLabel} membership is required later to hire a helper.</p>}
       {error && <div className="error">{error}</div>}
+      <BunnyListingHelper
+        kind="job"
+        onApply={(draft) => {
+          const category = categoryBySlug(draft.categorySlug);
+          setForm((current) => ({
+            ...current,
+            title: draft.title,
+            description: draft.description,
+            category: category?.name || current.category,
+            categoryGroup: category?.group || current.categoryGroup,
+            budgetAmount: draft.suggestedPriceUsd || current.budgetAmount,
+          }));
+        }}
+      />
       <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
       <ContactInfoWarning values={[form.title, form.description, form.neighborhood]} />
       <ProhibitedServicesWarning values={[form.title, form.description, form.neighborhood]} />

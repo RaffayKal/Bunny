@@ -7,10 +7,12 @@ import {
   contactInfoError,
   currencyForCountry,
   prohibitedServicesError,
+  categoryBySlug,
   type SessionUser,
 } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { BunnyListingHelper } from "../components/BunnyListingHelper";
 
 export function OfferHelpFormPage() {
   const { user } = useAuth();
@@ -54,6 +56,19 @@ export function OfferHelpFormPage() {
       <h1>Offer Help</h1>
       <p className="muted">List a skill or service you offer. Anyone who wants to hire you can browse and message you. Posting is free. $0 listing fees.</p>
       {error ? <div className="error">{error}</div> : null}
+      <BunnyListingHelper
+        kind="service"
+        onApply={(draft) => {
+          const category = categoryBySlug(draft.categorySlug);
+          setForm((current) => ({
+            ...current,
+            title: draft.title,
+            description: draft.description,
+            categoryGroup: category?.group || current.categoryGroup,
+            rateAmount: draft.suggestedPriceUsd || current.rateAmount,
+          }));
+        }}
+      />
       <label className="field">Title<input required minLength={3} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
       <label className="field">Description<textarea required minLength={10} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
       <label className="field">Category group

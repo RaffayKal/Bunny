@@ -884,14 +884,15 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
   .nav { display: none; width: 100%; }
   .nav.open { display: flex; order: 3; flex-basis: 100%; }
   .bottom-tabs {
-    display: grid; grid-template-columns: repeat(5, 1fr); position: sticky; bottom: 0; z-index: 45;
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+    width: 100%;
     background: rgba(255,253,251,0.94); border-top: 1px solid rgba(212, 175, 55, 0.4); padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
     backdrop-filter: blur(16px); box-shadow: 0 -10px 24px rgba(157, 23, 77, 0.06);
   }
   .bottom-tabs a { text-align: center; color: var(--muted); font-weight: 700; font-size: 0.82rem; padding: 8px 4px; border-radius: 12px; }
   .bottom-tabs a.active { color: var(--pink-dark); background: var(--pink-soft); box-shadow: inset 0 -2px 0 var(--gold); }
-  .shell.has-tabbar .page, .shell.has-tabbar .footer { padding-bottom: 96px; }
-  .shell.has-tabbar .footer.dating-footer { padding-bottom: 96px; }
+  .shell.has-tabbar .page, .shell.has-tabbar .footer { padding-bottom: var(--tabbar-clearance); }
+  .shell.has-tabbar .footer.dating-footer { padding-bottom: var(--tabbar-clearance); }
   .assistant-fab { bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 36; }
   .dating-toolbar {
     border-radius: 22px; padding: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
@@ -1122,6 +1123,7 @@ body:has(.home-route) {
 }
 .royal-icon-btn,
 .royal-home .notification-bell,
+.royal-route .notification-bell,
 .royal-account {
   min-width: 48px;
   min-height: 48px;
@@ -1137,9 +1139,12 @@ body:has(.home-route) {
   padding: 0 12px;
   font-weight: 700;
 }
-.royal-icon-btn svg { width: 22px; height: 22px; }
-.royal-home .notification-bell-label { display: none; }
-.royal-home .notification-bell-icon { display: inline-flex; }
+.royal-icon-btn svg,
+.royal-route .notification-bell svg { width: 22px; height: 22px; }
+.royal-home .notification-bell-label,
+.royal-route .notification-bell-label { display: none; }
+.royal-home .notification-bell-icon,
+.royal-route .notification-bell-icon { display: inline-flex; }
 .royal-account { color: var(--royal-pink-text); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .royal-showpiece {
@@ -1487,6 +1492,7 @@ body:has(.home-route) {
   .royal-topbar { flex-wrap: nowrap; padding: 8px 14px 2px; }
   .royal-account { max-width: 120px; }
   .royal-topbar-actions { margin-left: auto; }
+  .royal-route .notification-bell, .royal-icon-btn { min-width: 44px; padding: 0 10px; }
   .royal-showpiece { padding-top: 0; }
   .royal-showpiece-crown { width: min(308px, 84vw); }
   .royal-crest img { width: min(80px, 21vw); }
@@ -1622,7 +1628,6 @@ body:has(.royal-route) {
   background: #FFFBF7;
 }
 .shell.royal-route .dating-deck-card {
-  aspect-ratio: 4 / 5;
   overflow: hidden;
 }
 .shell.royal-route .dating-dock-btn.like img {
@@ -1774,4 +1779,129 @@ body:has(.royal-route) {
 @media (max-width: 860px) {
   .shell.royal-route .page { width: min(100% - 20px, 1120px); }
   .royal-feed-band { margin-left: -10px; margin-right: -10px; }
+}
+
+:root {
+  --tabbar-clearance: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 860px) {
+  .shell.has-tabbar {
+    padding-bottom: var(--tabbar-clearance);
+  }
+  .shell.has-tabbar .page,
+  .shell.has-tabbar .footer,
+  .job-board-page,
+  .job-board,
+  .marketplace-page,
+  .marketplace {
+    padding-bottom: var(--tabbar-clearance);
+    scroll-padding-bottom: var(--tabbar-clearance);
+  }
+  .job-board-page .job-search-submit,
+  .marketplace-page .marketplace-filters,
+  .marketplace-page .marketplace-pills,
+  .marketplace-page .county-chips,
+  .job-board-page .marketplace-pills,
+  .job-board-page .county-chips {
+    scroll-margin-bottom: var(--tabbar-clearance);
+  }
+  .filter-drawer,
+  .confirm-modal,
+  .match-modal,
+  .age-gate {
+    padding-bottom: var(--tabbar-clearance);
+  }
+  .filter-sheet {
+    padding-bottom: calc(24px + var(--tabbar-clearance));
+  }
+  .filter-sheet .row:last-child {
+    bottom: 0;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  html {
+    scroll-padding-bottom: var(--tabbar-clearance);
+  }
+}
+
+@media (min-width: 901px) {
+  .dating-stack,
+  .dating-swipe-card,
+  .dating-deck-card {
+    width: min(420px, 100%);
+  }
+  .shell.royal-route .dating-deck-card:not(.peek) {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    aspect-ratio: auto;
+    overflow: hidden;
+  }
+  .dating-deck-card.peek {
+    aspect-ratio: 4 / 5;
+  }
+  .dating-deck-card .dating-card-media {
+    position: relative;
+    flex: 0 0 auto;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+  }
+  .dating-deck-card .dating-photo,
+  .dating-deck-card .dating-photo.tall,
+  .dating-deck-card .dating-photo.empty.tall,
+  .dating-deck-card .dating-photo.mesh.tall {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: 4 / 5;
+  }
+  .dating-deck-card .dating-photo.tall img,
+  .dating-deck-card .dating-photo.tall .skeleton,
+  .dating-deck-card .dating-photo img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+  }
+  .dating-deck-card .dating-details {
+    flex: 0 0 auto;
+    padding: 12px 16px 14px;
+  }
+  .dating-deck-card .dating-details:not(.open):not(:has(.dating-prompt)) {
+    display: none;
+    padding: 0;
+  }
+  .dating-deck {
+    gap: 10px;
+  }
+}
+
+.bunny-listing-helper {
+  margin: 4px 0 8px;
+  padding: 4px 14px 8px;
+  border-radius: 18px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #FFFBF7) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+}
+.bunny-listing-helper summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-family: "Cormorant Garamond", serif;
+  font-size: 1.2rem;
+  color: #2A1520;
+  font-weight: 600;
+}
+.bunny-listing-helper-form {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0 8px;
+}
+.bunny-listing-helper .btn {
+  justify-self: start;
+  background: #E11D74;
+  color: #fff;
 }
