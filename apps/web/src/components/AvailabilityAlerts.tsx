@@ -179,7 +179,9 @@ export function NotificationCenter({
   return (
     <div className="notification-center">
       <button ref={bellRef} className="notification-bell" type="button" aria-label="Notifications" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        Alerts{count > 0 ? <span className="badge warn">{count}</span> : null}
+        <span className="notification-bell-icon" aria-hidden="true">◉</span>
+        <span className="notification-bell-label">Alerts</span>
+        {count > 0 ? <span className="badge warn">{count}</span> : null}
       </button>
       {open ? (
         <div className="notification-sheet" role="dialog" aria-label="Notification center" style={sheetStyle}>

@@ -245,8 +245,8 @@ export function WalletPage() {
   const linkedPayout = payoutMethodLabel(user, earnings);
 
   return (
-    <div className="stack">
-      <div className="card">
+    <div className="stack wallet-page">
+      <div className="card wallet-hero">
         <h1>Wallet</h1>
         <p>Hirers can pay with a card or a linked local bank account. Helpers can receive payouts to a bank account or debit card. Job funds stay in Protected Payment, held until you approve after arrival PIN, completion proof, and hirer sign-off.</p>
         {returnTo ? <p><Link className="btn secondary" to={returnTo}>Return to your booking</Link></p> : null}

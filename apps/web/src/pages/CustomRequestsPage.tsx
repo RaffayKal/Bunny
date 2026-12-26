@@ -4,13 +4,11 @@ import { formatMoney, localeForCountry, locationLabel, type CustomServiceListing
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
-import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 export function CustomRequestsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const mode = params.get("mode") === "offer" ? "offer" : "request";
-  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const [requests, setRequests] = useState<JobSummary[]>([]);
   const [mine, setMine] = useState<JobSummary[]>([]);
   const [helpOffers, setHelpOffers] = useState<CustomServiceListing[]>([]);
@@ -64,15 +62,6 @@ export function CustomRequestsPage() {
         <button type="button" className={mode === "offer" ? "active" : ""} onClick={() => setParams({ mode: "offer" })}>Offer Help</button>
       </div>
       {error && <div className="error">{error}</div>}
-      {user ? (
-        <AvailabilityAlerts
-          items={alerts.filter((item) => item.type === "offer")}
-          membershipActive={user.membershipActive}
-          onDismiss={(id) => void dismiss(id)}
-          onDismissAll={() => void dismissAll()}
-          error={alertError}
-        />
-      ) : null}
       <form
         className="filters"
         onSubmit={(e) => {

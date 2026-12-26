@@ -7,11 +7,9 @@ import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { contactInfoError } from "@bunny/shared";
 import { withReturnTo } from "../lib/drafts";
-import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 export function JobBoardPage() {
   const { user } = useAuth();
-  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const navigate = useNavigate();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
@@ -90,7 +88,7 @@ export function JobBoardPage() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack job-board-page">
       <div className="spread page-heading">
         <div>
           <h1>Job Board</h1>
@@ -100,7 +98,6 @@ export function JobBoardPage() {
       </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
-      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} error={alertError} /> : null}
       <form
         className="pill-search job-search"
         onSubmit={(e) => {

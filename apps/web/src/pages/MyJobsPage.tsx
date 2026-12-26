@@ -4,7 +4,6 @@ import type { JobSummary } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { JobCard } from "../components/JobCard";
-import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 type BookingTab = "posts" | "active" | "completed" | "canceled";
 
@@ -13,7 +12,6 @@ const CANCELED_STATUSES = new Set(["cancelled", "declined", "no_show"]);
 
 export function MyJobsPage() {
   const { user } = useAuth();
-  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const [openPosts, setOpenPosts] = useState<JobSummary[]>([]);
   const [bookings, setBookings] = useState<JobSummary[]>([]);
   const [tab, setTab] = useState<BookingTab>("active");
@@ -62,13 +60,6 @@ export function MyJobsPage() {
       </div>
       {error ? <div className="error">{error}</div> : null}
       {loading ? <div className="skeleton" style={{ minHeight: 120 }} /> : null}
-      <AvailabilityAlerts
-        items={alerts.filter((item) => item.type !== "dating_interest" && item.type !== "dating_match")}
-        membershipActive={user.membershipActive}
-        onDismiss={(id) => void dismiss(id)}
-        onDismissAll={() => void dismissAll()}
-        error={alertError}
-      />
       <div className="mode-switch booking-tabs" role="tablist" aria-label="My bookings sections">
         <button type="button" className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}>Open Posts{openPosts.length ? ` · ${openPosts.length}` : ""}</button>
         <button type="button" className={tab === "active" ? "active" : ""} onClick={() => setTab("active")}>Upcoming / Active{active.length ? ` · ${active.length}` : ""}</button>

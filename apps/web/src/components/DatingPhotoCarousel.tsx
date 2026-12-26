@@ -61,32 +61,12 @@ export function DatingPhotoCarousel({
         ))}
       </div>
       <AuthImage src={current.url} alt={alt} />
-      {photos.length > 1 && (
+      {photos.length > 1 ? (
         <>
-          <button
-            type="button"
-            className="dating-photo-nav prev"
-            onClick={(event) => {
-              event.stopPropagation();
-              show(index - 1);
-            }}
-            aria-label="Previous photo"
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            className="dating-photo-nav next"
-            onClick={(event) => {
-              event.stopPropagation();
-              show(index + 1);
-            }}
-            aria-label="Next photo"
-          >
-            ›
-          </button>
+          <span className="dating-photo-zone prev" aria-hidden="true" />
+          <span className="dating-photo-zone next" aria-hidden="true" />
         </>
-      )}
+      ) : null}
     </div>
   );
 }

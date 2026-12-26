@@ -457,27 +457,39 @@ export function DatingPage() {
             Matches{matches.length ? ` · ${matches.length}` : ""}
           </button>
         </nav>
-        {tab === "discover" && (
+        <div className="dating-icon-row">
+          {tab === "discover" && (
+            <button
+              className="dating-icon-btn"
+              type="button"
+              aria-label="Filter profiles"
+              onClick={() => {
+                setDraftFilters(filters);
+                setFiltersOpen(true);
+              }}
+            >
+              Filter{activeFilterCount ? <span className="filter-count">{activeFilterCount}</span> : null}
+            </button>
+          )}
+          {tab === "discover" && (
+            <button
+              className="dating-icon-btn"
+              type="button"
+              aria-label={view === "deck" ? "Show grid" : "Show deck"}
+              onClick={() => setView(view === "deck" ? "grid" : "deck")}
+            >
+              {view === "deck" ? "Grid" : "Deck"}
+            </button>
+          )}
           <button
-            className="dating-filter-btn"
+            className="dating-icon-btn dating-profile-btn"
             type="button"
-            onClick={() => {
-              setDraftFilters(filters);
-              setFiltersOpen(true);
-            }}
+            aria-label={!profileLoaded ? "Profile" : mine ? "Edit profile" : "Create profile"}
+            onClick={() => (user ? setEditing((value) => !value) : navigate("/login"))}
           >
-            Filter{activeFilterCount ? <span className="filter-count">{activeFilterCount}</span> : null}
+            {!profileLoaded ? "Profile" : mine ? "Edit" : "Create"}
           </button>
-        )}
-        {tab === "discover" && (
-          <div className="dating-view-toggle">
-            <button type="button" className={view === "deck" ? "active" : ""} onClick={() => setView("deck")}>Deck</button>
-            <button type="button" className={view === "grid" ? "active" : ""} onClick={() => setView("grid")}>Grid</button>
-          </div>
-        )}
-        <button className="dating-profile-btn" type="button" onClick={() => (user ? setEditing((value) => !value) : navigate("/login"))}>
-          {!profileLoaded ? "Profile" : mine ? "Edit profile" : "Create profile"}
-        </button>
+        </div>
       </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}

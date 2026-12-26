@@ -4,8 +4,6 @@ import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, type Cat
 import { api } from "../lib/api";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { CountrySelect } from "../components/CountrySelect";
-import { useAuth } from "../lib/auth";
-import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 type CategoryCacheEntry = {
   categories: CategorySummary[];
@@ -23,8 +21,6 @@ function readCategoryCache(q: string, country: string, city: string) {
 }
 
 export function HomePage() {
-  const { user } = useAuth();
-  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
@@ -33,7 +29,7 @@ export function HomePage() {
   const [customServices, setCustomServices] = useState<CustomServiceListing[]>(cached?.customServices || []);
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState("");
-  const { priceMoWithTax } = useMembershipPrice();
+  const { priceMo } = useMembershipPrice();
   const requestIdRef = useRef(0);
 
   async function load(nextQ = q, nextCountry = country, nextCity = city) {
@@ -102,88 +98,86 @@ export function HomePage() {
   }, [categories]);
 
   return (
-    <div className="stack">
-      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} error={alertError} /> : null}
+    <div className="stack home-page">
       <section className="hero">
-        <div>
-          <p className="badge gold">Worldwide helpers, {priceMoWithTax}</p>
-          <h1>Need someone?</h1>
-          <p className="hero-free-posting" style={{ fontWeight: 700, fontSize: 18 }}>
-            Join and post jobs, services, or a Dating profile for free. A Bunny membership ({priceMoWithTax}) unlocks messaging, sending or accepting offers, and hiring.
-          </p>
-          <p className="hero-subhead">Bunny — Need someone?</p>
-          <div className="trust-pills">
-            <span className="badge trust">$0 lead fees</span>
-            <span className="badge trust">$0 hidden checkout fees</span>
-            <span className="badge trust">No spam calls</span>
-            <span className="badge trust">No minimum hours</span>
-          </div>
-          <p>
-            Book nearby help for everyday jobs, or meet local people on Dating.
-            Compare rates in local currency and keep everything in-app.
-            Protected Payment: payment held until you approve after arrival PIN, proof photos, and hirer sign-off.
-          </p>
-          <div className="row" style={{ marginTop: 16 }}>
-            <Link className="btn" to="/dating">Open Dating</Link>
-            <a className="btn secondary" href="#categories">Browse categories</a>
-          </div>
+        <p className="hero-kicker">Bunny — Need someone?</p>
+        <h1>Need someone?</h1>
+        <p className="hero-subhead">Book local help or meet someone nearby — $0 job fees, $0 lead fees, flat {priceMo} messaging.</p>
+        <div className="trust-pills">
+          <span className="badge trust">$0 lead fees</span>
+          <span className="badge trust">$0 hidden fees</span>
+          <span className="badge trust">No spam calls</span>
+          <span className="badge trust">No minimum hours</span>
         </div>
-        <div className="hero-card">
-          <h3>How Bunny works</h3>
-          <p>1. Choose a category, including Dating, and filter by country or city.</p>
-          <p>2. Book a helper, or like a Dating profile and open a private match chat. Messaging uses membership.</p>
-          <p>3. For jobs, the helper checks in with a PIN, uploads proof, then you sign off to release payout.</p>
-        </div>
+        <form
+          className="pill-search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void load();
+          }}
+        >
+          <input
+            aria-label="Search categories or custom services"
+            placeholder="Search categories or services"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <CountrySelect value={country} onChange={setCountry} allowEmpty />
+          <input
+            aria-label="City, town, or region"
+            placeholder="City, town, or region"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+          />
+          <button className="pill-search-btn" type="submit" aria-label="Search">⌕</button>
+        </form>
       </section>
 
-      <form
-        className="pill-search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void load();
-        }}
-      >
-        <input
-          aria-label="Search categories or custom services"
-          placeholder="Search categories or custom services"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <CountrySelect value={country} onChange={setCountry} allowEmpty />
-        <input
-          aria-label="City, town, or region"
-          placeholder="City, town, or region"
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-        />
-        <button className="pill-search-btn" type="submit" aria-label="Search">⌕</button>
-      </form>
+      <div className="gold-rule" aria-hidden="true"><span>◆</span></div>
 
-      <section className="card featured">
-        <div className="spread">
-          <div>
-            <h2>Marketplace</h2>
-            <p className="muted">Buy and sell locally with photo listings. $0 listing fees, $0 seller commissions, and $0 paid boosts. Every item needs at least 3 photos.</p>
+      <section className="showcase-strip" aria-label="Bunny services">
+        <article className="showcase-card jobs">
+          <p className="showcase-kicker">Local Jobs & Helpers</p>
+          <h2>Hire nearby help</h2>
+          <p>Post a job for free, compare local rates, and book without lead fees or minimum hours.</p>
+          <div className="row">
+            <Link className="btn" to="/job-board">Open Job Board</Link>
+            <Link className="btn secondary" to="/custom-requests/new">Post a job</Link>
           </div>
+        </article>
+        <article className="showcase-card dating">
+          <p className="showcase-kicker">Bunny Dating</p>
+          <h2>Meet someone nearby</h2>
+          <p>Browse 18+ profiles, like for free, and open a private match chat when you both say yes.</p>
+          <Link className="btn" to="/dating">Open Dating</Link>
+        </article>
+        <article className="showcase-card market">
+          <p className="showcase-kicker">Buy & Sell Marketplace</p>
+          <h2>List it locally</h2>
+          <p>Photo-first listings with $0 listing fees, $0 seller commissions, and always-visible prices.</p>
           <div className="row">
             <Link className="btn" to="/marketplace">Browse Marketplace</Link>
             <Link className="btn secondary" to="/marketplace/sell">Sell an Item</Link>
           </div>
-        </div>
+        </article>
       </section>
 
-      <section className="card featured">
-        <div className="spread">
-          <div>
-            <h2>Custom job requests</h2>
-            <p className="muted">Need help that is not a listed category? Post a custom job, including a dating meetup, or browse open requests and send an offer.</p>
-          </div>
-          <div className="row">
-            <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
-            <Link className="btn secondary" to="/job-board">Job Board</Link>
-            <Link className="btn secondary" to="/custom-requests">Custom Requests</Link>
-          </div>
-        </div>
+      <section className="how-strip" aria-label="How Bunny works">
+        <article className="how-card">
+          <span className="how-num">01</span>
+          <h3>Choose nearby help</h3>
+          <p>Pick a category, including Dating, then filter by country or city.</p>
+        </article>
+        <article className="how-card">
+          <span className="how-num">02</span>
+          <h3>Book or match</h3>
+          <p>Hire a helper, or like a Dating profile and open a private match chat.</p>
+        </article>
+        <article className="how-card">
+          <span className="how-num">03</span>
+          <h3>Pay with confidence</h3>
+          <p>For jobs, the helper checks in with a PIN, uploads proof, then you sign off.</p>
+        </article>
       </section>
 
       {(q || customServices.length > 0) && (
