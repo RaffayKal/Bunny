@@ -55,6 +55,8 @@ async function saveDating(token: string, bio: string) {
       interests: ["Coffee"],
       intentTags: ["Coffee / Casual Date"],
       lookingFor: "Casual dating meetups",
+      gender: "woman",
+      interestedIn: ["man", "woman", "non_binary"],
       promptQuestion: "A perfect Sunday looks like",
       promptAnswer: "Coffee and a walk.",
       country: "US",

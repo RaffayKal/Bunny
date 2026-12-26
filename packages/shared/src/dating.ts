@@ -42,6 +42,25 @@ export const DATING_INTENT_TAGS = [
 ] as const;
 export type DatingIntentTag = (typeof DATING_INTENT_TAGS)[number];
 
+export const DATING_GENDERS = ["man", "woman", "non_binary"] as const;
+export type DatingGender = (typeof DATING_GENDERS)[number];
+
+export const DATING_GENDER_LABELS: Record<DatingGender, string> = {
+  man: "Man",
+  woman: "Woman",
+  non_binary: "Non-binary",
+};
+
+export const DATING_INTERESTED_IN_LABELS: Record<DatingGender, string> = {
+  man: "Men",
+  woman: "Women",
+  non_binary: "Non-binary",
+};
+
+export const DATING_GENDER_SETUP_CODE = "GENDER_SETUP_REQUIRED";
+export const DATING_GENDER_SETUP_MESSAGE =
+  "Choose your gender and who you are interested in before browsing or liking Dating profiles.";
+
 export const DATING_PHOTO_GUIDELINES =
   "Upload up to 6 photos. JPEG, PNG, or WebP, each under 4.5 MB.";
 
@@ -53,6 +72,76 @@ export const DATING_CHAT_MEMBERSHIP_NOTE =
 
 export function isDatingIntentTag(value: string): value is DatingIntentTag {
   return (DATING_INTENT_TAGS as readonly string[]).includes(value);
+}
+
+export function isDatingGender(value: unknown): value is DatingGender {
+  return typeof value === "string" && (DATING_GENDERS as readonly string[]).includes(value);
+}
+
+export function parseDatingGender(value: unknown): DatingGender | null {
+  const raw = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (raw === "nonbinary") return "non_binary";
+  if (raw === "men" || raw === "male" || raw === "males") return "man";
+  if (raw === "women" || raw === "female" || raw === "females") return "woman";
+  return isDatingGender(raw) ? raw : null;
+}
+
+export function parseDatingInterestedIn(value: unknown): DatingGender[] {
+  const items = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? (() => {
+          const trimmed = value.trim();
+          if (!trimmed) return [];
+          if (trimmed.startsWith("[")) {
+            try {
+              const parsed = JSON.parse(trimmed);
+              return Array.isArray(parsed) ? parsed : [];
+            } catch {
+              return trimmed.split(",");
+            }
+          }
+          return trimmed.split(",");
+        })()
+      : [];
+  const unique: DatingGender[] = [];
+  for (const item of items) {
+    const gender = parseDatingGender(item);
+    if (gender && !unique.includes(gender)) unique.push(gender);
+  }
+  return unique;
+}
+
+export function datingGenderSetupComplete(
+  gender: unknown,
+  interestedIn: unknown,
+): boolean {
+  return Boolean(parseDatingGender(gender) && parseDatingInterestedIn(interestedIn).length);
+}
+
+export function datingProfilesMutuallyCompatible(
+  viewer: { gender?: unknown; interestedIn?: unknown },
+  candidate: { gender?: unknown; interestedIn?: unknown },
+): boolean {
+  const viewerGender = parseDatingGender(viewer.gender);
+  const candidateGender = parseDatingGender(candidate.gender);
+  const viewerPrefs = parseDatingInterestedIn(viewer.interestedIn);
+  const candidatePrefs = parseDatingInterestedIn(candidate.interestedIn);
+  if (!viewerGender || !candidateGender || !viewerPrefs.length || !candidatePrefs.length) return false;
+  return viewerPrefs.includes(candidateGender) && candidatePrefs.includes(viewerGender);
+}
+
+export function suggestDatingInterestedIn(lookingFor: string | null | undefined): DatingGender[] {
+  const text = String(lookingFor || "").toLowerCase();
+  if (!text.trim()) return [];
+  if (/\b(everyone|anybody|anyone|all genders|any gender)\b/.test(text)) {
+    return [...DATING_GENDERS];
+  }
+  const suggested: DatingGender[] = [];
+  if (/\b(women|woman|female|females)\b/.test(text)) suggested.push("woman");
+  if (/\b(men|man|male|males)\b/.test(text)) suggested.push("man");
+  if (/\bnon[\s-]?binary\b/.test(text)) suggested.push("non_binary");
+  return suggested;
 }
 
 export function datingActivityLabel(lastActiveAt: string | Date | null | undefined, now = Date.now()) {
@@ -98,6 +187,9 @@ export type DatingProfileDto = {
   interests: string[];
   intentTags: string[];
   lookingFor: string;
+  gender: DatingGender | "";
+  interestedIn: DatingGender[];
+  needsGenderSetup: boolean;
   promptQuestion: string;
   promptAnswer: string;
   country: string;

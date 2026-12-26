@@ -34,6 +34,7 @@ npx wrangler d1 migrations apply bunny-db --remote
 - `migrations/0009_dating_age_gate.sql` — Date of Birth and 18+ verification timestamps for Dating
 - `migrations/0010_ops_escalations.sql` — Bunny Desk owner escalation tickets for Support, HR, Management, and Operations
 - `migrations/0011_geolocation_distance.sql` — optional latitude/longitude for closest-first Jobs, Marketplace, and Dating discovery
+- `migrations/0012_dating_gender_preferences.sql` — structured Dating gender and interested-in preferences for two-way matching
 
 ## 3. Worker API (`bunny-api`)
 

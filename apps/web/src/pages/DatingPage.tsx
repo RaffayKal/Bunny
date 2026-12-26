@@ -2,12 +2,18 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   DATING_AGE_RESTRICTED_MESSAGE,
+  DATING_GENDERS,
+  DATING_GENDER_LABELS,
   DATING_INTENT_TAGS,
+  DATING_INTERESTED_IN_LABELS,
   DATING_INTRO_NOTE_MAX,
   DATING_PHOTO_GUIDELINES,
   DATING_PHOTO_LIMIT,
   datingContactInfoError,
+  datingGenderSetupComplete,
   prohibitedServicesError,
+  suggestDatingInterestedIn,
+  type DatingGender,
   type DatingProfileDto,
 } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
@@ -82,11 +88,14 @@ export function DatingPage() {
   const [busyAction, setBusyAction] = useState(false);
   const [verifyPromptDismissed, setVerifyPromptDismissed] = useState(() => sessionStorage.getItem("bunny_dating_verify_prompt") === "1");
   const [loading, setLoading] = useState(true);
+  const [needsGenderSetup, setNeedsGenderSetup] = useState(false);
   const [form, setForm] = useState({
     bio: "",
     interests: "",
     intentTags: [] as string[],
     lookingFor: "",
+    gender: "" as DatingGender | "",
+    interestedIn: [] as DatingGender[],
     promptQuestion: "A perfect Sunday looks like",
     promptAnswer: "",
     country: user?.country || "US",
@@ -129,13 +138,14 @@ export function DatingPage() {
     if (nextFilters.verified) params.set("verified", "true");
     if (nextFilters.activeRecently) params.set("activeRecently", "true");
     appendGeoParams(params, { latitude, longitude, radiusMiles });
-    const data = await api<{ profiles: DatingProfileDto[] }>(`/api/dating?${params.toString()}`);
+    const data = await api<{ profiles: DatingProfileDto[]; needsGenderSetup?: boolean }>(`/api/dating?${params.toString()}`);
     setProfiles(data.profiles);
+    setNeedsGenderSetup(Boolean(data.needsGenderSetup));
     setDeckIndex(0);
     setExpanded(false);
     if (user) {
       const [mineData, likesData, matchData] = await Promise.all([
-        api<{ profile: DatingProfileDto | null }>("/api/dating/me"),
+        api<{ profile: DatingProfileDto | null; needsGenderSetup?: boolean }>("/api/dating/me"),
         api<{ profiles: DatingProfileDto[] }>("/api/dating/likes"),
         api<{ profiles: DatingProfileDto[] }>("/api/dating/matches"),
       ]);
@@ -143,14 +153,21 @@ export function DatingPage() {
       setLikes(likesData.profiles);
       setMatches(matchData.profiles);
       setProfileLoaded(true);
+      const setupNeeded = Boolean(mineData.needsGenderSetup || mineData.profile?.needsGenderSetup || data.needsGenderSetup);
+      setNeedsGenderSetup(setupNeeded);
       const chatData = await api<{ chats: Array<{ otherUser: { userId: string }; lastMessage: { sender: { id: string } } | null }> }>("/api/dating/chats").catch(() => ({ chats: [] }));
       setChatMeta(Object.fromEntries(chatData.chats.map((chat) => [chat.otherUser.userId, { lastSenderId: chat.lastMessage?.sender.id, hasMessages: Boolean(chat.lastMessage) }])));
       if (mineData.profile) {
+        const suggested = mineData.profile.interestedIn.length
+          ? mineData.profile.interestedIn
+          : suggestDatingInterestedIn(mineData.profile.lookingFor);
         setForm({
           bio: mineData.profile.bio,
           interests: mineData.profile.interests.join(", "),
           intentTags: mineData.profile.intentTags,
           lookingFor: mineData.profile.lookingFor,
+          gender: mineData.profile.gender || "",
+          interestedIn: suggested,
           promptQuestion: mineData.profile.promptQuestion || "A perfect Sunday looks like",
           promptAnswer: mineData.profile.promptAnswer,
           country: mineData.profile.country,
@@ -159,6 +176,10 @@ export function DatingPage() {
           latitude: null,
           longitude: null,
         });
+        if (setupNeeded) {
+          setEditing(true);
+          setBuilderStep(0);
+        }
       }
     } else {
       setMine(null);
@@ -255,6 +276,11 @@ export function DatingPage() {
       || prohibitedServicesError(form.bio, form.interests, form.lookingFor, form.promptQuestion, form.promptAnswer);
     if (blocked) {
       showError(blocked);
+      return;
+    }
+    if (!datingGenderSetupComplete(form.gender, form.interestedIn)) {
+      showError("Choose “I am a” and at least one “Interested in” option before saving.");
+      setBuilderStep(0);
       return;
     }
     setError("");
@@ -429,6 +455,15 @@ export function DatingPage() {
     }));
   }
 
+  function toggleInterestedIn(gender: DatingGender) {
+    setForm((currentForm) => ({
+      ...currentForm,
+      interestedIn: currentForm.interestedIn.includes(gender)
+        ? currentForm.interestedIn.filter((item) => item !== gender)
+        : [...currentForm.interestedIn, gender],
+    }));
+  }
+
   if (authLoading || !ageStatus) {
     return <div className="skeleton" style={{ minHeight: 280 }} />;
   }
@@ -536,6 +571,19 @@ export function DatingPage() {
         <div className="dating-verify-status">
           <span className="badge verified">Verified</span>
           <span className="muted">Your Dating profile shows the gold Verified crest.</span>
+        </div>
+      ) : null}
+      {profileLoaded && user && mine && needsGenderSetup ? (
+        <div className="card dating-gender-setup" role="status">
+          <p className="badge gold">Finish your Dating profile</p>
+          <h2>Confirm your gender and who you want to meet</h2>
+          <p className="muted">
+            Dating now matches both ways. Choose “I am a” and “Interested in” so we only show people who are also interested in you.
+            {mine.lookingFor ? ` Your previous Looking for note was “${mine.lookingFor}”. Please confirm the matching preferences below.` : ""}
+          </p>
+          <button className="btn" type="button" onClick={() => { setEditing(true); setBuilderStep(0); }}>
+            Choose gender and preferences
+          </button>
         </div>
       ) : null}
       {filtersOpen ? (
@@ -664,6 +712,45 @@ export function DatingPage() {
                   ))}
                 </div>
               </fieldset>
+              <fieldset className="field">
+                <legend>I am a</legend>
+                <div className="marketplace-pills" role="radiogroup" aria-label="I am a">
+                  {DATING_GENDERS.map((gender) => (
+                    <button
+                      key={gender}
+                      type="button"
+                      className={form.gender === gender ? "active" : ""}
+                      aria-pressed={form.gender === gender}
+                      onClick={() => setForm({ ...form, gender })}
+                    >
+                      {DATING_GENDER_LABELS[gender]}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="field">
+                <legend>Interested in</legend>
+                <div className="marketplace-pills" aria-label="Interested in">
+                  {DATING_GENDERS.map((gender) => (
+                    <button
+                      key={gender}
+                      type="button"
+                      className={form.interestedIn.includes(gender) ? "active" : ""}
+                      aria-pressed={form.interestedIn.includes(gender)}
+                      onClick={() => toggleInterestedIn(gender)}
+                    >
+                      {DATING_INTERESTED_IN_LABELS[gender]}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={form.interestedIn.length === DATING_GENDERS.length ? "active" : ""}
+                    onClick={() => setForm({ ...form, interestedIn: [...DATING_GENDERS] })}
+                  >
+                    Everyone
+                  </button>
+                </div>
+              </fieldset>
               <label className="field">Looking for<input value={form.lookingFor} onChange={(e) => setForm({ ...form, lookingFor: e.target.value })} /></label>
               <div className="filters">
                 <div className="field">
@@ -774,7 +861,11 @@ export function DatingPage() {
 
       {loading ? <div className="skeleton" style={{ minHeight: 280 }} /> : null}
 
-      {tab === "discover" && !loading && (
+      {tab === "discover" && !loading && needsGenderSetup ? (
+        <p className="muted">Discover stays hidden until you confirm your gender and who you are interested in.</p>
+      ) : null}
+
+      {tab === "discover" && !loading && !needsGenderSetup && (
         <>
           {view === "deck" && current && (
             <div className="dating-deck">
