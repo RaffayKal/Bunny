@@ -29,7 +29,7 @@ export function appendGeoParams(
   if (geo.latitude != null && geo.longitude != null) {
     params.set("lat", String(geo.latitude));
     params.set("lng", String(geo.longitude));
+    if (geo.radiusMiles) params.set("radiusMiles", String(geo.radiusMiles));
   }
-  if (geo.radiusMiles) params.set("radiusMiles", String(geo.radiusMiles));
   return params;
 }

@@ -21,7 +21,7 @@ import { listCustomServices } from "../lib/helpers.js";
 import { toSessionUser } from "../lib/users.js";
 import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 import { sortJobsByBudget } from "../lib/budgetSort.js";
-import { applyDistance, parseOptionalGeoInput, parseViewerGeo, pointFromRecord } from "../lib/geo.js";
+import { applyDistance, parseOptionalGeoInput, parseViewerGeo, pointFromRecord, storedCoordinates } from "../lib/geo.js";
 
 export const customRequestsRouter = Router();
 
@@ -245,7 +245,13 @@ customRequestsRouter.post(
     assertNoContactInfo(body.title, body.description, body.neighborhood);
     assertNoProhibitedServices(body.title, body.description, body.neighborhood);
     const liveCategory = await normalizeCategory(body.category);
-    const geo = parseOptionalGeoInput(body.latitude, body.longitude);
+    const geo = storedCoordinates({
+      ...parseOptionalGeoInput(body.latitude, body.longitude),
+      postalCode: body.postalCode.trim(),
+      city: body.city.trim(),
+      country: body.country.toUpperCase(),
+      county: body.county?.trim() || "",
+    });
     const job = await prisma.job.create({
       data: {
         posterId: user.id,
@@ -320,9 +326,15 @@ customRequestsRouter.patch(
         county: body.county?.trim(),
         neighborhood: body.neighborhood?.trim(),
         postalCode: body.postalCode?.trim(),
-        ...(body.latitude !== undefined || body.longitude !== undefined
-          ? parseOptionalGeoInput(body.latitude, body.longitude)
-          : {}),
+        ...storedCoordinates({
+          ...(body.latitude !== undefined || body.longitude !== undefined
+            ? parseOptionalGeoInput(body.latitude, body.longitude)
+            : { latitude: job.latitude, longitude: job.longitude }),
+          postalCode: body.postalCode?.trim() || job.postalCode,
+          city: body.city?.trim() || job.city,
+          country,
+          county: body.county?.trim() || job.county,
+        }),
         preferredDate: body.preferredDate,
         preferredTime: body.preferredTime,
         budgetType: body.budgetType,

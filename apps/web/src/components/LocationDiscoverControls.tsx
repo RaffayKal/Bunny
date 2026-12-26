@@ -8,6 +8,7 @@ export function LocationDiscoverControls({ compact = false }: { compact?: boolea
     locating,
     locationError,
     radiusMiles,
+    radiusNotice,
     setRadiusMiles,
     locationEnabled,
   } = useRoyalLocation();
@@ -19,22 +20,21 @@ export function LocationDiscoverControls({ compact = false }: { compact?: boolea
         compact={compact}
         onToggle={() => void toggleLocation()}
       />
-      {locationEnabled ? (
-        <label className="field location-radius">
-          <span className="sr-only">Distance</span>
-          <select
-            aria-label="Distance"
-            value={radiusMiles || ""}
-            onChange={(event) => setRadiusMiles(event.target.value ? Number(event.target.value) : null)}
-          >
-            <option value="">Any distance</option>
-            {DISTANCE_RADIUS_MILES.map((miles) => (
-              <option key={miles} value={miles}>{miles} mi</option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+      <label className="field location-radius">
+        <span className="sr-only">Distance</span>
+        <select
+          aria-label="Distance"
+          value={radiusMiles || ""}
+          onChange={(event) => setRadiusMiles(event.target.value ? Number(event.target.value) : null)}
+        >
+          <option value="">Any distance</option>
+          {DISTANCE_RADIUS_MILES.map((miles) => (
+            <option key={miles} value={miles}>{miles} mi</option>
+          ))}
+        </select>
+      </label>
       {locationEnabled ? <span className="muted">Showing closest first</span> : null}
+      {radiusNotice ? <span className="muted location-radius-notice">{radiusNotice}</span> : null}
       {locationError ? <span className="muted">{locationError}. You can still pick a country or city.</span> : null}
     </div>
   );

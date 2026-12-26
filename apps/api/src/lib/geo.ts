@@ -6,6 +6,7 @@ import {
   sortByClosest,
   type GeoPoint,
 } from "@bunny/shared";
+import { coordinatesForPlace, resolvePlacePoint, type PlaceRecord } from "./geocode.js";
 import { HttpError } from "./http.js";
 
 export type ViewerGeo = {
@@ -34,7 +35,12 @@ export function parseViewerGeo(query: Record<string, unknown>): ViewerGeo {
   if (query.radiusMiles != null && query.radiusMiles !== "" && radiusMiles == null) {
     throw new HttpError(400, "radiusMiles must be a positive number");
   }
-  if (latMissing && lngMissing) return { point: null, radiusMiles };
+  if (latMissing && lngMissing) {
+    if (radiusMiles) {
+      throw new HttpError(400, "Turn on Use my location to filter by distance");
+    }
+    return { point: null, radiusMiles: null };
+  }
   const point = parseGeoPoint(latRaw, lngRaw);
   if (!point) {
     throw new HttpError(400, "lat must be between -90 and 90 and lng must be between -180 and 180");
@@ -42,8 +48,12 @@ export function parseViewerGeo(query: Record<string, unknown>): ViewerGeo {
   return { point, radiusMiles };
 }
 
-export function pointFromRecord(record: { latitude?: number | null; longitude?: number | null } | null | undefined) {
-  return parseGeoPoint(record?.latitude, record?.longitude);
+export function pointFromRecord(record: PlaceRecord | null | undefined) {
+  return resolvePlacePoint(record);
+}
+
+export function storedCoordinates(place: PlaceRecord) {
+  return coordinatesForPlace(place);
 }
 
 export function applyDistance<T>(

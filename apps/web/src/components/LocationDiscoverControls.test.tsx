@@ -31,7 +31,7 @@ describe("use my location toggle", () => {
     Object.defineProperty(globalThis, "sessionStorage", { value: memoryStorage(), configurable: true });
   });
 
-  it("renders an accessible off switch and hides the radius filter until location is on", () => {
+  it("renders an accessible off switch and every radius option", () => {
     const html = render(createElement(LocationDiscoverControls));
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="false"');
@@ -39,7 +39,12 @@ describe("use my location toggle", () => {
     expect(html).toContain("Use my location");
     expect(html).toContain("Location off");
     expect(html).toContain(">OFF<");
-    expect(html).not.toContain("Any distance");
+    expect(html).toContain("Any distance");
+    expect(html).toContain(">5 mi<");
+    expect(html).toContain(">10 mi<");
+    expect(html).toContain(">25 mi<");
+    expect(html).toContain(">50 mi<");
+    expect(html).toContain(">100 mi<");
     expect(html).not.toContain("Showing closest first");
   });
 

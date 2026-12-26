@@ -14,7 +14,7 @@ import { prisma } from "../db.js";
 import { assertNoMarketplaceContent } from "./contactFilter.js";
 import { assertNoMarketplaceProhibitedItems } from "./marketplacePolicy.js";
 import { HttpError } from "./http.js";
-import { parseOptionalGeoInput } from "./geo.js";
+import { parseOptionalGeoInput, storedCoordinates } from "./geo.js";
 import { storePhotoObject, readStoredPhoto, deleteStoredPhoto } from "./storage.js";
 import { isMembershipActive } from "./users.js";
 
@@ -146,7 +146,13 @@ export function parseListingInput(body: Record<string, unknown>, { partial = fal
     city,
     negotiable,
     priceCents: Number.isFinite(priceCents) ? priceCents : 0,
-    ...parseOptionalGeoInput(latitude, longitude),
+    ...storedCoordinates({
+      ...parseOptionalGeoInput(latitude, longitude),
+      city,
+      country: country || "US",
+      state,
+      county,
+    }),
   };
 }
 

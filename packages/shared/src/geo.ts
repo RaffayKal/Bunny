@@ -1,4 +1,4 @@
-export const DISTANCE_RADIUS_MILES = [10, 25, 50, 100] as const;
+export const DISTANCE_RADIUS_MILES = [5, 10, 25, 50, 100] as const;
 export type DistanceRadiusMiles = (typeof DISTANCE_RADIUS_MILES)[number];
 
 export type GeoPoint = {
