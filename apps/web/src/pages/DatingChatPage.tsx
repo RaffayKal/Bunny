@@ -7,6 +7,7 @@ import { withReturnTo } from "../lib/drafts";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { DatingPhotoCarousel } from "../components/DatingPhotoCarousel";
 import { RoyalMember } from "../components/RoyalChrome";
+import { useLiveReload } from "../lib/liveSync";
 
 export function DatingChatPage() {
   const { userId } = useParams();
@@ -36,6 +37,11 @@ export function DatingChatPage() {
     }
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load this private chat"));
   }, [loading, user?.id, userId]);
+
+  useLiveReload(() => {
+    if (loading || !user) return;
+    void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load this private chat"));
+  });
 
   async function send(e: FormEvent) {
     e.preventDefault();

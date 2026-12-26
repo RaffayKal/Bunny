@@ -47,10 +47,14 @@ export function Layout() {
     };
     refresh();
     window.addEventListener("bunny-meta", refresh);
+    window.addEventListener("bunny-data", refresh);
     window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       window.removeEventListener("bunny-meta", refresh);
+      window.removeEventListener("bunny-data", refresh);
       window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, [location.pathname]);
 

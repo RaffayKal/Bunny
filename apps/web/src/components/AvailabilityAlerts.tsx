@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { withReturnTo } from "../lib/drafts";
+import { useLiveReload } from "../lib/liveSync";
 import { IconBell } from "./RoyalIcons";
 
 export type AvailabilityNotice = {
@@ -63,6 +64,14 @@ export function useAvailabilityAlerts() {
       setError(err instanceof Error ? err.message : "Could not load notifications");
     });
   }, [user?.id, user?.membershipActive, user?.notifyInApp]);
+
+  useLiveReload(() => {
+    void refresh().catch((err) => {
+      setCount(0);
+      setItems([]);
+      setError(err instanceof Error ? err.message : "Could not load notifications");
+    });
+  });
 
   return { count, items, error, refresh, dismiss, dismissAll };
 }

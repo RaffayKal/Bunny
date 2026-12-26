@@ -22,6 +22,7 @@ import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../compon
 import { RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
 import { contactInfoError } from "@bunny/shared";
+import { useLiveReload } from "../lib/liveSync";
 
 type DisputeInfo = {
   id: string;
@@ -97,6 +98,17 @@ export function JobDetailPage() {
       setError(err instanceof Error ? err.message : "Could not load this booking");
     });
   }, [id, user?.id]);
+
+  useLiveReload(() => {
+    void load().catch((err) => {
+      if (!user) {
+        setJob(null);
+        setError("Sign in to view this booking");
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Could not load this booking");
+    });
+  });
 
   if (!job) {
     return (

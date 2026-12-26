@@ -23,6 +23,7 @@ import { HelperBadges } from "../components/HelperBadges";
 import { ProtectedPaymentStrip } from "../components/ProtectedPaymentStrip";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
+import { useLiveReload } from "../lib/liveSync";
 
 type BookingDraft = {
   description: string;
@@ -139,6 +140,23 @@ export function HelperPage() {
       .then((data) => setFavorited(data.favorites.some((item) => item.id === id)))
       .catch(() => setFavorited(false));
   }, [user?.id, id]);
+
+  useLiveReload(() => {
+    if (!id) return;
+    api<{ helper: HelperListing; reviews: ReviewDto[] }>(`/api/helpers/${id}`)
+      .then((data) => {
+        setHelper(data.helper);
+        setReviews(data.reviews);
+      })
+      .catch((err) => {
+        setHelper(null);
+        setError(err instanceof Error ? err.message : "Could not load this helper");
+      });
+    if (!user) return;
+    api<{ favorites: HelperListing[] }>("/api/favorites")
+      .then((data) => setFavorited(data.favorites.some((item) => item.id === id)))
+      .catch(() => setFavorited(false));
+  });
 
   const service = useMemo(() => {
     if (!helper) return undefined;

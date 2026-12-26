@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { formatMoney, localeForCountry, locationLabel, type CustomServiceListing, type JobSummary } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { RoyalPageCrest } from "../components/RoyalChrome";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function CustomRequestsPage() {
   const { user } = useAuth();
@@ -19,8 +20,10 @@ export function CustomRequestsPage() {
   const [sort, setSort] = useState("newest");
   const [error, setError] = useState("");
   const openRequests = requests.filter((request) => request.poster.id !== user?.id);
+  const loadSeqRef = useRef(0);
 
   async function load(nextQ = q, nextCountry = country, nextCity = city) {
+    const seq = ++loadSeqRef.current;
     const query = new URLSearchParams();
     if (nextQ) query.set("q", nextQ);
     if (nextCountry) query.set("country", nextCountry);
@@ -28,13 +31,16 @@ export function CustomRequestsPage() {
     if (sort) query.set("sort", sort);
     if (mode === "offer") {
       const data = await api<{ offers: CustomServiceListing[] }>(`/api/custom-requests/help-offers?${query.toString()}`);
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
       setHelpOffers(data.offers);
       return;
     }
     const data = await api<{ requests: JobSummary[] }>(`/api/custom-requests?${query.toString()}`);
+    if (!isCurrentLoad(loadSeqRef, seq)) return;
     setRequests(data.requests);
     if (user) {
       const mineData = await api<{ requests: JobSummary[] }>("/api/custom-requests/mine");
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
       setMine(mineData.requests);
     } else {
       setMine([]);
@@ -43,7 +49,11 @@ export function CustomRequestsPage() {
 
   useEffect(() => {
     void load().catch((err) => setError(err.message));
-  }, [user?.id, mode]);
+  }, [user?.id, mode, q, country, city, sort]);
+
+  useLiveReload(() => {
+    void load().catch((err) => setError(err.message));
+  });
 
   return (
     <div className="stack">

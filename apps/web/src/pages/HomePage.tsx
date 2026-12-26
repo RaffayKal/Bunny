@@ -24,6 +24,7 @@ import { HomeCrests, HomeHeroActions, HomeHeroIntro, HomeProtectStrip } from "..
 import { usePlatformControls } from "../lib/platformControls";
 import { DistancePill } from "../components/DistancePill";
 import { appendGeoParams } from "../lib/geo";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 type CategoryCacheEntry = {
   categories: CategorySummary[];
@@ -41,6 +42,10 @@ type NearbyCard =
   | { kind: "dating"; id: string; profile: DatingProfileDto };
 
 const categoryCache = new Map<string, CategoryCacheEntry>();
+
+export function clearHomeCategoryCache() {
+  categoryCache.clear();
+}
 
 function categoryCacheKey(q: string, country: string, city: string) {
   return `${q}\0${country}\0${city}`;
@@ -123,12 +128,13 @@ export function HomePage() {
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
-  const requestIdRef = useRef(0);
+  const loadSeqRef = useRef(0);
+  const nearbySeqRef = useRef(0);
   const resultsRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   async function load(nextQ = q, nextCountry = country, nextCity = city) {
-    const requestId = ++requestIdRef.current;
+    const requestId = ++loadSeqRef.current;
     const key = categoryCacheKey(nextQ, nextCountry, nextCity);
     const cachedEntry = categoryCache.get(key) || null;
     if (cachedEntry) {
@@ -146,7 +152,7 @@ export function HomePage() {
       const nextCategories = paidJobCategories(Array.isArray(data.categories) ? data.categories : []);
       const nextCustomServices = Array.isArray(data.customServices) ? data.customServices : [];
       categoryCache.set(key, { categories: nextCategories, customServices: nextCustomServices });
-      if (requestId !== requestIdRef.current) return;
+      if (!isCurrentLoad(loadSeqRef, requestId)) return;
       setCategories(nextCategories);
       setCustomServices(nextCustomServices);
       setError("");
@@ -160,7 +166,7 @@ export function HomePage() {
         const data = await api<{ categories: CategorySummary[]; customServices: CustomServiceListing[] }>(`/api/categories?${nextParams.toString()}`);
         apply(data);
       } catch (retryError) {
-        if (requestId !== requestIdRef.current) return;
+        if (!isCurrentLoad(loadSeqRef, requestId)) return;
         if (!cachedEntry) {
           setCategories([]);
           setCustomServices([]);
@@ -168,7 +174,7 @@ export function HomePage() {
         setError(retryError instanceof Error ? retryError.message : firstError instanceof Error ? firstError.message : "Could not load categories");
       }
     } finally {
-      if (requestId === requestIdRef.current) setLoading(false);
+      if (isCurrentLoad(loadSeqRef, requestId)) setLoading(false);
     }
   }
 
@@ -186,6 +192,7 @@ export function HomePage() {
   }
 
   async function loadNearby(nextCountry = country, nextCity = city) {
+    const seq = ++nearbySeqRef.current;
     setNearbyLoading(true);
     const nextParams = searchParams("", nextCountry, nextCity, { latitude, longitude, radiusMiles });
     const qs = nextParams.toString();
@@ -194,6 +201,7 @@ export function HomePage() {
       api<{ listings: MarketplaceListingDto[] }>(`/api/marketplace/listings?${qs}`),
       user && datingEnabled ? api<{ profiles: DatingProfileDto[] }>(`/api/dating?${qs}`) : Promise.resolve({ profiles: [] as DatingProfileDto[] }),
     ]);
+    if (!isCurrentLoad(nearbySeqRef, seq)) return;
     setNearbyJobs(board.status === "fulfilled" && Array.isArray(board.value.jobs) ? board.value.jobs : []);
     setNearbyListings(market.status === "fulfilled" && Array.isArray(market.value.listings) ? market.value.listings : []);
     setNearbyDating(dating.status === "fulfilled" && Array.isArray(dating.value.profiles) ? dating.value.profiles : []);
@@ -203,13 +211,19 @@ export function HomePage() {
   useEffect(() => {
     void load(q, country, city);
     return () => {
-      requestIdRef.current += 1;
+      loadSeqRef.current += 1;
     };
   }, [q, country, city, latitude, longitude, radiusMiles]);
 
   useEffect(() => {
     void loadNearby(country, city);
   }, [country, city, latitude, longitude, radiusMiles, user?.id, datingEnabled]);
+
+  useLiveReload(() => {
+    clearHomeCategoryCache();
+    void load(q, country, city);
+    void loadNearby(country, city);
+  });
 
   useEffect(() => {
     if (params.get("search") === "1") {
@@ -225,7 +239,9 @@ export function HomePage() {
     setError("");
     try {
       await load(q, country, city);
+      const seq = loadSeqRef.current;
       const extras = await loadSearchExtras(q, country, city);
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
       setJobs(extras.jobs);
       setListings(extras.listings);
     } catch (err) {

@@ -1,3 +1,5 @@
+import { notifyLiveData } from "./liveSync";
+
 const WORKER_API_URL = "https://api.playbunny.app";
 
 function resolveApiBase() {
@@ -38,6 +40,10 @@ export function setToken(token: string | null) {
 
 const getCache = new Map<string, unknown>();
 
+export function clearGetCache() {
+  getCache.clear();
+}
+
 function cacheKey(path: string, options: RequestInit) {
   const method = (options.method || "GET").toUpperCase();
   if (method !== "GET") return "";
@@ -66,5 +72,6 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     throw new ApiError(res.status, data.error || "Request failed", data.code);
   }
   if (key) getCache.set(key, data);
+  if (method !== "GET") notifyLiveData();
   return data as T;
 }

@@ -1,25 +1,42 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatMarketplacePrice, marketplaceListedRecently, type MarketplaceListingDto } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function MarketplaceSavedPage() {
   const { user } = useAuth();
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const loadSeqRef = useRef(0);
 
-  useEffect(() => {
+  async function load() {
     if (!user) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError("");
-    void api<{ listings: MarketplaceListingDto[] }>("/api/marketplace/saved")
-      .then((data) => setListings(data.listings))
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load saved items"))
-      .finally(() => setLoading(false));
+    try {
+      const data = await api<{ listings: MarketplaceListingDto[] }>("/api/marketplace/saved");
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
+      setListings(data.listings);
+    } catch (err) {
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
+      setError(err instanceof Error ? err.message : "Could not load saved items");
+    } finally {
+      if (isCurrentLoad(loadSeqRef, seq)) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
   }, [user?.id]);
+
+  useLiveReload(() => {
+    void load();
+  });
 
   if (!user) {
     return (

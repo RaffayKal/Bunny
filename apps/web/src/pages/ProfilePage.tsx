@@ -13,6 +13,7 @@ import { LocationDiscoverControls } from "../components/LocationDiscoverControls
 import { RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
 import { clearDraft, consumeReturnTo, loadDraft, readReturnTo } from "../lib/drafts";
+import { useLiveReload } from "../lib/liveSync";
 
 export function ProfilePage() {
   const { user, loading, setUser } = useAuth();
@@ -105,6 +106,11 @@ export function ProfilePage() {
     if (!user) return;
     void refreshVerificationStatus();
   }, [user?.id, user?.verifiedBadge]);
+
+  useLiveReload(() => {
+    if (!user) return;
+    void refreshVerificationStatus();
+  });
 
   useEffect(() => {
     const applyDraft = () => {
@@ -223,37 +229,48 @@ export function ProfilePage() {
     }
   }
 
-  async function saveServices(e: FormEvent) {
-    e.preventDefault();
-    const blocked = contactInfoError(form.serviceExperience, ...Object.values(selected).map((service) => service.experience))
-      || prohibitedServicesError(form.serviceExperience, ...Object.values(selected).map((service) => service.experience));
+  async function persistServices(
+    nextSelected = selected,
+    nextOffer = offerServices,
+    extras: { availableToday?: boolean; bringsOwnTools?: boolean; hasTruckVan?: boolean } = {},
+    message = "Services saved",
+  ) {
+    const blocked = contactInfoError(form.serviceExperience, ...Object.values(nextSelected).map((service) => service.experience))
+      || prohibitedServicesError(form.serviceExperience, ...Object.values(nextSelected).map((service) => service.experience));
     if (blocked) {
       setError(blocked);
-      return;
+      return false;
     }
     setError("");
     try {
-      const services = Object.entries(selected).map(([category, service]) => ({ category, ...service }));
-      const offering = offerServices && (services.length > 0 || customServices.length > 0);
+      const services = Object.entries(nextSelected).map(([category, service]) => ({ category, ...service }));
+      const offering = nextOffer && (services.length > 0 || customServices.length > 0);
       const data = await api<{ user: SessionUser }>("/api/users/me/services", {
         method: "PATCH",
         body: JSON.stringify({
           offerServices: offering,
           availability: form.availability,
           serviceExperience: form.serviceExperience,
-          availableToday,
-          bringsOwnTools,
-          hasTruckVan,
+          availableToday: extras.availableToday ?? availableToday,
+          bringsOwnTools: extras.bringsOwnTools ?? bringsOwnTools,
+          hasTruckVan: extras.hasTruckVan ?? hasTruckVan,
           services,
         }),
       });
       setUser(data.user);
       setOfferServices(Boolean(data.user.offerServices));
       setCustomServices((data.user.services || []).filter((service) => service.isCustom));
-      setSaved("Services saved");
+      setSaved(message);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save services");
+      return false;
     }
+  }
+
+  async function saveServices(e: FormEvent) {
+    e.preventDefault();
+    await persistServices();
   }
 
   async function saveCustomService(e: FormEvent) {
@@ -397,13 +414,34 @@ export function ProfilePage() {
         {error && <div className="error">{error}</div>}
         {!user.membershipActive && <p className="notice">Listing services is free. An active membership is required to send offers or accept bookings.</p>}
         <label className="row">
-          <input type="checkbox" checked={offerServices} onChange={(e) => setOfferServices(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={offerServices}
+            onChange={(e) => {
+              const next = e.target.checked;
+              const previous = offerServices;
+              setOfferServices(next);
+              void api<{ user: SessionUser }>("/api/users/me/settings", {
+                method: "PATCH",
+                body: JSON.stringify({ offerServices: next }),
+              })
+                .then((data) => {
+                  setUser(data.user);
+                  setOfferServices(Boolean(data.user.offerServices));
+                  setSaved(next ? "Offer Services is on." : "Offer Services is off.");
+                })
+                .catch((err) => {
+                  setOfferServices(previous);
+                  setError(err instanceof Error ? err.message : "Could not update Offer Services");
+                });
+            }}
+          />
           Offer Services
         </label>
         <label className="field">Availability<input value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })} placeholder="Weekends and evenings" /></label>
-        <label className="row"><input type="checkbox" checked={availableToday} onChange={(e) => setAvailableToday(e.target.checked)} /> Available Today</label>
-        <label className="row"><input type="checkbox" checked={bringsOwnTools} onChange={(e) => setBringsOwnTools(e.target.checked)} /> Brings own tools</label>
-        <label className="row"><input type="checkbox" checked={hasTruckVan} onChange={(e) => setHasTruckVan(e.target.checked)} /> Has truck/van</label>
+        <label className="row"><input type="checkbox" checked={availableToday} onChange={(e) => { const next = e.target.checked; setAvailableToday(next); void persistServices(selected, offerServices, { availableToday: next }, "Availability updated"); }} /> Available Today</label>
+        <label className="row"><input type="checkbox" checked={bringsOwnTools} onChange={(e) => { const next = e.target.checked; setBringsOwnTools(next); void persistServices(selected, offerServices, { bringsOwnTools: next }, "Tools preference updated"); }} /> Brings own tools</label>
+        <label className="row"><input type="checkbox" checked={hasTruckVan} onChange={(e) => { const next = e.target.checked; setHasTruckVan(next); void persistServices(selected, offerServices, { hasTruckVan: next }, "Vehicle preference updated"); }} /> Has truck/van</label>
         {user.offerServices && (
           <p className="muted">{user.reliabilityPercent}% reliable · {user.completedJobsCount} completed jobs{user.topBunny ? " · Top Bunny" : ""}</p>
         )}
@@ -421,14 +459,20 @@ export function ProfilePage() {
                       checked={Boolean(current)}
                       onChange={(e) => {
                         const next = { ...selected };
+                        let nextOffer = offerServices;
                         if (e.target.checked) {
                           next[category.name] = { rateType: "hourly", rateAmount: 30, experience: "" };
+                          nextOffer = true;
                           setOfferServices(true);
                         } else {
                           delete next[category.name];
-                          if (Object.keys(next).length === 0 && customServices.length === 0) setOfferServices(false);
+                          if (Object.keys(next).length === 0 && customServices.length === 0) {
+                            nextOffer = false;
+                            setOfferServices(false);
+                          }
                         }
                         setSelected(next);
+                        void persistServices(next, nextOffer, {}, e.target.checked ? "Service added" : "Service removed");
                       }}
                     />
                     {category.icon} {category.name}

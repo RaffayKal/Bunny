@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { setDocumentTitle } from "../lib/documentTitle";
 import { CUSTOM_CATEGORY_NAME, formatMoney, localeForCountry, locationLabel, type CategorySummary, type CustomServiceListing, type HelperListing } from "@bunny/shared";
@@ -9,6 +9,7 @@ import { LocationDiscoverControls } from "../components/LocationDiscoverControls
 import { DistancePill } from "../components/DistancePill";
 import { useRoyalLocation } from "../lib/location";
 import { appendGeoParams } from "../lib/geo";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function CategoryPage() {
   const { slug } = useParams();
@@ -23,6 +24,7 @@ export function CategoryPage() {
   const [bringsOwnTools, setBringsOwnTools] = useState(params.get("bringsOwnTools") === "true");
   const [hasTruckVan, setHasTruckVan] = useState(params.get("hasTruckVan") === "true");
   const { latitude, longitude, radiusMiles } = useRoyalLocation();
+  const loadSeqRef = useRef(0);
 
   async function load(
     nextCountry = country,
@@ -32,6 +34,7 @@ export function CategoryPage() {
     nextTruck = hasTruckVan,
   ) {
     if (!slug) return;
+    const seq = ++loadSeqRef.current;
     const query = new URLSearchParams({ category: slug });
     if (nextCountry) query.set("country", nextCountry);
     if (nextCity) query.set("city", nextCity);
@@ -41,6 +44,7 @@ export function CategoryPage() {
     appendGeoParams(query, { latitude, longitude, radiusMiles });
     try {
       const data = await api<{ helpers: HelperListing[]; customServices: CustomServiceListing[]; category: CategorySummary | null }>(`/api/helpers?${query.toString()}`);
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
       setMissing(false);
       setCategory(data.category);
       setHelpers(
@@ -50,6 +54,7 @@ export function CategoryPage() {
       );
       setCustomServices(data.customServices || []);
     } catch {
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
       setMissing(true);
       setCategory(null);
       setHelpers([]);
@@ -59,7 +64,11 @@ export function CategoryPage() {
 
   useEffect(() => {
     void load();
-  }, [slug, latitude, longitude, radiusMiles]);
+  }, [slug, country, city, availableToday, bringsOwnTools, hasTruckVan, latitude, longitude, radiusMiles]);
+
+  useLiveReload(() => {
+    void load();
+  });
 
   useEffect(() => {
     setDocumentTitle(category?.name ? `${category.name} — Bunny` : "Category — Bunny");

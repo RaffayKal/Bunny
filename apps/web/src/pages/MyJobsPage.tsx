@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { JobSummary } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { JobCard } from "../components/JobCard";
 import { RoyalPageCrest } from "../components/RoyalChrome";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 type BookingTab = "posts" | "active" | "completed" | "canceled";
 
@@ -18,19 +19,33 @@ export function MyJobsPage() {
   const [tab, setTab] = useState<BookingTab>("active");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const loadSeqRef = useRef(0);
 
-  useEffect(() => {
+  async function load() {
     if (!user) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError("");
-    api<{ jobs: JobSummary[]; bookings?: JobSummary[]; openPosts?: JobSummary[] }>("/api/jobs/mine")
-      .then((data) => {
-        setOpenPosts(data.openPosts || data.jobs.filter((job) => job.isCustomRequest && job.status === "open" && job.poster.id === user.id));
-        setBookings(data.bookings || data.jobs.filter((job) => !(job.isCustomRequest && job.status === "open")));
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load your bookings"))
-      .finally(() => setLoading(false));
+    try {
+      const data = await api<{ jobs: JobSummary[]; bookings?: JobSummary[]; openPosts?: JobSummary[] }>("/api/jobs/mine");
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
+      setOpenPosts(data.openPosts || data.jobs.filter((job) => job.isCustomRequest && job.status === "open" && job.poster.id === user.id));
+      setBookings(data.bookings || data.jobs.filter((job) => !(job.isCustomRequest && job.status === "open")));
+    } catch (err) {
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
+      setError(err instanceof Error ? err.message : "Could not load your bookings");
+    } finally {
+      if (isCurrentLoad(loadSeqRef, seq)) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
   }, [user?.id]);
+
+  useLiveReload(() => {
+    void load();
+  });
 
   const active = useMemo(() => bookings.filter((job) => ACTIVE_STATUSES.has(job.status)), [bookings]);
   const completed = useMemo(() => bookings.filter((job) => job.status === "completed"), [bookings]);

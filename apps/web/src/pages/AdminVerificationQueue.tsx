@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { AuthImage, PhotoLightbox } from "../components/AuthImage";
 
@@ -72,11 +72,16 @@ export function AdminVerificationQueue({
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+  const [liveData, setLiveData] = useState(data);
+
+  useEffect(() => {
+    setLiveData(data);
+  }, [data]);
 
   const visible = useMemo(() => {
-    const items = data?.submissions || [];
+    const items = liveData?.submissions || [];
     return items.filter((item) => matchesVerificationFilter(item.status, filter));
-  }, [data, filter]);
+  }, [liveData, filter]);
 
   async function review(id: string, action: "approve" | "reject") {
     setError("");
@@ -90,6 +95,26 @@ export function AdminVerificationQueue({
         const next = { ...current };
         delete next[id];
         return next;
+      });
+      setLiveData((current) => {
+        if (!current) return current;
+        const nextStatus = action === "approve" ? "approved" : "rejected";
+        const submissions = current.submissions.map((item) => (
+          item.id === id
+            ? {
+                ...item,
+                status: nextStatus,
+                rejectionReason: action === "reject" ? reasons[id] || item.rejectionReason : null,
+                user: { ...item.user, verifiedBadge: action === "approve" },
+              }
+            : item
+        ));
+        return {
+          submissions,
+          pendingCount: submissions.filter((item) => item.status === "pending").length,
+          approvedCount: submissions.filter((item) => item.status === "approved").length,
+          rejectedCount: submissions.filter((item) => item.status === "rejected" || item.status === "revoked").length,
+        };
       });
       await onChanged();
     } catch (err) {
@@ -106,12 +131,12 @@ export function AdminVerificationQueue({
           <h2>Pending Verifications</h2>
           <p className="muted">Review each submitted selfie against the member’s profile photos before granting a Verified badge. You can reverse an approval or rejection later.</p>
         </div>
-        <span className="badge warn verification-pending-count">{data?.pendingCount || 0} waiting</span>
+        <span className="badge warn verification-pending-count">{liveData?.pendingCount || 0} waiting</span>
       </div>
       <div className="row verification-queue-filters">
         {(["pending", "approved", "rejected", "all"] as const).map((item) => (
           <button key={item} className={`btn ${filter === item ? "" : "secondary"}`} type="button" onClick={() => setFilter(item)}>
-            {item === "pending" ? `Pending (${data?.pendingCount || 0})` : item === "approved" ? `Approved (${data?.approvedCount || 0})` : item === "rejected" ? `Rejected (${data?.rejectedCount || 0})` : "All"}
+            {item === "pending" ? `Pending (${liveData?.pendingCount || 0})` : item === "approved" ? `Approved (${liveData?.approvedCount || 0})` : item === "rejected" ? `Rejected (${liveData?.rejectedCount || 0})` : "All"}
           </button>
         ))}
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, paidJobCategories, type CategorySummary, type JobSummary, type OfferedServiceListing } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
@@ -14,6 +14,7 @@ import { appendGeoParams } from "../lib/geo";
 import { DistancePill } from "../components/DistancePill";
 import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
 import { JobBoardServices } from "../components/JobBoardServices";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function JobBoardPage() {
   const { user } = useAuth();
@@ -38,6 +39,7 @@ export function JobBoardPage() {
   const [message, setMessage] = useState("");
   const [proposedAmount, setProposedAmount] = useState(0);
   const openJobs = jobs.filter((job) => job.poster.id !== user?.id);
+  const loadSeqRef = useRef(0);
 
   const countySuggestions = useMemo(() => {
     const needle = county.trim().toLowerCase();
@@ -46,6 +48,7 @@ export function JobBoardPage() {
   }, [counties, county]);
 
   async function load(nextCounty = county) {
+    const seq = ++loadSeqRef.current;
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (nextCounty) params.set("county", nextCounty);
@@ -55,6 +58,7 @@ export function JobBoardPage() {
     if (sort) params.set("sort", sort);
     appendGeoParams(params, { latitude, longitude, radiusMiles });
     const data = await api<{ jobs: JobSummary[]; counties: string[]; services?: OfferedServiceListing[] }>(`/api/jobs/board?${params.toString()}`);
+    if (!isCurrentLoad(loadSeqRef, seq)) return;
     setJobs(data.jobs);
     setServices(data.services || []);
     setCounties(data.counties || []);
@@ -67,19 +71,11 @@ export function JobBoardPage() {
 
   useEffect(() => {
     void load().catch((err) => setError(err.message));
-  }, [user?.id, sort, category, latitude, longitude, radiusMiles, location.key]);
+  }, [user?.id, user?.offerServices, user?.services, sort, category, q, county, country, city, latitude, longitude, radiusMiles, location.key]);
 
-  useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === "visible") void load().catch((err) => setError(err.message));
-    };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [user?.id, sort, category, latitude, longitude, radiusMiles, q, county, country, city]);
+  useLiveReload(() => {
+    void load().catch((err) => setError(err.message));
+  });
 
   function applyCounty(nextCounty: string) {
     setCounty(nextCounty);
@@ -160,7 +156,7 @@ export function JobBoardPage() {
       </form>
       <LocationDiscoverControls />
       <div className="marketplace-pills" aria-label="Job categories">
-        <button type="button" className={!category ? "active" : ""} onClick={() => { setCategory(""); void load().catch((err) => setError(err.message)); }}>All categories</button>
+        <button type="button" className={!category ? "active" : ""} onClick={() => setCategory("")}>All categories</button>
         {catalog.slice(0, 12).map((item) => (
           <button
             key={item.slug}
