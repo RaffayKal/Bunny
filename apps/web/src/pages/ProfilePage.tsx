@@ -72,6 +72,26 @@ export function ProfilePage() {
   const [backgroundError, setBackgroundError] = useState("");
   const [checkrEnabled, setCheckrEnabled] = useState(false);
   const [checkrReady, setCheckrReady] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState<{
+    verified: boolean;
+    status: "none" | "pending" | "approved" | "rejected";
+    submissionId: string | null;
+    rejectionReason: string | null;
+  } | null>(null);
+
+  async function refreshVerificationStatus() {
+    try {
+      const data = await api<{
+        verified: boolean;
+        status: "none" | "pending" | "approved" | "rejected";
+        submissionId: string | null;
+        rejectionReason: string | null;
+      }>("/api/verification/status");
+      setVerificationStatus(data);
+    } catch {
+      setVerificationStatus(null);
+    }
+  }
 
   useEffect(() => {
     void api<{ categories: CategorySummary[]; checkrEnabled?: boolean }>("/api/meta").then((data) => {
@@ -80,6 +100,11 @@ export function ProfilePage() {
       setCheckrReady(true);
     });
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void refreshVerificationStatus();
+  }, [user?.id, user?.verifiedBadge]);
 
   useEffect(() => {
     const applyDraft = () => {
@@ -519,19 +544,31 @@ export function ProfilePage() {
 
       <div className="card verification-card" id="verification">
         <h2>Identity verification</h2>
-        <p>Verify with a free, instant phone or email check plus a live selfie, or use Stripe Identity. A Verified badge appears on your profile after verification.</p>
+        <p>Submit a free selfie for admin review, or use Stripe Identity. A Verified badge appears on your profile only after an admin approves your photo, or after Stripe Identity completes.</p>
         {returnTo.startsWith("/") ? (
-          <p className="muted">After you verify, Bunny will return you to {returnTo === "/dating" ? "Dating" : "where you left off"}.</p>
+          <p className="muted">After you are verified, Bunny will return you to {returnTo === "/dating" ? "Dating" : "where you left off"}.</p>
         ) : null}
         {identitySaved && <div className="notice">{identitySaved}</div>}
         {identityError && <div className="error">{identityError}</div>}
-        {user.verifiedBadge ? (
+        {user.verifiedBadge || verificationStatus?.status === "approved" ? (
           <span className="badge verified">Verified</span>
+        ) : verificationStatus?.status === "pending" ? (
+          <div className="notice verification-pending">
+            <span className="badge warn">Pending admin review</span>
+            <p>Your verification photo was submitted and is pending admin review. A Verified badge appears only after an admin approves it.</p>
+          </div>
         ) : (
           <div className="identity-methods">
+            {verificationStatus?.status === "rejected" ? (
+              <div className="error">
+                Your verification photo was not approved.
+                {verificationStatus.rejectionReason ? ` Reason: ${verificationStatus.rejectionReason}.` : ""}
+                {" "}Submit a new photo to try again.
+              </div>
+            ) : null}
             <div className="identity-method">
-              <h3>Quick Selfie Verification (Free & Instant)</h3>
-              <p className="muted">Confirm an email or phone number, then take or upload a live selfie. No membership is required.</p>
+              <h3>{verificationStatus?.status === "rejected" ? "Submit a new verification photo" : "Submit verification photo"}</h3>
+              <p className="muted">Confirm an email or phone number, then take or upload a live selfie. An admin reviews the photo before a Verified badge is granted. No membership is required.</p>
               <div className="row">
                 <button
                   className={`btn ${contactMethod === "email" ? "" : "secondary"}`}
@@ -599,7 +636,7 @@ export function ProfilePage() {
                   }
                   setSelfieBusy(true);
                   try {
-                    const data = await api<{ verified: boolean; method: string; user: SessionUser }>("/api/verification/selfie", {
+                    const data = await api<{ verified: boolean; status: string; message?: string; user: SessionUser }>("/api/verification/selfie", {
                       method: "POST",
                       body: JSON.stringify({
                         contactMethod,
@@ -608,17 +645,17 @@ export function ProfilePage() {
                       }),
                     });
                     setUser(data.user);
-                    setIdentitySaved("Identity verified");
-                    const next = consumeReturnTo(location.search);
-                    if (next.startsWith("/")) navigate(next);
+                    await refreshVerificationStatus();
+                    setIdentitySaved(data.message || "Your verification photo was submitted and is pending admin review.");
+                    setSelfiePreview("");
                   } catch (err) {
-                    setIdentityError(err instanceof Error ? err.message : "Could not complete selfie verification");
+                    setIdentityError(err instanceof Error ? err.message : "Could not submit selfie verification");
                   } finally {
                     setSelfieBusy(false);
                   }
                 }}
               >
-                {selfieBusy ? "Verifying…" : "Verify identity now"}
+                {selfieBusy ? "Submitting…" : verificationStatus?.status === "rejected" ? "Submit a new verification photo" : "Submit verification photo"}
               </button>
             </div>
             <div className="identity-method">
@@ -669,6 +706,7 @@ export function ProfilePage() {
             try {
               const data = await api<{ user: SessionUser; verified?: boolean }>("/api/verification/stripe-identity/sync", { method: "POST" });
               setUser(data.user);
+              await refreshVerificationStatus();
               setIdentitySaved(data.user.verifiedBadge ? "Verification status refreshed" : "Verification is not complete yet");
             } catch (err) {
               setIdentityError(err instanceof Error ? err.message : "Could not refresh verification status");

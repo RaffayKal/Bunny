@@ -138,6 +138,7 @@ async function main() {
   await prisma.ownerPayout.deleteMany();
   await prisma.ownerBankAccount.deleteMany();
   await prisma.adminAuditLog.deleteMany();
+  await prisma.verificationSubmission.deleteMany();
   await prisma.user.deleteMany();
   await prisma.platformCategory.deleteMany();
   await prisma.appSetting.deleteMany();

@@ -6,6 +6,11 @@ import { startBackgroundCheck, syncBackgroundCheck } from "../lib/checkr.js";
 import { asyncHandler, HttpError } from "../lib/http.js";
 import { getStripe } from "../lib/stripe.js";
 import { toSessionUser } from "../lib/users.js";
+import {
+  applyStripeIdentityVerified,
+  getUserVerificationStatus,
+  submitSelfieForReview,
+} from "../lib/verificationReview.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 
 export const verificationRouter = Router();
@@ -62,8 +67,18 @@ function parseSelfieDataUrl(selfieDataUrl: string) {
   if (!looksLikeImage(buffer, `image/${mime}`)) {
     throw new HttpError(400, "Selfie must be a JPEG, PNG, or WebP image");
   }
-  return buffer;
+  return { buffer, mimeType: `image/${mime}` };
 }
+
+verificationRouter.get(
+  "/status",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const current = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    res.json(await getUserVerificationStatus(current));
+  }),
+);
 
 verificationRouter.post(
   "/stripe-identity",
@@ -113,11 +128,12 @@ verificationRouter.post(
       if (session.status !== "verified") {
         throw new HttpError(400, "Stripe Identity verification is not complete yet");
       }
-      const updated = await prisma.user.update({
-        where: { id: user.id },
-        data: { verifiedBadge: true },
+      const updated = await applyStripeIdentityVerified({
+        userId: user.id,
+        sessionId: user.stripeIdentitySessionId,
       });
-      res.json({ user: await toSessionUser(updated), verified: true });
+      const current = updated || (await prisma.user.findUniqueOrThrow({ where: { id: user.id } }));
+      res.json({ user: await toSessionUser(current), verified: current.verifiedBadge });
     } catch (err) {
       if (err instanceof HttpError) throw err;
       throw stripeIdentityUnavailable();
@@ -147,19 +163,20 @@ verificationRouter.post(
       throw new HttpError(400, "Enter a valid phone number with at least 7 digits");
     }
 
-    parseSelfieDataUrl(body.selfieDataUrl);
-
-    const updated = await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        verifiedBadge: true,
-        stripeIdentitySessionId: `selfie_verified_${user.id}`,
-      },
+    const selfie = parseSelfieDataUrl(body.selfieDataUrl);
+    const submission = await submitSelfieForReview({
+      user,
+      mimeType: selfie.mimeType,
+      buffer: selfie.buffer,
     });
+    const current = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     res.json({
-      verified: true,
+      verified: false,
+      status: "pending",
+      submissionId: submission.id,
+      message: "Your verification photo was submitted and is pending admin review.",
       method: "selfie",
-      user: await toSessionUser(updated),
+      user: await toSessionUser(current),
     });
   }),
 );

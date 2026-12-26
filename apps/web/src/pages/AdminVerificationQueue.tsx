@@ -1,0 +1,159 @@
+import { useMemo, useState } from "react";
+import { api } from "../lib/api";
+import { AuthImage, PhotoLightbox } from "../components/AuthImage";
+
+export type AdminVerificationSubmission = {
+  id: string;
+  userId: string;
+  selfieUrl: string;
+  status: "pending" | "approved" | "rejected" | string;
+  reviewedByUserId: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    city: string;
+    country: string;
+    verifiedBadge: boolean;
+  };
+  reviewedBy: { id: string; name: string; email: string } | null;
+  profilePhotos: Array<{ id: string; url: string; isPrimary: boolean }>;
+};
+
+export type AdminVerificationQueueData = {
+  submissions: AdminVerificationSubmission[];
+  pendingCount: number;
+  approvedCount: number;
+  rejectedCount: number;
+};
+
+export function AdminVerificationQueue({
+  data,
+  onChanged,
+  compact = false,
+}: {
+  data: AdminVerificationQueueData | null;
+  onChanged: () => Promise<void> | void;
+  compact?: boolean;
+}) {
+  const [filter, setFilter] = useState<"pending" | "approved" | "rejected" | "all">("pending");
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+
+  const visible = useMemo(() => {
+    const items = data?.submissions || [];
+    if (filter === "all") return items;
+    return items.filter((item) => item.status === filter);
+  }, [data, filter]);
+
+  async function review(id: string, action: "approve" | "reject") {
+    setError("");
+    setBusyId(id);
+    try {
+      await api(`/api/admin/verifications/${id}/${action}`, {
+        method: "POST",
+        body: JSON.stringify(action === "reject" ? { reason: reasons[id] || "" } : {}),
+      });
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update that verification");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  return (
+    <div className={`card verification-queue ${compact ? "compact" : ""}`}>
+      <div className="spread">
+        <div>
+          <h2>Pending Verifications</h2>
+          <p className="muted">Review each submitted selfie against the member’s profile photos before granting a Verified badge.</p>
+        </div>
+        <span className="badge warn verification-pending-count">{data?.pendingCount || 0} waiting</span>
+      </div>
+      <div className="row verification-queue-filters">
+        {(["pending", "approved", "rejected", "all"] as const).map((item) => (
+          <button key={item} className={`btn ${filter === item ? "" : "secondary"}`} type="button" onClick={() => setFilter(item)}>
+            {item === "pending" ? `Pending (${data?.pendingCount || 0})` : item === "approved" ? `Approved (${data?.approvedCount || 0})` : item === "rejected" ? `Rejected (${data?.rejectedCount || 0})` : "All"}
+          </button>
+        ))}
+      </div>
+      {error && <div className="error">{error}</div>}
+      {!visible.length ? <p className="muted">No {filter === "all" ? "" : `${filter} `}verification submissions.</p> : null}
+      <div className="verification-queue-list">
+        {visible.map((item) => (
+          <article key={item.id} className="verification-review-card">
+            <div className="verification-review-photos">
+              <figure>
+                <AuthImage
+                  src={item.selfieUrl}
+                  alt={`${item.user.name} verification selfie`}
+                  onClick={(src) => setLightbox({ src, alt: `${item.user.name} verification selfie` })}
+                />
+                <figcaption>Submitted selfie</figcaption>
+              </figure>
+              {item.profilePhotos.length ? (
+                item.profilePhotos.map((photo) => (
+                  <figure key={photo.id}>
+                    <AuthImage
+                      src={photo.url}
+                      alt={`${item.user.name} profile photo`}
+                      onClick={(src) => setLightbox({ src, alt: `${item.user.name} profile photo` })}
+                    />
+                    <figcaption>{photo.isPrimary ? "Primary profile photo" : "Profile photo"}</figcaption>
+                  </figure>
+                ))
+              ) : (
+                <p className="muted">No profile or Dating photos on file.</p>
+              )}
+            </div>
+            <div className="verification-review-meta">
+              <h3>{item.user.name}</h3>
+              <p>{item.user.email}</p>
+              <p className="muted">{item.user.city || "No city"}, {item.user.country}</p>
+              <p className="muted">Submitted {new Date(item.createdAt).toLocaleString()}</p>
+              <p>
+                Status: <strong>{item.status}</strong>
+                {item.user.verifiedBadge ? " · Verified badge on" : ""}
+              </p>
+              {item.reviewedAt ? (
+                <p className="muted">
+                  Reviewed {new Date(item.reviewedAt).toLocaleString()}
+                  {item.reviewedBy ? ` by ${item.reviewedBy.name}` : ""}
+                </p>
+              ) : null}
+              {item.rejectionReason ? <p className="error">Reason: {item.rejectionReason}</p> : null}
+              {item.status === "pending" ? (
+                <>
+                  <label className="field">
+                    Rejection reason (optional)
+                    <input
+                      value={reasons[item.id] || ""}
+                      onChange={(e) => setReasons((current) => ({ ...current, [item.id]: e.target.value }))}
+                      placeholder="Photo does not match profile"
+                    />
+                  </label>
+                  <div className="row">
+                    <button className="btn" type="button" disabled={busyId === item.id} onClick={() => void review(item.id, "approve")}>
+                      {busyId === item.id ? "Saving…" : "Approve"}
+                    </button>
+                    <button className="btn danger" type="button" disabled={busyId === item.id} onClick={() => void review(item.id, "reject")}>
+                      Reject
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </article>
+        ))}
+      </div>
+      {lightbox ? <PhotoLightbox src={lightbox.src} alt={lightbox.alt} onClose={() => setLightbox(null)} /> : null}
+    </div>
+  );
+}

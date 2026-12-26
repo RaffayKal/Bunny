@@ -53,6 +53,12 @@ import {
 } from "../lib/adminDeletion.js";
 import { registerAdminCommunityRoutes } from "./adminCommunity.js";
 import { listOpsEscalations, OPS_STATUSES, replyOpsEscalation, updateOpsEscalation } from "../lib/ops.js";
+import {
+  approveVerificationSubmission,
+  listAdminVerifications,
+  readVerificationSelfie,
+  rejectVerificationSubmission,
+} from "../lib/verificationReview.js";
 
 export const adminRouter = Router();
 
@@ -223,6 +229,7 @@ adminRouter.get(
       recentBookings,
       recentDisputes,
       community,
+      pendingVerifications,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.user.count({ where: { membershipStatus: "active" } }),
@@ -257,6 +264,7 @@ adminRouter.get(
       }),
       prisma.dispute.findMany({ include: { job: true, hirer: true }, orderBy: { createdAt: "desc" }, take: 8 }),
       communityOverviewCounts(),
+      prisma.verificationSubmission.count({ where: { status: "pending" } }),
     ]);
 
     const activity = [
@@ -311,6 +319,7 @@ adminRouter.get(
         openDisputes,
         dating: community.dating,
         marketplace: community.marketplace,
+        pendingVerifications,
         vault: await vaultSummary(),
       },
       activity,
@@ -1710,6 +1719,50 @@ adminRouter.post(
       params: body.params || {},
     });
     res.json({ ok: true, result });
+  }),
+);
+
+adminRouter.get(
+  "/verifications",
+  asyncHandler(async (req, res) => {
+    const status = typeof req.query.status === "string" ? req.query.status : "";
+    res.json(await listAdminVerifications(status || undefined));
+  }),
+);
+
+adminRouter.get(
+  "/verifications/:id/selfie",
+  asyncHandler(async (req, res) => {
+    const photo = await readVerificationSelfie(routeParam(req.params.id));
+    res.setHeader("Content-Type", photo.mimeType);
+    res.setHeader("Cache-Control", "private, max-age=60");
+    res.send(photo.buffer);
+  }),
+);
+
+adminRouter.post(
+  "/verifications/:id/approve",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    const submission = await approveVerificationSubmission({
+      submissionId: routeParam(req.params.id),
+      admin,
+    });
+    res.json({ submission });
+  }),
+);
+
+adminRouter.post(
+  "/verifications/:id/reject",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    const body = z.object({ reason: z.string().trim().max(500).optional() }).parse(req.body ?? {});
+    const submission = await rejectVerificationSubmission({
+      submissionId: routeParam(req.params.id),
+      admin,
+      reason: body.reason,
+    });
+    res.json({ submission });
   }),
 );
 

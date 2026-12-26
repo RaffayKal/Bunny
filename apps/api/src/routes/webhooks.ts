@@ -7,6 +7,7 @@ import { activatePaidMembership, checkoutSessionIsPaid, membershipExpiry, subscr
 import { applyStoreBillingEvent, assertStoreBillingWebhookAuth, parseStoreBillingEvent, parseWebhookBody } from "../lib/storeBilling.js";
 import { saveStripePaymentMethod } from "../lib/methods.js";
 import { getStripe } from "../lib/stripe.js";
+import { applyStripeIdentityVerified } from "../lib/verificationReview.js";
 
 export const webhooksRouter = Router();
 
@@ -153,6 +154,20 @@ webhooksRouter.post("/stripe", async (req: Request, res: Response) => {
         where: { stripeSubscriptionId: subscription.id },
         data: { membershipStatus: "canceled", stripeSubscriptionId: null },
       });
+    }
+
+    if (event.type === "identity.verification_session.verified") {
+      const session = event.data.object as {
+        id?: string;
+        metadata?: { userId?: string };
+        status?: string;
+      };
+      if (!session.status || session.status === "verified") {
+        await applyStripeIdentityVerified({
+          userId: session.metadata?.userId,
+          sessionId: session.id,
+        });
+      }
     }
 
     res.json({ received: true });

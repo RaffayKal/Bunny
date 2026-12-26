@@ -109,6 +109,25 @@ model User {
   marketplaceMessagesGot  MarketplaceMessage[] @relation("MarketplaceMessageRecipient")
   socialAccounts     SocialAccount[]
   opsEscalations     OpsEscalation[]
+  verificationSubmissions VerificationSubmission[] @relation("VerificationSubmitter")
+  verificationReviews     VerificationSubmission[] @relation("VerificationReviewer")
+}
+
+model VerificationSubmission {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation("VerificationSubmitter", fields: [userId], references: [id], onDelete: Cascade)
+  selfieUrl        String
+  status           String    @default("pending")
+  reviewedByUserId String?
+  reviewedBy       User?     @relation("VerificationReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedAt       DateTime?
+  rejectionReason  String    @default("")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }
 
 model OpsEscalation {

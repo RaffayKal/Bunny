@@ -61,10 +61,28 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
   const [stripeBusy, setStripeBusy] = useState(false);
   const [refreshingIdentity, setRefreshingIdentity] = useState(false);
   const [saved, setSaved] = useState("");
+  const [verificationStatus, setVerificationStatus] = useState<{
+    status: "none" | "pending" | "approved" | "rejected";
+    rejectionReason: string | null;
+  } | null>(null);
+
+  async function refreshVerificationStatus() {
+    try {
+      const data = await api<{ status: "none" | "pending" | "approved" | "rejected"; rejectionReason: string | null }>("/api/verification/status");
+      setVerificationStatus(data);
+    } catch {
+      setVerificationStatus(null);
+    }
+  }
 
   useEffect(() => {
     void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void refreshVerificationStatus();
+  }, [user?.id, user?.verifiedBadge]);
 
   useFocusEffect(
     useCallback(() => {
@@ -400,13 +418,23 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
         <Text style={ui.btnText}>{customId ? "Update custom service" : "Add custom service"}</Text>
       </Pressable>
       <Text style={ui.h2}>Identity verification</Text>
-      <Text style={ui.muted}>Verify with a free, instant phone or email check plus a live selfie, or use Stripe Identity. A Verified badge appears on your profile after verification.</Text>
+      <Text style={ui.muted}>Submit a free selfie for admin review, or use Stripe Identity. A Verified badge appears only after an admin approves your photo, or after Stripe Identity completes.</Text>
       {saved ? <Text style={ui.muted}>{saved}</Text> : null}
       {error ? <Text style={ui.error}>{error}</Text> : null}
-      {user.verifiedBadge ? <Text style={ui.badge}>Verified</Text> : (
+      {user.verifiedBadge || verificationStatus?.status === "approved" ? <Text style={ui.badge}>Verified</Text> : verificationStatus?.status === "pending" ? (
         <>
-          <Text style={ui.h2}>Quick Selfie Verification (Free & Instant)</Text>
-          <Text style={ui.muted}>Confirm an email or phone number, then take or upload a live selfie. No membership is required.</Text>
+          <Text style={ui.badge}>Pending admin review</Text>
+          <Text style={ui.muted}>Your verification photo was submitted and is pending admin review.</Text>
+        </>
+      ) : (
+        <>
+          {verificationStatus?.status === "rejected" ? (
+            <Text style={ui.error}>
+              Your verification photo was not approved.{verificationStatus.rejectionReason ? ` Reason: ${verificationStatus.rejectionReason}.` : ""} Submit a new photo to try again.
+            </Text>
+          ) : null}
+          <Text style={ui.h2}>{verificationStatus?.status === "rejected" ? "Submit a new verification photo" : "Submit verification photo"}</Text>
+          <Text style={ui.muted}>Confirm an email or phone number, then take or upload a live selfie. An admin reviews the photo before a Verified badge is granted. No membership is required.</Text>
           <View style={ui.row}>
             <Pressable
               style={contactMethod === "email" ? ui.btn : ui.btnSecondary}
@@ -493,7 +521,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
               }
               setSelfieBusy(true);
               try {
-                const data = await api<{ verified: boolean; method: string; user: SessionUser }>("/api/verification/selfie", {
+                const data = await api<{ verified: boolean; status: string; message?: string; user: SessionUser }>("/api/verification/selfie", {
                   method: "POST",
                   body: JSON.stringify({
                     contactMethod,
@@ -502,15 +530,17 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
                   }),
                 });
                 setUser(data.user);
-                setSaved("Identity verified");
+                await refreshVerificationStatus();
+                setSaved(data.message || "Your verification photo was submitted and is pending admin review.");
+                setSelfiePreview("");
               } catch (err) {
-                setError(err instanceof Error ? err.message : "Could not complete selfie verification");
+                setError(err instanceof Error ? err.message : "Could not submit selfie verification");
               } finally {
                 setSelfieBusy(false);
               }
             }}
           >
-            <Text style={ui.btnText}>{selfieBusy ? "Verifying…" : "Verify identity now"}</Text>
+            <Text style={ui.btnText}>{selfieBusy ? "Submitting…" : verificationStatus?.status === "rejected" ? "Submit a new verification photo" : "Submit verification photo"}</Text>
           </Pressable>
           <Text style={ui.h2}>Verify with Stripe Identity</Text>
           <Text style={ui.muted}>Use Stripe Identity as an alternative document check.</Text>
@@ -547,6 +577,7 @@ export function ProfileScreen({ navigation }: { navigation: any }) {
           try {
             const data = await api<{ user: SessionUser }>("/api/verification/stripe-identity/sync", { method: "POST" });
             setUser(data.user);
+            await refreshVerificationStatus();
             setSaved(data.user.verifiedBadge ? "Verification status refreshed" : "Verification is not complete yet");
           } catch (err) {
             setError(err instanceof Error ? err.message : "Could not refresh verification status");

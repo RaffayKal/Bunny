@@ -6,6 +6,7 @@ import { getStripe } from "./stripe.js";
 import { removeDatingData } from "./dating.js";
 import { removePhotoFile } from "./photos.js";
 import { deleteStoredPhoto } from "./storage.js";
+import { removeVerificationData } from "./verificationReview.js";
 import { writeSecurityAudit } from "./security.js";
 
 export const DELETED_EMAIL_DOMAIN = "deleted.bunny.invalid";
@@ -111,6 +112,7 @@ async function removeOpenListings(userId: string) {
   await prisma.notificationDismissal.deleteMany({ where: { userId } });
   await prisma.partnerInquiry.updateMany({ where: { userId }, data: { userId: null } });
   await prisma.opsEscalation.updateMany({ where: { userId }, data: { userId: null } });
+  await removeVerificationData(userId);
 }
 
 async function anonymizeUser(user: User) {
@@ -158,8 +160,10 @@ async function anonymizeUser(user: User) {
       stripeIdentitySessionId: null,
       emailVerified: false,
       emailVerifiedAt: null,
+      verifiedBadge: false,
     },
   });
+  await removeVerificationData(user.id);
 }
 
 export async function deleteUserAccount(user: User) {
@@ -292,6 +296,7 @@ export async function permanentlyDeleteUserAccount(user: User) {
   });
   await prisma.datingProfile.deleteMany({ where: { userId: user.id } });
   await prisma.opsEscalation.updateMany({ where: { userId: user.id }, data: { userId: null } });
+  await removeVerificationData(user.id);
 
   await prisma.user.delete({ where: { id: user.id } });
   return { mode: "deleted" as const };

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { apiUrl, getToken } from "../lib/api";
 
 export function AuthImage({
@@ -51,13 +52,14 @@ export function PhotoLightbox({
   alt: string;
   onClose: () => void;
 }) {
-  return (
+  return createPortal(
     <div className="lightbox" role="dialog" aria-modal="true" onClick={onClose}>
       <button className="lightbox-close" type="button" onClick={onClose}>
         Close
       </button>
       <img src={src} alt={alt} onClick={(event) => event.stopPropagation()} />
-    </div>
+    </div>,
+    document.body,
   );
 }
 

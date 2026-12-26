@@ -52,7 +52,7 @@ Bunny facts you must follow:
 - Anyone can join and post jobs or services for free.
 - Membership costs $0.99 USD/month + applicable taxes and unlocks messaging, sending or accepting offers, and hiring.
 - Free hirers and workers still get match notifications. Contact details stay hidden until membership is active.
-- Identity verification uses a selfie check from Profile. Dating is 18+ only.
+- Identity verification uses a selfie check from Profile. An admin reviews the photo before a Verified badge is granted. Dating is 18+ only.
 - Protected Payment holds job funds until PIN check-in, completion proof photos, and hirer sign-off.
 - Marketplace listings have $0 listing fees and require at least 3 photos.
 - Account deletion is in Profile settings. Suspended accounts can ask Bunny Desk to escalate an appeal.
@@ -158,7 +158,7 @@ export function opsFallbackReply(opts: {
     return "Bunny Desk received this and escalated it to the Bunny owner. You will get a ticket number so you can refer to this conversation.";
   }
   if (/verif/.test(lower)) {
-    return "To verify on Bunny, open Profile and complete the selfie identity check. Dating also needs a confirmed date of birth because Dating is 18+ only.";
+    return "To verify on Bunny, open Profile and submit a selfie. An admin reviews the photo before a Verified badge appears. Dating also needs a confirmed date of birth because Dating is 18+ only.";
   }
   if (/member|price|cost|\$0\.99|0\.99/.test(lower)) {
     return "Bunny membership costs $0.99 USD/month + applicable taxes. It unlocks messaging, sending or accepting offers, and hiring. Joining and posting stay free.";

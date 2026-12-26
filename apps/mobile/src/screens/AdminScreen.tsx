@@ -8,7 +8,7 @@ import { CountryPicker } from "./CountryPicker";
 import { ui } from "./ui";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "http://localhost:4000";
-const TABS = ["Overview", "Users", "Bookings", "Photos", "Disputes", "Moderation", "Settings", "Audit"] as const;
+const TABS = ["Overview", "Verifications", "Users", "Bookings", "Photos", "Disputes", "Moderation", "Settings", "Audit"] as const;
 
 function AuthPhoto({ photo }: { photo: JobPhotoDto }) {
   const [headers, setHeaders] = useState<Record<string, string>>({});
@@ -20,6 +20,22 @@ function AuthPhoto({ photo }: { photo: JobPhotoDto }) {
     }, []),
   );
   return <Image source={{ uri: `${API}${photo.url}`, headers }} style={{ width: "100%", height: 140, borderRadius: 12 }} />;
+}
+
+function AdminAuthPhoto({ url, onPress }: { url: string; onPress?: (headers: Record<string, string>) => void }) {
+  const [headers, setHeaders] = useState<Record<string, string>>({});
+  useFocusEffect(
+    useCallback(() => {
+      void getToken().then((token) => {
+        if (token) setHeaders({ Authorization: `Bearer ${token}` });
+      });
+    }, []),
+  );
+  return (
+    <Pressable onPress={() => onPress?.(headers)}>
+      <Image source={{ uri: `${API}${url}`, headers }} style={{ width: "100%", height: 220, borderRadius: 12, marginTop: 8 }} />
+    </Pressable>
+  );
 }
 
 export function AdminScreen() {
@@ -58,6 +74,10 @@ export function AdminScreen() {
   const [bankForm, setBankForm] = useState({ bankName: "", holderName: "", country: "US", currency: "USD", accountType: "checking", last4: "" });
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [error, setError] = useState("");
+  const [verifications, setVerifications] = useState<any[]>([]);
+  const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
+  const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
+  const [verificationLightbox, setVerificationLightbox] = useState<{ url: string; headers: Record<string, string> } | null>(null);
 
   function ownerRailLabel(rail: string) {
     if (rail === "ach") return "ACH";
@@ -71,7 +91,20 @@ export function AdminScreen() {
     if (!user?.isAdmin) return;
     setError("");
     try {
-      if (tab === "Overview") setOverview(await api("/api/admin/overview"));
+      if (tab === "Overview") {
+        const [overviewData, verificationData] = await Promise.all([
+          api<any>("/api/admin/overview"),
+          api<{ submissions: any[]; pendingCount: number }>("/api/admin/verifications"),
+        ]);
+        setOverview(overviewData);
+        setVerifications(verificationData.submissions);
+        setPendingVerificationCount(verificationData.pendingCount);
+      }
+      if (tab === "Verifications") {
+        const verificationData = await api<{ submissions: any[]; pendingCount: number }>("/api/admin/verifications");
+        setVerifications(verificationData.submissions);
+        setPendingVerificationCount(verificationData.pendingCount);
+      }
       if (tab === "Users") {
         const data = await api<{ users: any[] }>(`/api/admin/users?q=${encodeURIComponent(userQuery)}&pageSize=30`);
         setUsers(data.users);
@@ -140,7 +173,9 @@ export function AdminScreen() {
       <View style={ui.row}>
         {TABS.map((item) => (
           <Pressable key={item} style={tab === item ? ui.btn : ui.btnSecondary} onPress={() => setTab(item)}>
-            <Text style={tab === item ? ui.btnText : ui.btnSecondaryText}>{item}</Text>
+            <Text style={tab === item ? ui.btnText : ui.btnSecondaryText}>
+              {item}{item === "Verifications" && pendingVerificationCount ? ` (${pendingVerificationCount})` : ""}
+            </Text>
           </Pressable>
         ))}
       </View>
@@ -186,6 +221,7 @@ export function AdminScreen() {
           <View style={ui.card}><Text>Released to helpers: {formatMoney(overview.totals.releasedToHelpers, "USD", "en-US")}</Text></View>
           <View style={ui.card}><Text>Refunded: {formatMoney(overview.totals.refunded, "USD", "en-US")}</Text></View>
           <View style={ui.card}><Text>Open disputes: {overview.totals.openDisputes}</Text></View>
+          <View style={ui.card}><Text>Pending verifications: {overview.totals.pendingVerifications ?? pendingVerificationCount}</Text></View>
           <View style={ui.card}><Text>Held in Vault (Available): {formatMoney(overview.totals.vault?.heldInVault || 0, "USD", "en-US")}</Text></View>
           <View style={ui.card}><Text>Total Collected: {formatMoney(overview.totals.vault?.totalCollected || 0, "USD", "en-US")}</Text></View>
           <View style={ui.card}><Text>Total Withdrawn to Bank: {formatMoney(overview.totals.vault?.totalWithdrawnToBank || 0, "USD", "en-US")}</Text></View>
@@ -196,6 +232,36 @@ export function AdminScreen() {
             <View key={item.id} style={ui.card}>
               <Text>{item.title}</Text>
               <Text style={ui.muted}>{item.detail}</Text>
+            </View>
+          ))}
+        </>
+      ) : null}
+
+      {tab === "Verifications" || (tab === "Overview" && pendingVerificationCount > 0) ? (
+        <>
+          <Text style={ui.h2}>Pending Verifications {pendingVerificationCount ? `(${pendingVerificationCount})` : ""}</Text>
+          {verifications.filter((item) => tab === "Overview" ? item.status === "pending" : true).map((item) => (
+            <View key={item.id} style={ui.card}>
+              <Text style={ui.h2}>{item.user.name}</Text>
+              <Text>{item.user.email}</Text>
+              <Text style={ui.muted}>{item.user.city}, {item.user.country} · {item.status}</Text>
+              <Text style={ui.muted}>Submitted {new Date(item.createdAt).toLocaleString()}</Text>
+              <AdminAuthPhoto url={item.selfieUrl} onPress={(headers) => setVerificationLightbox({ url: item.selfieUrl, headers })} />
+              {(item.profilePhotos || []).map((photo: { id: string; url: string }) => (
+                <AdminAuthPhoto key={photo.id} url={photo.url} onPress={(headers) => setVerificationLightbox({ url: photo.url, headers })} />
+              ))}
+              {item.rejectionReason ? <Text style={ui.error}>Reason: {item.rejectionReason}</Text> : null}
+              {item.status === "pending" ? (
+                <>
+                  <TextInput style={ui.input} placeholder="Rejection reason (optional)" value={rejectReasons[item.id] || ""} onChangeText={(value) => setRejectReasons((current) => ({ ...current, [item.id]: value }))} />
+                  <Pressable style={ui.btn} onPress={async () => { await api(`/api/admin/verifications/${item.id}/approve`, { method: "POST", body: JSON.stringify({}) }); await load(); }}>
+                    <Text style={ui.btnText}>Approve</Text>
+                  </Pressable>
+                  <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/verifications/${item.id}/reject`, { method: "POST", body: JSON.stringify({ reason: rejectReasons[item.id] || "" }) }); await load(); }}>
+                    <Text style={ui.btnSecondaryText}>Reject</Text>
+                  </Pressable>
+                </>
+              ) : null}
             </View>
           ))}
         </>
@@ -633,6 +699,12 @@ export function AdminScreen() {
       <Modal visible={Boolean(lightbox)} transparent animationType="fade" onRequestClose={() => setLightbox(null)}>
         <Pressable style={{ flex: 1, backgroundColor: "rgba(24,24,27,0.86)", justifyContent: "center", padding: 16 }} onPress={() => setLightbox(null)}>
           {lightbox ? <AuthPhoto photo={lightbox} /> : null}
+          <Text style={{ color: "white", textAlign: "center", marginTop: 12 }}>Tap to close</Text>
+        </Pressable>
+      </Modal>
+      <Modal visible={Boolean(verificationLightbox)} transparent animationType="fade" onRequestClose={() => setVerificationLightbox(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(24,24,27,0.86)", justifyContent: "center", padding: 16 }} onPress={() => setVerificationLightbox(null)}>
+          {verificationLightbox ? <Image source={{ uri: `${API}${verificationLightbox.url}`, headers: verificationLightbox.headers }} style={{ width: "100%", height: 420, borderRadius: 12 }} resizeMode="contain" /> : null}
           <Text style={{ color: "white", textAlign: "center", marginTop: 12 }}>Tap to close</Text>
         </Pressable>
       </Modal>

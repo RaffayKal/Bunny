@@ -560,7 +560,7 @@ export function DatingPage() {
           <div>
             <p className="showcase-kicker">Stand out on Dating</p>
             <strong>Get Verified with a free Quick Selfie</strong>
-            <p className="muted">A gold Verified crest helps matches trust your profile. Verification is free and instant.</p>
+            <p className="muted">A gold Verified crest helps matches trust your profile. Submit a free selfie; an admin reviews it before the badge appears.</p>
           </div>
           <div className="row">
             <Link className="btn gold" to={verificationHref("/dating")}>Get Verified</Link>
