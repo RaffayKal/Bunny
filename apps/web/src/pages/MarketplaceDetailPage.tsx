@@ -13,7 +13,7 @@ import {
 } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalHeartSave, RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
 import { withReturnTo } from "../lib/drafts";
@@ -138,9 +138,17 @@ export function MarketplaceDetailPage() {
 
       <section className="marketplace-gallery card royal-hero-photo">
         {current ? (
-          <EditorialPhoto src={current.url} fallback={editorialForKind("listing", listing.category, listing.title)} alt={listing.title} />
+          <EditorialPhoto
+            src={current.url}
+            fallback={editorialForKind("listing", listing.category, listing.title)}
+            alt={listing.title}
+            fallbackAlt={editorialAltForKind("listing", listing.category, listing.title)}
+          />
         ) : (
-          <EditorialPhoto fallback={editorialForKind("listing", listing.category, listing.title)} alt={listing.title} />
+          <EditorialPhoto
+            fallback={editorialForKind("listing", listing.category, listing.title)}
+            alt={editorialAltForKind("listing", listing.category, listing.title)}
+          />
         )}
         <div className="marketplace-gallery-nav">
           <button type="button" className="btn secondary" onClick={() => setPhotoIndex((index) => (index - 1 + photos.length) % Math.max(photos.length, 1))}>Prev</button>
@@ -150,7 +158,12 @@ export function MarketplaceDetailPage() {
         <div className="marketplace-thumbs">
           {photos.map((photo, index) => (
             <button key={photo.id} type="button" className={index === photoIndex ? "active" : ""} onClick={() => setPhotoIndex(index)}>
-              <EditorialPhoto src={photo.url} fallback={editorialForKind("listing", listing.category, listing.title)} alt={`${listing.title} photo ${index + 1}`} />
+              <EditorialPhoto
+                src={photo.url}
+                fallback={editorialForKind("listing", listing.category, listing.title)}
+                alt={`${listing.title} photo ${index + 1}`}
+                fallbackAlt={editorialAltForKind("listing", listing.category, listing.title)}
+              />
             </button>
           ))}
         </div>

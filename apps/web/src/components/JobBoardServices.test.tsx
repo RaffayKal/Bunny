@@ -67,6 +67,9 @@ describe("Job Board offered services", () => {
     expect(html).toContain("United States");
     expect(html).toContain("/helpers/helper-1?service=svc-1&amp;category=handyman");
     expect(html).toContain("View helper");
+    expect(html).toContain("/editorial/handyman-repairs.jpg");
+    expect(html).not.toContain("/editorial/home-services.jpg");
+    expect(html).not.toContain("/editorial/care-lifestyle.jpg");
   });
 
   it("keeps helper services visible when there are no open jobs on the board", () => {
@@ -82,5 +85,7 @@ describe("Job Board offered services", () => {
     expect(html).toContain("Paid Helper");
     expect(html).toContain("Catonsville");
     expect(html).not.toContain("No helper services match those filters");
+    expect(html).toContain("/editorial/tutoring-homework.jpg");
+    expect(html).not.toContain("/editorial/care-lifestyle.jpg");
   });
 });

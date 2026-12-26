@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { formatMarketplacePrice, marketplaceListedRecently, type MarketplaceListingDto } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 
 export function MarketplaceSavedPage() {
   const { user } = useAuth();
@@ -43,6 +43,7 @@ export function MarketplaceSavedPage() {
                 src={listing.coverPhoto?.url}
                 fallback={editorialForKind("listing", listing.category, listing.title)}
                 alt={listing.title}
+                fallbackAlt={editorialAltForKind("listing", listing.category, listing.title)}
               />
               <span className="marketplace-price">{formatMarketplacePrice(listing.priceCents)}</span>
             </div>

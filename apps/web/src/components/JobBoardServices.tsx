@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { formatMoney, localeForCountry, locationLabel, type CategorySummary, type OfferedServiceListing } from "@bunny/shared";
 import { DistancePill } from "./DistancePill";
-import { EditorialPhoto, editorialForKind } from "./EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind } from "./EditorialPhoto";
 import { RoyalCorners, RoyalMember } from "./RoyalChrome";
 
 export function helperServiceHref(service: OfferedServiceListing, catalog: CategorySummary[]) {
@@ -31,7 +31,10 @@ export function JobBoardServices({
               return (
                 <article key={service.id} className="royal-listing">
                   <Link className="royal-listing-photo" to={helperHref}>
-                    <EditorialPhoto fallback={editorialForKind("job", `${service.category} ${service.categoryGroup}`, service.title)} alt={service.title} />
+                    <EditorialPhoto
+                      fallback={editorialForKind("job", service.category, service.title)}
+                      alt={editorialAltForKind("job", service.category, service.title)}
+                    />
                   </Link>
                   <div className="royal-listing-body">
                     <div>

@@ -11,7 +11,7 @@ import {
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
-import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalCorners, RoyalHeartSave, RoyalMember, RoyalPageCrest } from "../components/RoyalChrome";
 import { DistancePill } from "../components/DistancePill";
 import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
@@ -145,6 +145,7 @@ export function MarketplacePage() {
                 src={listing.coverPhoto?.url || listing.photos[0]?.url}
                 fallback={editorialForKind("listing", listing.category, listing.title)}
                 alt={listing.title}
+                fallbackAlt={editorialAltForKind("listing", listing.category, listing.title)}
               />
             </Link>
             <div className="royal-listing-body">
