@@ -1,27 +1,31 @@
 import { Router } from "express";
 import { z } from "zod";
-import { DATING_INTRO_NOTE_MAX, DATING_INTENT_TAGS } from "@bunny/shared";
+import { DATING_INTRO_NOTE_MAX, DATING_INTENT_TAGS, DATING_MAX_AGE, DATING_MIN_AGE } from "@bunny/shared";
 import { prisma } from "../db.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import {
   blockDatingProfile,
   deleteDatingPhoto,
+  deleteOwnDatingProfile,
   getDatingProfileByUserId,
   listDatingLikes,
   listDatingMatches,
   listDatingProfiles,
   recordDatingAction,
+  reorderDatingPhoto,
   reportDatingProfile,
   rewindLastDatingPass,
   saveDatingDataUrl,
   saveDatingPhoto,
   serializeDatingProfile,
   setPrimaryDatingPhoto,
+  unmatchDatingUsers,
   upsertDatingProfile,
 } from "../lib/dating.js";
+import { assertDatingAdult, datingAgeStatus, verifyDatingAge } from "../lib/datingAge.js";
 import { readStoredPhoto } from "../lib/storage.js";
 import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
-import { uploadRateLimit } from "../lib/rateLimit.js";
+import { datingActionRateLimit, messageRateLimit, reportRateLimit, uploadRateLimit } from "../lib/rateLimit.js";
 import { assertNoDatingContactInfo } from "../lib/contactFilter.js";
 import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
 import { getDatingChat, listDatingChats, sendDatingChatMessage } from "../lib/datingChat.js";
@@ -31,7 +35,8 @@ export const datingRouter = Router();
 
 const profileSchema = z.object({
   bio: z.string().max(800).optional(),
-  age: z.number().int().min(18).max(99),
+  age: z.number().int().optional(),
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   interests: z.union([z.array(z.string()), z.string()]).optional(),
   intentTags: z.union([z.array(z.enum(DATING_INTENT_TAGS)), z.string()]).optional(),
   lookingFor: z.string().max(240).optional(),
@@ -43,16 +48,96 @@ const profileSchema = z.object({
   active: z.boolean().optional(),
 });
 
+function parseOptionalInt(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? parsed : undefined;
+}
+
+function parseFlag(value: unknown) {
+  return value === "true" || value === "1" || value === true;
+}
+
+async function requireDatingAdult(req: AuthedRequest) {
+  const user = req.user;
+  if (!user) {
+    const { datingAgeRestrictedError } = await import("../lib/datingAge.js");
+    throw datingAgeRestrictedError();
+  }
+  const fresh = await prisma.user.findUnique({ where: { id: user.id } });
+  assertDatingAdult(fresh);
+  return fresh!;
+}
+
+datingRouter.get(
+  "/age-status",
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    if (!user) {
+      res.json({ verified: false, dateOfBirth: "", age: null, ageVerifiedAt: null, restricted: false, signedIn: false });
+      return;
+    }
+    const fresh = await prisma.user.findUnique({ where: { id: user.id } });
+    res.json({ ...datingAgeStatus(fresh), signedIn: true });
+  }),
+);
+
+datingRouter.post(
+  "/age-verify",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const body = z.object({
+      dateOfBirth: z.string(),
+      confirm18: z.boolean(),
+    }).parse(req.body ?? {});
+    const result = await verifyDatingAge(user, body.dateOfBirth, body.confirm18);
+    res.json({
+      verified: true,
+      age: result.age,
+      dateOfBirth: result.dateOfBirth,
+      ageVerifiedAt: result.ageVerifiedAt,
+    });
+  }),
+);
+
+datingRouter.use(
+  optionalAuth,
+  asyncHandler(async (req, _res, next) => {
+    await requireDatingAdult(req as AuthedRequest);
+    next();
+  }),
+);
+
+datingRouter.use((req, res, next) => {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+    datingActionRateLimit(req, res, next);
+    return;
+  }
+  next();
+});
+
 datingRouter.get(
   "/",
-  optionalAuth,
   asyncHandler(async (req, res) => {
     const country = typeof req.query.country === "string" ? req.query.country.toUpperCase() : "";
     const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
     const county = typeof req.query.county === "string" ? req.query.county.trim() : "";
+    const intent = typeof req.query.intent === "string" ? req.query.intent.trim() : "";
     const viewerId = (req as AuthedRequest).user?.id;
     res.json({
-      profiles: await listDatingProfiles({ viewerId, country, city, county }),
+      profiles: await listDatingProfiles({
+        viewerId,
+        country,
+        city,
+        county,
+        minAge: parseOptionalInt(req.query.minAge),
+        maxAge: parseOptionalInt(req.query.maxAge),
+        intent,
+        verified: parseFlag(req.query.verified),
+        activeRecently: parseFlag(req.query.activeRecently),
+      }),
     });
   }),
 );
@@ -74,12 +159,21 @@ datingRouter.put(
   "/me",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const user = (req as AuthedRequest).user;
+    const user = await requireDatingAdult(req as AuthedRequest);
     const body = profileSchema.parse(req.body);
     const interests = Array.isArray(body.interests) ? body.interests.join(" ") : body.interests;
     assertNoDatingContactInfo(user.name, user.bio, body.bio, interests, body.lookingFor, body.promptQuestion, body.promptAnswer);
     assertNoProhibitedServices(body.bio, interests, body.lookingFor, body.promptQuestion, body.promptAnswer);
     res.json({ profile: await upsertDatingProfile(user, body) });
+  }),
+);
+
+datingRouter.delete(
+  "/me",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    res.json(await deleteOwnDatingProfile(user.id));
   }),
 );
 
@@ -123,8 +217,12 @@ datingRouter.patch(
   requireAuth,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
-    const body = z.object({ isPrimary: z.boolean().optional() }).parse(req.body);
+    const body = z.object({
+      isPrimary: z.boolean().optional(),
+      direction: z.enum(["up", "down"]).optional(),
+    }).parse(req.body);
     if (body.isPrimary) await setPrimaryDatingPhoto(user.id, routeParam(req.params.id));
+    if (body.direction) await reorderDatingPhoto(user.id, routeParam(req.params.id), body.direction);
     const profile = await prisma.datingProfile.findUniqueOrThrow({
       where: { userId: user.id },
       include: { user: { select: { name: true, verifiedBadge: true, suspended: true } }, photos: true },
@@ -149,7 +247,6 @@ datingRouter.delete(
 
 datingRouter.get(
   "/photos/:id",
-  optionalAuth,
   asyncHandler(async (req, res) => {
     const photo = await prisma.datingPhoto.findUnique({
       where: { id: routeParam(req.params.id) },
@@ -162,7 +259,7 @@ datingRouter.get(
     }
     const buffer = await readStoredPhoto(photo.filePath);
     res.setHeader("Content-Type", photo.mimeType);
-    res.setHeader("Cache-Control", hidden ? "private, max-age=60" : "public, max-age=3600");
+    res.setHeader("Cache-Control", hidden ? "private, max-age=60" : "private, max-age=3600");
     res.send(buffer);
   }),
 );
@@ -182,6 +279,24 @@ datingRouter.get(
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     res.json({ profiles: await listDatingMatches(user.id) });
+  }),
+);
+
+datingRouter.post(
+  "/matches/:userId/unmatch",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    res.json(await unmatchDatingUsers(user.id, routeParam(req.params.userId)));
+  }),
+);
+
+datingRouter.delete(
+  "/matches/:userId",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    res.json(await unmatchDatingUsers(user.id, routeParam(req.params.userId)));
   }),
 );
 
@@ -206,6 +321,7 @@ datingRouter.get(
 datingRouter.post(
   "/chats/:userId/messages",
   requireAuth,
+  messageRateLimit,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const body = z.object({ body: z.string().min(1).max(2000) }).parse(req.body ?? {});
@@ -224,7 +340,6 @@ datingRouter.post(
 
 datingRouter.get(
   "/:userId",
-  optionalAuth,
   asyncHandler(async (req, res) => {
     const profile = await getDatingProfileByUserId(routeParam(req.params.userId), (req as AuthedRequest).user?.id);
     if (!profile) throw new HttpError(404, "Dating profile not found");
@@ -256,6 +371,7 @@ datingRouter.post(
 datingRouter.post(
   "/:userId/report",
   requireAuth,
+  reportRateLimit,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const body = z.object({

@@ -111,7 +111,13 @@ export function HomePage() {
           <p className="hero-free-posting" style={{ fontWeight: 700, fontSize: 18 }}>
             Join and post jobs, services, or a Dating profile for free. A Bunny membership ({priceMoWithTax}) unlocks messaging, sending or accepting offers, and hiring.
           </p>
-          <p className="hero-subhead">Local jobs, helpers, and Dating.</p>
+          <p className="hero-subhead">Bunny — Need someone?</p>
+          <div className="trust-pills">
+            <span className="badge trust">$0 lead fees</span>
+            <span className="badge trust">$0 hidden checkout fees</span>
+            <span className="badge trust">No spam calls</span>
+            <span className="badge trust">No minimum hours</span>
+          </div>
           <p>
             Book nearby help for everyday jobs, or meet local people on Dating.
             Compare rates in local currency and keep everything in-app.
@@ -130,35 +136,8 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="card">
-        <div className="spread">
-          <div>
-            <h2>Marketplace</h2>
-            <p className="muted">Buy and sell locally with photo listings. $0 listing fees, $0 seller commissions, and $0 paid boosts. Every item needs at least 3 photos.</p>
-          </div>
-          <div className="row">
-            <Link className="btn" to="/marketplace">Browse Marketplace</Link>
-            <Link className="btn secondary" to="/marketplace/sell">Sell an Item</Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="spread">
-          <div>
-            <h2>Custom job requests</h2>
-            <p className="muted">Need help that is not a listed category? Post a custom job, including a dating meetup, or browse open requests and send an offer.</p>
-          </div>
-          <div className="row">
-            <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
-            <Link className="btn secondary" to="/job-board">Job Board</Link>
-            <Link className="btn secondary" to="/custom-requests">Custom Requests</Link>
-          </div>
-        </div>
-      </section>
-
       <form
-        className="filters"
+        className="pill-search"
         onSubmit={(e) => {
           e.preventDefault();
           void load();
@@ -177,8 +156,35 @@ export function HomePage() {
           value={city}
           onChange={(e) => setCity(e.target.value)}
         />
-        <button className="btn" type="submit">Filter helpers</button>
+        <button className="pill-search-btn" type="submit" aria-label="Search">⌕</button>
       </form>
+
+      <section className="card featured">
+        <div className="spread">
+          <div>
+            <h2>Marketplace</h2>
+            <p className="muted">Buy and sell locally with photo listings. $0 listing fees, $0 seller commissions, and $0 paid boosts. Every item needs at least 3 photos.</p>
+          </div>
+          <div className="row">
+            <Link className="btn" to="/marketplace">Browse Marketplace</Link>
+            <Link className="btn secondary" to="/marketplace/sell">Sell an Item</Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="card featured">
+        <div className="spread">
+          <div>
+            <h2>Custom job requests</h2>
+            <p className="muted">Need help that is not a listed category? Post a custom job, including a dating meetup, or browse open requests and send an offer.</p>
+          </div>
+          <div className="row">
+            <Link className="btn" to="/custom-requests/new">Post Custom Job</Link>
+            <Link className="btn secondary" to="/job-board">Job Board</Link>
+            <Link className="btn secondary" to="/custom-requests">Custom Requests</Link>
+          </div>
+        </div>
+      </section>
 
       {(q || customServices.length > 0) && (
         <section className="category-group">
@@ -204,6 +210,17 @@ export function HomePage() {
         </section>
       )}
 
+      <div className="marketplace-pills" aria-label="Category shortcuts">
+        {categories.slice(0, 10).map((category) => (
+          <Link
+            key={category.slug}
+            className="btn secondary"
+            to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}`}
+          >
+            {category.icon} {category.name}
+          </Link>
+        ))}
+      </div>
       <div id="categories" />
       {loading && categories.length === 0 ? <p className="muted">Loading categories…</p> : null}
       {error && categories.length === 0 ? (

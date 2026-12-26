@@ -40,6 +40,8 @@ declare global {
     REDDIT_CLIENT_SECRET?: string;
     GITHUB_CLIENT_ID?: string;
     GITHUB_CLIENT_SECRET?: string;
+    DISCORD_CLIENT_ID?: string;
+    DISCORD_CLIENT_SECRET?: string;
     API_PUBLIC_URL?: string;
     WEB_PUBLIC_URL?: string;
     BUNNY_AI_PROJECT_TYPE?: string;
@@ -101,7 +103,15 @@ function allowedOrigins(env: Env) {
 
 function applyWorkerHeaders(request: Request, env: Env, response: Response) {
   const headers = new Headers(response.headers);
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(self)");
+  headers.set(
+    "Content-Security-Policy",
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.stripe.com https://checkout.stripe.com",
+  );
   const origin = request.headers.get("Origin");
   if (origin && allowedOrigins(env).has(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);

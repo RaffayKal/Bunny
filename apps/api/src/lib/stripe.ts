@@ -14,6 +14,15 @@ export function getStripe() {
   return client;
 }
 
+export function stripeTokens(stripe: Stripe) {
+  return (stripe as Stripe & {
+    tokens: {
+      create: (params: Record<string, unknown>) => Promise<{ id: string; card?: { brand?: string }; bank_account?: { bank_name?: string } }>;
+      retrieve: (id: string) => Promise<{ id: string; card?: { brand?: string }; bank_account?: { bank_name?: string } }>;
+    };
+  }).tokens;
+}
+
 export function setStripeForTests(next: Stripe | null | undefined) {
   testClient = next;
 }

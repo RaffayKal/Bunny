@@ -51,6 +51,7 @@ export function MarketplaceSellPage() {
   const [coverId, setCoverId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(0);
 
   const contactError = marketplaceContentError(title, description, sellerNote);
   const photoCount = photos.length;
@@ -152,11 +153,18 @@ export function MarketplaceSellPage() {
       <div className="spread">
         <div>
           <h1>Sell an Item</h1>
-          <p className="muted">Listing is free. Upload 3 to 8 real photos of the item before publishing.</p>
+          <p className="muted">$0 listing fees and $0 seller commissions. Upload 3 to 8 real photos of the item before publishing.</p>
         </div>
         <Link className="btn secondary" to="/marketplace">Back to Marketplace</Link>
       </div>
+      <div className="mode-switch" role="tablist" aria-label="Sell steps">
+        {["Photos", "Details", "Price", "Publish"].map((label, index) => (
+          <button key={label} type="button" className={step === index ? "active" : ""} onClick={() => setStep(index)}>{label}</button>
+        ))}
+      </div>
 
+      {step === 0 && (
+      <>
       <label className="marketplace-drop">
         <strong>{marketplacePhotoCounter(photoCount)}</strong>
         <span className="muted">Add clear photos of the actual item. Cover photo, reorder, and delete are available before you publish.</span>
@@ -185,12 +193,20 @@ export function MarketplaceSellPage() {
           </div>
         ))}
       </div>
+      </>
+      )}
 
+      {step === 1 && (
+      <>
       <div className="field"><label>Title</label><input value={title} onChange={(event) => setTitle(event.target.value)} required /></div>
       <div className="field"><label>Description</label><textarea value={description} onChange={(event) => setDescription(event.target.value)} required rows={5} /></div>
       <div className="field"><label>Seller note</label><input value={sellerNote} onChange={(event) => setSellerNote(event.target.value)} placeholder="Optional pickup notes" /></div>
       {contactError ? <div className="error">{contactError}</div> : null}
+      </>
+      )}
 
+      {step === 2 && (
+      <>
       <div className="marketplace-filters">
         <div className="field"><label>Price (USD)</label><input inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></div>
         <label className="row"><input type="checkbox" checked={negotiable} onChange={(event) => setNegotiable(event.target.checked)} /> Negotiable / OBO</label>
@@ -219,6 +235,21 @@ export function MarketplaceSellPage() {
         <div className="field"><label>State / region</label><input value={state} onChange={(event) => setState(event.target.value)} /></div>
         <div className="field"><label>County</label><input value={county} onChange={(event) => setCounty(event.target.value)} /></div>
         <div className="field"><label>City</label><input value={city} onChange={(event) => setCity(event.target.value)} required /></div>
+      </div>
+      </>
+      )}
+
+      {step === 3 && (
+        <div className="card featured">
+          <h2>Ready to publish</h2>
+          <p>{title || "Untitled listing"} · ${price || "0"} · {MARKETPLACE_CONDITION_LABELS[condition]}</p>
+          <p className="muted">{photoCount} photos · $0 listing fees · $0 seller commissions</p>
+        </div>
+      )}
+
+      <div className="row">
+        {step > 0 ? <button className="btn secondary" type="button" onClick={() => setStep((value) => value - 1)}>Back</button> : null}
+        {step < 3 ? <button className="btn secondary" type="button" onClick={() => setStep((value) => value + 1)}>Next</button> : null}
       </div>
 
       {error ? <div className="error">{error}</div> : null}

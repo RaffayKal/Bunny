@@ -29,6 +29,10 @@ async function signup(email: string, name: string, extra: Record<string, string>
     agreedToTerms: true,
   });
   expect(res.status).toBe(201);
+  await request(app)
+    .post("/api/dating/age-verify")
+    .set("Authorization", `Bearer ${res.body.token}`)
+    .send({ dateOfBirth: "1994-06-15", confirm18: true });
   return res.body as { token: string; user: { id: string } };
 }
 
@@ -1999,6 +2003,8 @@ describe("Bunny API", () => {
     const alex = await signup("dating-alex@example.com", "Alex Dating", { city: "Austin" });
     const riley = await signup("dating-riley@example.com", "Riley Dating", { city: "Austin" });
     const jordan = await signup("dating-jordan@example.com", "Jordan Dating", { city: "Dallas" });
+    await activate(alex.token);
+    await activate(riley.token);
 
     for (const person of [alex, riley, jordan]) {
       const saved = await request(app)
@@ -2050,6 +2056,7 @@ describe("Bunny API", () => {
     expect(afterLike.body.profiles.some((item: { userId: string }) => item.userId === riley.user.id)).toBe(false);
 
     const noProfile = await signup("dating-noprofile@example.com", "No Profile Liker");
+    await activate(noProfile.token);
     const bareLike = await request(app)
       .post(`/api/dating/${riley.user.id}/interested`)
       .set("Authorization", `Bearer ${noProfile.token}`)
@@ -2104,6 +2111,7 @@ describe("Bunny API", () => {
 
     const owner = await signup("dating-safe@example.com", "Safe Dater");
     const target = await signup("dating-target@example.com", "Target Dater");
+    await activate(owner.token);
     await request(app)
       .put("/api/dating/me")
       .set("Authorization", `Bearer ${target.token}`)
@@ -2265,5 +2273,164 @@ describe("Bunny API", () => {
       .send({ introNote: "Use my referral code BUNNY" });
     expect(blockedPromoNote.status).toBe(400);
     expect(blockedPromoNote.body.code).toBe("CONTACT_INFO_BLOCKED");
+  });
+
+  it("hard-blocks Dating without a verified adult date of birth and ignores client-supplied age", async () => {
+    const minor = await request(app).post("/api/auth/signup").send({
+      email: "dating-minor@example.com",
+      password: "password123",
+      name: "Minor Dating",
+      city: "Austin",
+      country: "US",
+      postalCode: "78704",
+      agreedToTerms: true,
+    });
+    expect(minor.status).toBe(201);
+    const blockedBrowse = await request(app).get("/api/dating").set("Authorization", `Bearer ${minor.body.token}`);
+    expect(blockedBrowse.status).toBe(403);
+    expect(blockedBrowse.body.code).toBe("AGE_RESTRICTED");
+    const underage = await request(app)
+      .post("/api/dating/age-verify")
+      .set("Authorization", `Bearer ${minor.body.token}`)
+      .send({ dateOfBirth: "2012-06-15", confirm18: true });
+    expect(underage.status).toBe(403);
+    expect(underage.body.code).toBe("AGE_RESTRICTED");
+    const adult = await signup("dating-adult-gate@example.com", "Adult Dating");
+    const spoof = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${adult.token}`)
+      .send({
+        bio: "Looking for coffee and easy conversation nearby.",
+        age: 16,
+        dateOfBirth: "1994-06-15",
+        country: "US",
+        city: "Austin",
+      });
+    expect(spoof.status).toBe(200);
+    expect(spoof.body.profile.age).toBeGreaterThanOrEqual(18);
+  });
+
+  it("requires membership to send Dating intro notes while keeping plain likes free", async () => {
+    const free = await signup("dating-free-note@example.com", "Free Note");
+    const target = await signup("dating-note-target@example.com", "Note Target");
+    for (const person of [free, target]) {
+      await request(app)
+        .put("/api/dating/me")
+        .set("Authorization", `Bearer ${person.token}`)
+        .send({
+          bio: "Looking for coffee and easy conversation nearby.",
+          country: "US",
+          city: "Austin",
+        });
+    }
+    const plain = await request(app)
+      .post(`/api/dating/${target.user.id}/interested`)
+      .set("Authorization", `Bearer ${free.token}`)
+      .send({});
+    expect(plain.status).toBe(200);
+    const noted = await request(app)
+      .post(`/api/dating/${target.user.id}/interested`)
+      .set("Authorization", `Bearer ${free.token}`)
+      .send({ introNote: "Coffee this weekend?" });
+    expect(noted.status).toBe(402);
+    expect(noted.body.code).toBe("MEMBERSHIP_REQUIRED");
+  });
+
+  it("sorts the job board, rejects unknown categories, and opens posted jobs without a 403", async () => {
+    const hirer = await signup("job-sort-hirer@example.com", "Sort Hirer");
+    const unknown = await request(app)
+      .post("/api/jobs")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Need a mystery helper",
+        description: "This category should be rejected by the API.",
+        category: "Not A Real Category",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 40,
+      });
+    expect(unknown.status).toBe(400);
+    const cheap = await request(app)
+      .post("/api/jobs")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Cheap moving help",
+        description: "Need help moving two boxes this afternoon.",
+        category: "Moving & Heavy Lifting",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 25,
+      });
+    const pricey = await request(app)
+      .post("/api/jobs")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Pricey moving help",
+        description: "Need help moving a sofa this weekend.",
+        category: "Moving & Heavy Lifting",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 180,
+      });
+    expect(cheap.status).toBe(201);
+    expect(pricey.status).toBe(201);
+    const high = await request(app).get("/api/jobs/board?sort=highest_budget&city=Austin");
+    expect(high.status).toBe(200);
+    const highIds = high.body.jobs.map((job: { id: string }) => job.id);
+    expect(highIds.indexOf(pricey.body.job.id)).toBeLessThan(highIds.indexOf(cheap.body.job.id));
+    const opened = await request(app).get(`/api/jobs/${cheap.body.job.id}`);
+    expect(opened.status).toBe(200);
+    expect(opened.body.redirectTo).toBe(`/custom-requests/${cheap.body.job.id}`);
+    const mine = await request(app).get("/api/jobs/mine").set("Authorization", `Bearer ${hirer.token}`);
+    expect(mine.body.openPosts.some((job: { id: string }) => job.id === cheap.body.job.id)).toBe(true);
+  });
+
+  it("saves full bank and card details without storing raw numbers", async () => {
+    const helper = await signup("wallet-full-details@example.com", "Wallet Full");
+    const card = await request(app)
+      .post("/api/payments/methods/card")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        cardholderName: "Wallet Full",
+        cardNumber: "4242424242424242",
+        expiry: "12/30",
+        cvc: "123",
+      });
+    expect(card.status).toBe(201);
+    expect(card.body.method.last4).toBe("4242");
+    expect(JSON.stringify(card.body)).not.toContain("4242424242424242");
+    const bank = await request(app)
+      .post("/api/payments/methods/bank")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        accountHolderName: "Wallet Full",
+        routingNumber: "110000000",
+        accountNumber: "000123456789",
+        confirmAccountNumber: "000123456789",
+        accountType: "checking",
+        country: "US",
+      });
+    expect(bank.status).toBe(201);
+    expect(bank.body.method.last4).toBe("6789");
+    expect(JSON.stringify(bank.body)).not.toContain("000123456789");
+    const payout = await request(app)
+      .post("/api/payments/payouts/bank")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        accountHolderName: "Wallet Full",
+        routingNumber: "110000000",
+        accountNumber: "000123456789",
+        confirmAccountNumber: "000123456789",
+        accountType: "savings",
+        country: "US",
+      });
+    expect(payout.status).toBe(200);
+    expect(payout.body.user.payoutLast4).toBe("6789");
   });
 });

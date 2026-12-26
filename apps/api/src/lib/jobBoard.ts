@@ -8,13 +8,21 @@ const jobInclude = {
   _count: { select: { offers: { where: { status: "pending" } } } },
 } as const;
 
+export type JobBoardSort = "newest" | "highest_budget" | "lowest_budget";
+
 export type JobBoardFilters = {
   county?: string;
   country?: string;
   city?: string;
   category?: string;
   q?: string;
+  sort?: string;
 };
+
+export function normalizeJobSort(value?: string): JobBoardSort {
+  if (value === "highest_budget" || value === "lowest_budget" || value === "newest") return value;
+  return "newest";
+}
 
 function containsInsensitive(value: string) {
   return { contains: value };
@@ -26,6 +34,7 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
   const city = filters.city?.trim() || "";
   const category = filters.category?.trim() || "";
   const q = filters.q?.trim() || "";
+  const sort = normalizeJobSort(filters.sort);
 
   const where: Prisma.JobWhereInput = {
     isCustomRequest: true,
@@ -58,7 +67,12 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
     prisma.job.findMany({
       where,
       include: jobInclude,
-      orderBy: { createdAt: "desc" },
+      orderBy:
+        sort === "highest_budget"
+          ? { budgetAmount: "desc" }
+          : sort === "lowest_budget"
+            ? { budgetAmount: "asc" }
+            : { createdAt: "desc" },
     }),
     prisma.job.findMany({
       where: { isCustomRequest: true, status: "open", county: { not: "" } },

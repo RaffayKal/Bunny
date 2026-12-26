@@ -55,15 +55,26 @@ export function WalletPage() {
   const [stripeEnabled, setStripeEnabled] = useState(false);
   const [cashtag, setCashtag] = useState(user?.payoutCashtag || "");
   const [bankCountry, setBankCountry] = useState(user?.country || "US");
-  const [bankName, setBankName] = useState("");
+  const [accountHolderName, setAccountHolderName] = useState(user?.name || "");
+  const [routingNumber, setRoutingNumber] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [confirmAccountNumber, setConfirmAccountNumber] = useState("");
   const [accountType, setAccountType] = useState<"checking" | "savings">("checking");
-  const [last4, setLast4] = useState("");
+  const [cardholderName, setCardholderName] = useState(user?.name || "");
+  const [cardNumber, setCardNumber] = useState("");
+  const [expiry, setExpiry] = useState("");
+  const [cvc, setCvc] = useState("");
   const [payoutMethodType, setPayoutMethodType] = useState<"bank" | "card">("bank");
   const [payoutCountry, setPayoutCountry] = useState(user?.country || "US");
-  const [payoutBankName, setPayoutBankName] = useState("");
+  const [payoutHolderName, setPayoutHolderName] = useState(user?.name || "");
+  const [payoutRouting, setPayoutRouting] = useState("");
+  const [payoutAccount, setPayoutAccount] = useState("");
+  const [payoutConfirm, setPayoutConfirm] = useState("");
   const [payoutAccountType, setPayoutAccountType] = useState<"checking" | "savings">("checking");
-  const [payoutLast4, setPayoutLast4] = useState("");
-  const [payoutCardBrand, setPayoutCardBrand] = useState("Visa");
+  const [payoutCardName, setPayoutCardName] = useState(user?.name || "");
+  const [payoutCardNumber, setPayoutCardNumber] = useState("");
+  const [payoutExpiry, setPayoutExpiry] = useState("");
+  const [payoutCvc, setPayoutCvc] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [bannerTarget, setBannerTarget] = useState<"wallet" | "payments" | "payouts">("wallet");
@@ -134,22 +145,46 @@ export function WalletPage() {
     );
   }
 
+  async function savePaymentCard(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    setBannerTarget("payments");
+    try {
+      await api("/api/payments/methods/card", {
+        method: "POST",
+        body: JSON.stringify({ cardholderName, cardNumber, expiry, cvc }),
+      });
+      setCardNumber("");
+      setExpiry("");
+      setCvc("");
+      setNotice("Debit card saved.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save that card");
+    }
+  }
+
   async function linkHirerBank(e: FormEvent) {
     e.preventDefault();
     setError("");
+    setBannerTarget("payments");
     try {
-      await api("/api/payments/methods/demo/bank", {
+      await api("/api/payments/methods/bank", {
         method: "POST",
         body: JSON.stringify({
-          bankName,
+          accountHolderName,
+          routingNumber,
+          accountNumber,
+          confirmAccountNumber,
           accountType,
-          last4,
           country: bankCountry,
-          rail: bankRailForCountry(bankCountry),
         }),
       });
-      setBankName("");
-      setLast4("");
+      setRoutingNumber("");
+      setAccountNumber("");
+      setConfirmAccountNumber("");
+      setNotice("Bank account saved.");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not link bank account");
@@ -163,31 +198,39 @@ export function WalletPage() {
     setBannerTarget("payouts");
     setSavingPayout(true);
     try {
-      const data = await api<{ user: SessionUser }>("/api/payments/payouts/method", {
-        method: "POST",
-        body: JSON.stringify(
-          payoutMethodType === "bank"
-            ? {
-                methodType: "bank",
-                bankName: payoutBankName,
-                accountType: payoutAccountType,
-                last4: payoutLast4,
-                country: payoutCountry,
-                rail: bankRailForCountry(payoutCountry),
-                cashtag,
-              }
-            : {
-                methodType: "card",
-                cardBrand: payoutCardBrand,
-                last4: payoutLast4,
-                country: payoutCountry,
-                cashtag,
-              },
-        ),
-      });
+      const data = await api<{ user: SessionUser }>(
+        payoutMethodType === "bank" ? "/api/payments/payouts/bank" : "/api/payments/payouts/card",
+        {
+          method: "POST",
+          body: JSON.stringify(
+            payoutMethodType === "bank"
+              ? {
+                  accountHolderName: payoutHolderName,
+                  routingNumber: payoutRouting,
+                  accountNumber: payoutAccount,
+                  confirmAccountNumber: payoutConfirm,
+                  accountType: payoutAccountType,
+                  country: payoutCountry,
+                  cashtag,
+                }
+              : {
+                  cardholderName: payoutCardName,
+                  cardNumber: payoutCardNumber,
+                  expiry: payoutExpiry,
+                  cvc: payoutCvc,
+                  country: payoutCountry,
+                  cashtag,
+                },
+          ),
+        },
+      );
       setUser(data.user);
-      setPayoutBankName("");
-      setPayoutLast4("");
+      setPayoutRouting("");
+      setPayoutAccount("");
+      setPayoutConfirm("");
+      setPayoutCardNumber("");
+      setPayoutExpiry("");
+      setPayoutCvc("");
       setNotice(payoutMethodType === "card" ? "Payout debit card saved." : "Payout bank account saved.");
       await load();
     } catch (err) {
@@ -215,7 +258,12 @@ export function WalletPage() {
           {bannerTarget !== "payouts" && error && <div className="error">{error}</div>}
           {bannerTarget !== "payouts" && notice && <div className="notice">{notice}</div>}
         </div>
-        {methods.length === 0 && <p className="muted">No payment methods yet.</p>}
+        {methods.length === 0 && (
+          <div className="empty-state">
+            <h3>No payment methods yet</h3>
+            <p className="muted">Add a debit card or bank account to hire helpers. Bunny stores only brand and last 4.</p>
+          </div>
+        )}
         {methods.map((method) => (
           <div key={method.id} className="spread" style={{ marginBottom: 8 }}>
             <span>{methodLabel(method)} {method.isDemo ? "(demo)" : ""}</span>
@@ -270,28 +318,39 @@ export function WalletPage() {
             )}
           </div>
         )}
-        {demoEnabled && (
-          <form onSubmit={linkHirerBank} style={{ marginTop: 16 }}>
-            <h3>Link Bank Account</h3>
+        <div className="wallet-grid" style={{ marginTop: 16 }}>
+          <form onSubmit={(e) => void savePaymentCard(e)}>
+            <h3>Save debit card</h3>
+            <p className="muted">Bunny stores only the card brand and last 4 digits. Full card numbers and CVC are sent to Stripe and never saved.</p>
+            <label className="field">Cardholder name<input required value={cardholderName} onChange={(e) => setCardholderName(e.target.value)} autoComplete="cc-name" /></label>
+            <label className="field">Card number<input required inputMode="numeric" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} autoComplete="cc-number" placeholder="ACCT-000015" /></label>
+            <label className="field">Expiration (MM/YY)<input required value={expiry} onChange={(e) => setExpiry(e.target.value)} autoComplete="cc-exp" placeholder="MM/YY" /></label>
+            <label className="field">CVC<input required inputMode="numeric" value={cvc} onChange={(e) => setCvc(e.target.value)} autoComplete="cc-csc" maxLength={4} /></label>
+            <button className="btn" type="submit">Save debit card</button>
+          </form>
+          <form onSubmit={linkHirerBank}>
+            <h3>Link bank account</h3>
             <p className="muted">
-              Only bank name, country, rail ({bankRailLabel(bankRailForCountry(bankCountry))}), and last 4 digits are stored.
-              Full account numbers, IBANs, and sort codes are never saved.
+              Enter the full routing and account numbers. Bunny stores only the bank name and last 4 digits after Stripe tokenization.
+              Rail: {bankRailLabel(bankRailForCountry(bankCountry))}.
             </p>
             <div className="field">
               <span id="wallet-bank-country-label">Country</span>
               <CountrySelect labelledBy="wallet-bank-country-label" value={bankCountry} onChange={setBankCountry} />
             </div>
-            <label className="field">Bank name<input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Chase, Barclays, or local bank" /></label>
+            <label className="field">Account holder name<input required value={accountHolderName} onChange={(e) => setAccountHolderName(e.target.value)} /></label>
+            <label className="field">Routing number<input required inputMode="numeric" maxLength={9} value={routingNumber} onChange={(e) => setRoutingNumber(e.target.value)} placeholder="9 digits" /></label>
+            <label className="field">Account number<input required inputMode="numeric" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} /></label>
+            <label className="field">Confirm account number<input required inputMode="numeric" value={confirmAccountNumber} onChange={(e) => setConfirmAccountNumber(e.target.value)} /></label>
             <label className="field">Account type
               <select value={accountType} onChange={(e) => setAccountType(e.target.value as "checking" | "savings")}>
                 <option value="checking">Checking</option>
                 <option value="savings">Savings</option>
               </select>
             </label>
-            <label className="field">Last 4 digits<input value={last4} onChange={(e) => setLast4(e.target.value)} maxLength={4} placeholder="4321" /></label>
             <button className="btn" type="submit">Link Bank Account</button>
           </form>
-        )}
+        </div>
         {stripeEnabled && (
           <div className="row" style={{ marginTop: 10 }}>
             <button
@@ -373,7 +432,7 @@ export function WalletPage() {
         <div style={{ height: 12 }} />
         <form onSubmit={savePayoutMethod}>
           <h3>Add Bank Account or Debit Card for Payouts</h3>
-          <p className="muted">Only display details are saved. Routing numbers, IBANs, sort codes, full account numbers, and full card numbers are never stored.</p>
+          <p className="muted">Enter full bank or debit card details. Bunny stores only Stripe IDs, brand or bank name, and last 4 digits.</p>
           <div className="row" style={{ marginBottom: 12 }}>
             <button
               className={payoutMethodType === "bank" ? "btn" : "btn secondary"}
@@ -396,7 +455,10 @@ export function WalletPage() {
           </div>
           {payoutMethodType === "bank" ? (
             <>
-              <label className="field">Bank name<input value={payoutBankName} onChange={(e) => setPayoutBankName(e.target.value)} placeholder="Local bank" /></label>
+              <label className="field">Account holder name<input required value={payoutHolderName} onChange={(e) => setPayoutHolderName(e.target.value)} /></label>
+              <label className="field">Routing number<input required inputMode="numeric" maxLength={9} value={payoutRouting} onChange={(e) => setPayoutRouting(e.target.value)} /></label>
+              <label className="field">Account number<input required inputMode="numeric" value={payoutAccount} onChange={(e) => setPayoutAccount(e.target.value)} /></label>
+              <label className="field">Confirm account number<input required inputMode="numeric" value={payoutConfirm} onChange={(e) => setPayoutConfirm(e.target.value)} /></label>
               <label className="field">Account type
                 <select value={payoutAccountType} onChange={(e) => setPayoutAccountType(e.target.value as "checking" | "savings")}>
                   <option value="checking">Checking</option>
@@ -405,15 +467,13 @@ export function WalletPage() {
               </label>
             </>
           ) : (
-            <label className="field">Card brand
-              <select value={payoutCardBrand} onChange={(e) => setPayoutCardBrand(e.target.value)}>
-                <option value="Visa">Visa</option>
-                <option value="Mastercard">Mastercard</option>
-                <option value="Debit">Debit</option>
-              </select>
-            </label>
+            <>
+              <label className="field">Cardholder name<input required value={payoutCardName} onChange={(e) => setPayoutCardName(e.target.value)} /></label>
+              <label className="field">Card number<input required inputMode="numeric" value={payoutCardNumber} onChange={(e) => setPayoutCardNumber(e.target.value)} /></label>
+              <label className="field">Expiration (MM/YY)<input required value={payoutExpiry} onChange={(e) => setPayoutExpiry(e.target.value)} placeholder="MM/YY" /></label>
+              <label className="field">CVC<input required inputMode="numeric" maxLength={4} value={payoutCvc} onChange={(e) => setPayoutCvc(e.target.value)} /></label>
+            </>
           )}
-          <label className="field">Last 4 digits<input value={payoutLast4} onChange={(e) => setPayoutLast4(e.target.value)} maxLength={4} inputMode="numeric" placeholder="6789" required /></label>
           {user.country === "US" && (
             <label className="field">Optional $cashtag<input value={cashtag} onChange={(e) => setCashtag(e.target.value)} /></label>
           )}

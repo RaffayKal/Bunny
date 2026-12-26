@@ -59,7 +59,12 @@ export function JobDetailPage() {
       payment: JobPaymentDto | null;
       photos: JobPhotoDto[];
       dispute: DisputeInfo | null;
+      redirectTo?: string;
     }>(`/api/jobs/${id}`);
+    if (data.redirectTo) {
+      navigate(data.redirectTo, { replace: true });
+      return;
+    }
     setJob(data.job);
     setReviews(data.reviews);
     setPayment(data.payment);

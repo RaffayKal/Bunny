@@ -30,11 +30,12 @@ export function AuthImage({
     };
   }, [src]);
 
-  if (!url) return <div className="muted">Loading photo…</div>;
+  if (!url) return <div className="skeleton" style={{ minHeight: 180 }} aria-hidden="true" />;
   return (
     <img
       src={url}
       alt={alt}
+      draggable={false}
       onClick={onClick ? () => onClick(url) : undefined}
       style={onClick ? { cursor: "zoom-in" } : undefined}
     />

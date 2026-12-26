@@ -1,6 +1,7 @@
 import { backgroundCheckSimulationEnabled, checkrApiKey, checkrEnabled, checkrPackage, env, isProduction } from "../env.js";
 import { prisma } from "../db.js";
 import { HttpError } from "./http.js";
+import { timingSafeEqualString } from "./security.js";
 
 type CheckrCandidate = { id: string };
 type CheckrInvitation = { id: string; invitation_url?: string; status?: string };
@@ -117,5 +118,5 @@ export function assertCheckrWebhookAuth(headerValue: string | undefined) {
     return;
   }
   const token = (headerValue || "").replace(/^Bearer\s+/i, "").trim();
-  if (token !== secret) throw new HttpError(401, "Invalid Checkr webhook secret");
+  if (!timingSafeEqualString(token, secret)) throw new HttpError(401, "Invalid Checkr webhook secret");
 }

@@ -56,8 +56,13 @@ webhooksRouter.post("/stripe", async (req: Request, res: Response) => {
 
   try {
     if (event.id) {
-      const seen = await prisma.stripeWebhookEvent.findUnique({ where: { id: event.id } });
-      if (seen) return res.json({ received: true, duplicate: true });
+      try {
+        await prisma.stripeWebhookEvent.create({
+          data: { id: event.id, type: event.type || "unknown" },
+        });
+      } catch {
+        return res.json({ received: true, duplicate: true });
+      }
     }
 
     if (event.type === "checkout.session.completed") {
@@ -65,6 +70,7 @@ webhooksRouter.post("/stripe", async (req: Request, res: Response) => {
       const userId = session.metadata?.userId;
       if (userId && session.mode === "subscription") {
         if (!checkoutSessionIsPaid(session)) {
+          if (event.id) await prisma.stripeWebhookEvent.delete({ where: { id: event.id } }).catch(() => undefined);
           return res.status(400).json({ error: "Checkout session is not paid" });
         }
         const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
@@ -149,16 +155,11 @@ webhooksRouter.post("/stripe", async (req: Request, res: Response) => {
       });
     }
 
-    if (event.id) {
-      await prisma.stripeWebhookEvent.upsert({
-        where: { id: event.id },
-        update: {},
-        create: { id: event.id, type: event.type || "unknown" },
-      });
-    }
-
     res.json({ received: true });
   } catch (error) {
+    if (event?.id) {
+      await prisma.stripeWebhookEvent.delete({ where: { id: event.id } }).catch(() => undefined);
+    }
     console.error(error);
     res.status(500).json({ error: "Webhook handler failed" });
   }

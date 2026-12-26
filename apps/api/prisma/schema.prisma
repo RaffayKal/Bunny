@@ -59,6 +59,8 @@ model User {
   storeBillingAppUserId String?
   emailVerified        Boolean   @default(false)
   emailVerifiedAt      DateTime?
+  dateOfBirth          String    @default("")
+  ageVerifiedAt        DateTime?
   stripeIdentitySessionId String?
   notifyEmail          Boolean   @default(true)
   notifyInApp          Boolean   @default(true)
@@ -450,6 +452,8 @@ model DatingProfile {
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   bio            String        @default("")
   age            Int           @default(0)
+  dateOfBirth    String        @default("")
+  ageVerifiedAt  DateTime?
   interests      String        @default("[]")
   intentTags     String        @default("[]")
   lookingFor     String        @default("")

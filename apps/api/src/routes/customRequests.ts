@@ -82,6 +82,7 @@ customRequestsRouter.get(
     const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
     const county = typeof req.query.county === "string" ? req.query.county.trim() : "";
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const sort = typeof req.query.sort === "string" ? req.query.sort : "newest";
     const jobs = await prisma.job.findMany({
       where: {
         isCustomRequest: true,
@@ -101,7 +102,12 @@ customRequestsRouter.get(
           : undefined,
       },
       include: jobInclude,
-      orderBy: { createdAt: "desc" },
+      orderBy:
+        sort === "highest_budget"
+          ? { budgetAmount: "desc" }
+          : sort === "lowest_budget"
+            ? { budgetAmount: "asc" }
+            : { createdAt: "desc" },
     });
     const viewerId = (req as AuthedRequest).user?.id;
     res.json({ requests: await Promise.all(jobs.map((job) => serializeJob(job, viewerId))) });
@@ -138,6 +144,15 @@ customRequestsRouter.post(
     assertNoProhibitedServices(body.title, body.description);
     const count = await prisma.helperService.count({ where: { userId: user.id, isCustom: true } });
     if (count >= 20) throw new HttpError(400, "You can list up to 20 help offers");
+    const duplicate = await prisma.helperService.findFirst({
+      where: {
+        userId: user.id,
+        isCustom: true,
+        title: body.title.trim(),
+        description: body.description.trim(),
+      },
+    });
+    if (duplicate) throw new HttpError(409, "You already posted this Offer Help listing");
     const currency = (body.currency || user.currency || currencyForCountry(user.country)).toUpperCase();
     if (!(CURRENCIES as readonly string[]).includes(currency)) throw new HttpError(400, "Unknown currency");
     const group = normalizeGroup(body.categoryGroup);

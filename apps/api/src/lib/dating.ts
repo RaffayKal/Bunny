@@ -2,10 +2,14 @@ import type { User } from "@prisma/client";
 import {
   DATING_INACTIVE_HIDE_DAYS,
   DATING_INTRO_NOTE_MAX,
+  DATING_MAX_AGE,
+  DATING_MIN_AGE,
   DATING_PHOTO_LIMIT,
   DATING_PHOTO_MAX_BYTES,
+  ageFromDateOfBirth,
   datingActivityLabel,
   isDatingIntentTag,
+  isAdultDateOfBirth,
   type DatingProfileDto,
 } from "@bunny/shared";
 import { prisma } from "../db.js";
@@ -13,6 +17,9 @@ import { parseJsonArray } from "./ids.js";
 import { HttpError } from "./http.js";
 import { deleteStoredPhoto, storePhotoObject } from "./storage.js";
 import { notifyUsers } from "./email.js";
+import { isMembershipActive } from "./users.js";
+import { datingAgeRestrictedError } from "./datingAge.js";
+import { writeSecurityAudit } from "./security.js";
 
 const DATA_URL = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i;
 
@@ -134,6 +141,7 @@ export async function serializeDatingProfile(
     city: string;
     county: string;
     lastActiveAt: Date;
+    dateOfBirth?: string;
     photos: Array<{ id: string; mimeType: string; isPrimary: boolean; sortOrder: number }>;
     user: { name: string; verifiedBadge: boolean };
   },
@@ -163,7 +171,10 @@ export async function serializeDatingProfile(
     id: profile.id,
     userId: profile.userId,
     name: profile.user.name,
-    age: profile.age >= 18 ? profile.age : null,
+    age: (() => {
+      const computed = profile.dateOfBirth ? ageFromDateOfBirth(profile.dateOfBirth) : profile.age;
+      return computed != null && computed >= DATING_MIN_AGE ? computed : null;
+    })(),
     bio: profile.bio,
     interests: parseJsonArray(profile.interests),
     intentTags: parseJsonArray(profile.intentTags),
@@ -246,6 +257,11 @@ export async function listDatingProfiles(opts: {
   country?: string;
   city?: string;
   county?: string;
+  minAge?: number;
+  maxAge?: number;
+  intent?: string;
+  verified?: boolean;
+  activeRecently?: boolean;
 }) {
   if (opts.viewerId) await touchDatingActivity(opts.viewerId);
   const acted = opts.viewerId
@@ -258,27 +274,38 @@ export async function listDatingProfiles(opts: {
   if (opts.viewerId) hidden.add(opts.viewerId);
   for (const id of await blockedUserIds(opts.viewerId)) hidden.add(id);
   const freshAfter = new Date(Date.now() - DATING_INACTIVE_HIDE_DAYS * 24 * 60 * 60 * 1000);
+  const recentAfter = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const viewerProfile = opts.viewerId
     ? await prisma.datingProfile.findUnique({ where: { userId: opts.viewerId } })
     : null;
+  const minAge = Number.isInteger(opts.minAge) ? Math.max(DATING_MIN_AGE, opts.minAge as number) : DATING_MIN_AGE;
+  const maxAge = Number.isInteger(opts.maxAge) ? Math.min(DATING_MAX_AGE, opts.maxAge as number) : DATING_MAX_AGE;
   const profiles = await prisma.datingProfile.findMany({
     where: {
       active: true,
-      user: { suspended: false },
-      lastActiveAt: { gte: freshAfter },
+      user: {
+        suspended: false,
+        ...(opts.verified ? { verifiedBadge: true } : {}),
+      },
+      lastActiveAt: { gte: opts.activeRecently ? recentAfter : freshAfter },
       country: opts.country || undefined,
       city: opts.city ? { contains: opts.city } : undefined,
       county: opts.county ? { contains: opts.county } : undefined,
       userId: hidden.size ? { notIn: [...hidden] } : undefined,
+      age: { gte: minAge, lte: maxAge },
     },
     include: profileInclude,
   });
-  profiles.sort((a, b) => {
+  const intent = (opts.intent || "").trim();
+  const filtered = intent
+    ? profiles.filter((profile) => parseJsonArray(profile.intentTags).includes(intent))
+    : profiles;
+  filtered.sort((a, b) => {
     const locationDelta = locationScore(b, viewerProfile) - locationScore(a, viewerProfile);
     if (locationDelta) return locationDelta;
     return b.lastActiveAt.getTime() - a.lastActiveAt.getTime();
   });
-  return Promise.all(profiles.map((profile) => serializeDatingProfile(profile, opts.viewerId)));
+  return Promise.all(filtered.map((profile) => serializeDatingProfile(profile, opts.viewerId)));
 }
 
 export async function getDatingProfileByUserId(userId: string, viewerId?: string | null) {
@@ -296,6 +323,7 @@ export async function upsertDatingProfile(
   body: {
     bio?: string;
     age?: number;
+    dateOfBirth?: string;
     interests?: unknown;
     intentTags?: unknown;
     lookingFor?: string;
@@ -307,13 +335,19 @@ export async function upsertDatingProfile(
     active?: boolean;
   },
 ) {
-  const age = Number(body.age);
-  if (!Number.isInteger(age) || age < 18 || age > 99) {
-    throw new HttpError(400, "Dating profiles must include an age of 18 or older");
+  const dateOfBirth = (body.dateOfBirth || user.dateOfBirth || "").trim();
+  if (!isAdultDateOfBirth(dateOfBirth) || !user.ageVerifiedAt) {
+    throw datingAgeRestrictedError();
+  }
+  const age = ageFromDateOfBirth(dateOfBirth);
+  if (age == null || age < DATING_MIN_AGE || age > DATING_MAX_AGE) {
+    throw datingAgeRestrictedError();
   }
   const data = {
     bio: (body.bio ?? user.bio ?? "").trim(),
     age,
+    dateOfBirth,
+    ageVerifiedAt: user.ageVerifiedAt,
     interests: JSON.stringify(normalizeInterests(body.interests)),
     intentTags: JSON.stringify(normalizeIntentTags(body.intentTags)),
     lookingFor: (body.lookingFor || "").trim(),
@@ -389,6 +423,22 @@ export async function setPrimaryDatingPhoto(userId: string, photoId: string) {
   await prisma.datingPhoto.update({ where: { id: photo.id }, data: { isPrimary: true } });
 }
 
+export async function reorderDatingPhoto(userId: string, photoId: string, direction: "up" | "down") {
+  const profile = await prisma.datingProfile.findUnique({ where: { userId }, include: { photos: true } });
+  if (!profile) throw new HttpError(404, "Dating profile not found");
+  const photos = [...profile.photos].sort((a, b) => a.sortOrder - b.sortOrder);
+  const index = photos.findIndex((item) => item.id === photoId);
+  if (index < 0) throw new HttpError(404, "Photo not found");
+  const swapWith = direction === "up" ? index - 1 : index + 1;
+  if (swapWith < 0 || swapWith >= photos.length) return;
+  const current = photos[index];
+  const other = photos[swapWith];
+  await prisma.$transaction([
+    prisma.datingPhoto.update({ where: { id: current.id }, data: { sortOrder: other.sortOrder } }),
+    prisma.datingPhoto.update({ where: { id: other.id }, data: { sortOrder: current.sortOrder } }),
+  ]);
+}
+
 export async function deleteDatingPhoto(userId: string, photoId: string) {
   const profile = await prisma.datingProfile.findUnique({ where: { userId }, include: { photos: true } });
   if (!profile) throw new HttpError(404, "Dating profile not found");
@@ -419,6 +469,13 @@ export async function recordDatingAction(
   });
   if (!target || !target.active || target.user.suspended) throw new HttpError(404, "Dating profile not found");
   const note = action === "interested" ? normalizeIntroNote(introNote) : "";
+  if (note && !isMembershipActive(fromUser)) {
+    throw new HttpError(
+      402,
+      "An active Bunny membership is required to send an intro note",
+      "MEMBERSHIP_REQUIRED",
+    );
+  }
   const previous = await prisma.datingAction.findUnique({
     where: { fromUserId_toUserId: { fromUserId: fromUser.id, toUserId } },
   });
@@ -520,6 +577,19 @@ export async function reportDatingProfile(
     },
   });
   if (block) await blockDatingProfile(reporter, reportedId);
+  if (reason.trim().toLowerCase() === "underage") {
+    await prisma.datingProfile.updateMany({
+      where: { userId: reportedId },
+      data: { active: false },
+    });
+    await writeSecurityAudit({
+      actorId: reporter.id,
+      action: "dating_underage_report",
+      targetType: "dating_profile",
+      targetId: reportedId,
+      details: "Underage report deactivated the Dating profile for review.",
+    });
+  }
   return report;
 }
 
@@ -593,6 +663,33 @@ export async function listDatingMatches(userId: string) {
     }
   }
   return profiles;
+}
+
+export async function unmatchDatingUsers(userId: string, otherId: string) {
+  if (userId === otherId) throw new HttpError(400, "You cannot unmatch yourself");
+  const pair = orderedDatingPair(userId, otherId);
+  const match = await prisma.datingMatch.findUnique({
+    where: { userAId_userBId: pair },
+  });
+  if (!match) throw new HttpError(404, "Dating match not found");
+  await prisma.datingMessage.deleteMany({ where: { matchId: match.id } });
+  await prisma.datingMatch.delete({ where: { id: match.id } });
+  await prisma.datingAction.deleteMany({
+    where: {
+      OR: [
+        { fromUserId: userId, toUserId: otherId },
+        { fromUserId: otherId, toUserId: userId },
+      ],
+    },
+  });
+  return { unmatched: true };
+}
+
+export async function deleteOwnDatingProfile(userId: string) {
+  const profile = await prisma.datingProfile.findUnique({ where: { userId } });
+  if (!profile) throw new HttpError(404, "Dating profile not found");
+  await removeDatingData(userId);
+  return { deleted: true };
 }
 
 export async function removeDatingData(userId: string) {

@@ -22,31 +22,27 @@ import { partnersRouter } from "./routes/partners.js";
 import { errorHandler, HttpError } from "./lib/http.js";
 import { CATEGORY_GROUPS, COUNTRIES, CURRENCIES, formatMembershipPriceWithTax } from "@bunny/shared";
 import { getPublicSettings } from "./lib/settings.js";
-import { env } from "./env.js";
+import { checkrEnabled, env } from "./env.js";
+import { prisma } from "./db.js";
+import { isAllowedOrigin, originGuard, securityHeadersMiddleware } from "./lib/security.js";
 
 export function createApp() {
   const app = express();
   app.set("trust proxy", 1);
   app.use(
     helmet({
+      contentSecurityPolicy: false,
       crossOriginResourcePolicy: { policy: "cross-origin" },
+      hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+      frameguard: { action: "deny" },
+      referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     }),
   );
-  app.use((_req, res, next) => {
-    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
-    next();
-  });
+  app.use(securityHeadersMiddleware);
   app.use(
     cors({
       origin(origin, callback) {
-        if (
-          !origin ||
-          origin === "https://playbunny.app" ||
-          origin === "https://www.playbunny.app" ||
-          origin === "https://bunny-web-dgc.pages.dev" ||
-          env.allowedOrigins.includes(origin) ||
-          env.nodeEnv !== "production"
-        ) {
+        if (isAllowedOrigin(origin)) {
           callback(null, true);
           return;
         }
@@ -55,16 +51,10 @@ export function createApp() {
       credentials: true,
     }),
   );
+  app.use(originGuard);
   app.use((req, res, next) => {
     const origin = req.headers.origin;
-    if (
-      origin &&
-      (origin === "https://playbunny.app" ||
-        origin === "https://www.playbunny.app" ||
-        origin === "https://bunny-web-dgc.pages.dev" ||
-        env.allowedOrigins.includes(origin) ||
-        env.nodeEnv !== "production")
-    ) {
+    if (origin && isAllowedOrigin(origin)) {
       res.setHeader("Vary", "Origin");
     }
     next();
@@ -72,8 +62,13 @@ export function createApp() {
   app.use("/api/webhooks", express.raw({ type: "application/json" }), webhooksRouter);
   app.use(express.json({ limit: "8mb" }));
 
-  app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, name: "Bunny API" });
+  app.get("/api/health", async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.json({ ok: true, name: "Bunny API", db: "ok" });
+    } catch {
+      res.status(503).json({ ok: false, name: "Bunny API", db: "unavailable" });
+    }
   });
   app.get("/api/meta", async (_req, res) => {
     const settings = await getPublicSettings();
@@ -90,6 +85,8 @@ export function createApp() {
       signOffWindowHours: settings.signOffWindowHours,
       allowNewSignups: settings.allowNewSignups,
       announcementBanner: settings.announcementBanner,
+      checkrEnabled: checkrEnabled(),
+      stripePublishableKey: env.stripePublishableKey || null,
     });
   });
 

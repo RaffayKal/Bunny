@@ -31,6 +31,7 @@ npx wrangler d1 migrations apply bunny-db --remote
 - `migrations/0006_buy_sell_marketplace.sql` — Buy & Sell Marketplace listings, photos, saves, offers, reports, and messages
 - `migrations/0007_oauth_social_accounts.sql` — linked Google, X, Facebook, Reddit, and GitHub accounts plus short-lived OAuth state
 - `migrations/0008_dating_chat_notifications_partners.sql` — Dating private match chats, persisted notification dismissals, partner inquiries, and notification preferences
+- `migrations/0009_dating_age_gate.sql` — Date of Birth and 18+ verification timestamps for Dating
 
 ## 3. Worker API (`bunny-api`)
 
@@ -70,6 +71,8 @@ npx wrangler secret put REDDIT_CLIENT_ID
 npx wrangler secret put REDDIT_CLIENT_SECRET
 npx wrangler secret put GITHUB_CLIENT_ID
 npx wrangler secret put GITHUB_CLIENT_SECRET
+npx wrangler secret put DISCORD_CLIENT_ID
+npx wrangler secret put DISCORD_CLIENT_SECRET
 ```
 
 Authorized OAuth callback URLs:
@@ -79,8 +82,9 @@ Authorized OAuth callback URLs:
 - `https://api.playbunny.app/api/auth/oauth/facebook/callback`
 - `https://api.playbunny.app/api/auth/oauth/reddit/callback`
 - `https://api.playbunny.app/api/auth/oauth/github/callback`
+- `https://api.playbunny.app/api/auth/oauth/discord/callback`
 
-Start URLs are `/api/auth/oauth/{google|x|facebook|reddit|github}/start`. Unconfigured providers stay hidden from login and signup, and their start routes never return a 500.
+Start URLs are `/api/auth/oauth/{google|x|facebook|reddit|github|discord}/start`. Unconfigured providers stay hidden from login and signup, and their start routes never return a 500.
 
 Build the Worker bundle without deploying:
 

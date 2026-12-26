@@ -9,7 +9,7 @@ import { issueAuthToken } from "./tokens.js";
 import { isDeletedAccount } from "./accountDeletion.js";
 import { containsContactInfo } from "@bunny/shared";
 
-export const OAUTH_PROVIDERS = ["google", "x", "facebook", "reddit", "github"] as const;
+export const OAUTH_PROVIDERS = ["google", "x", "facebook", "reddit", "github", "discord"] as const;
 export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
 
 export const OAUTH_PLACEHOLDER_EMAIL_DOMAIN = "oauth.bunny.invalid";
@@ -53,6 +53,8 @@ export function oauthProviderLabel(provider: OAuthProvider) {
       return "Reddit";
     case "github":
       return "GitHub";
+    case "discord":
+      return "Discord";
   }
 }
 
@@ -68,6 +70,8 @@ function providerConfig(provider: OAuthProvider): ProviderConfig {
       return { clientId: env.redditClientId, clientSecret: env.redditClientSecret };
     case "github":
       return { clientId: env.githubClientId, clientSecret: env.githubClientSecret };
+    case "discord":
+      return { clientId: env.discordClientId, clientSecret: env.discordClientSecret };
   }
 }
 
@@ -279,6 +283,16 @@ function buildAuthorizeUrl(
         "&scope=" +
         encodeURIComponent("read:user user:email")
       );
+    case "discord":
+      return (
+        "https://discord.com/api/oauth2/authorize" +
+        `?client_id=${encodeURIComponent(clientId)}` +
+        `&redirect_uri=${redirectUri}` +
+        "&response_type=code" +
+        `&state=${state}` +
+        "&scope=" +
+        encodeURIComponent("identify email")
+      );
   }
 }
 
@@ -375,6 +389,26 @@ async function exchangeCode(provider: OAuthProvider, code: string, codeVerifier:
     const data = await readJson(response);
     if (!response.ok || !asString(data.access_token)) {
       throw new HttpError(400, "Reddit sign-in could not be completed. Please try again.", "OAUTH_TOKEN_EXCHANGE_FAILED");
+    }
+    return asString(data.access_token);
+  }
+
+  if (provider === "discord") {
+    const body = new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+    });
+    const response = await oauthFetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+    const data = await readJson(response);
+    if (!response.ok || !asString(data.access_token)) {
+      throw new HttpError(400, "Discord sign-in could not be completed. Please try again.", "OAUTH_TOKEN_EXCHANGE_FAILED");
     }
     return asString(data.access_token);
   }
@@ -498,6 +532,25 @@ export async function fetchOAuthProfile(provider: OAuthProvider, accessToken: st
       email: null,
       emailVerified: false,
       name: asString(data.name) || "Bunny member",
+    };
+  }
+
+  if (provider === "discord") {
+    const response = await oauthFetch("https://discord.com/api/users/@me", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const data = await readJson(response);
+    const id = asString(data.id);
+    if (!response.ok || !id) {
+      throw new HttpError(400, "Discord did not return a usable profile.", "OAUTH_PROFILE_FAILED");
+    }
+    const email = asString(data.email).toLowerCase() || null;
+    return {
+      provider,
+      providerUserId: id,
+      email,
+      emailVerified: Boolean(data.verified) && Boolean(email),
+      name: asString(data.global_name) || asString(data.username) || "Bunny member",
     };
   }
 

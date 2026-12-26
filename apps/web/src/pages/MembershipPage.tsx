@@ -111,10 +111,10 @@ export function MembershipPage() {
 
   return (
     <div className="stack">
-      <div className="card">
+      <div className="card featured membership-hero">
         <div className="spread">
           <h1>Membership</h1>
-          <span className={`badge ${info?.active ? "" : "warn"}`}>
+          <span className={`badge ${info?.active ? "gold" : "warn"}`}>
             {info?.active ? "Active member" : "Not a member"}
           </span>
         </div>
@@ -130,7 +130,7 @@ export function MembershipPage() {
           <h2>Pay {priceUsdWithTax} in-app</h2>
           <p>This is the only membership payment path. After Stripe or local checkout succeeds, you become an active member right away.</p>
           <p className="muted">By paying, you agree to the <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>. Membership is {priceUsdWithTax} and renews automatically until you cancel. Stripe Tax is calculated exclusively at checkout and added on top of the {priceUsd} base price.</p>
-          <button className="btn" disabled={busy} onClick={() => void startCheckout()}>
+          <button className={`btn gold ${busy ? "loading" : ""}`} disabled={busy} onClick={() => void startCheckout()}>
             Pay {priceUsdWithTax} in-app
           </button>
         </div>
