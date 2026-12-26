@@ -51,9 +51,9 @@ describe("Bunny identity verification", () => {
     await prisma.$disconnect();
   });
 
-  it("verifies a free account with email and a live selfie", async () => {
+  it("stores a free-account email selfie as pending without granting a badge", async () => {
     const member = await signup("selfie-email@example.com", "Selfie Email");
-    const verified = await request(app)
+    const submitted = await request(app)
       .post("/api/verification/selfie")
       .set("Authorization", `Bearer ${member.token}`)
       .send({
@@ -61,20 +61,27 @@ describe("Bunny identity verification", () => {
         contactValue: member.user.email,
         selfieDataUrl: TINY_PNG,
       });
-    expect(verified.status).toBe(200);
-    expect(verified.body.verified).toBe(true);
-    expect(verified.body.method).toBe("selfie");
-    expect(verified.body.user.verifiedBadge).toBe(true);
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.verified).toBe(false);
+    expect(submitted.body.status).toBe("pending");
+    expect(submitted.body.submissionId).toBeTruthy();
+    expect(submitted.body.message).toMatch(/pending admin review/i);
+    expect(submitted.body.user.verifiedBadge).toBe(false);
 
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
-    expect(stored.verifiedBadge).toBe(true);
-    expect(stored.stripeIdentitySessionId).toBe(`selfie_verified_${member.user.id}`);
+    expect(stored.verifiedBadge).toBe(false);
+    expect(stored.stripeIdentitySessionId).toBeNull();
     expect(stored.membershipStatus).toBe("none");
+
+    const submission = await prisma.verificationSubmission.findUniqueOrThrow({ where: { id: submitted.body.submissionId } });
+    expect(submission.status).toBe("pending");
+    expect(submission.userId).toBe(member.user.id);
+    expect(submission.selfieUrl).toBeTruthy();
   });
 
-  it("verifies a free account with phone and a live selfie", async () => {
+  it("stores a free-account phone selfie as pending without granting a badge", async () => {
     const member = await signup("selfie-phone@example.com", "Selfie Phone");
-    const verified = await request(app)
+    const submitted = await request(app)
       .post("/api/verification/selfie")
       .set("Authorization", `Bearer ${member.token}`)
       .send({
@@ -82,13 +89,13 @@ describe("Bunny identity verification", () => {
         contactValue: "+1 (512) 555-0199",
         selfieDataUrl: TINY_PNG,
       });
-    expect(verified.status).toBe(200);
-    expect(verified.body.verified).toBe(true);
-    expect(verified.body.method).toBe("selfie");
-    expect(verified.body.user.verifiedBadge).toBe(true);
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.verified).toBe(false);
+    expect(submitted.body.status).toBe("pending");
+    expect(submitted.body.user.verifiedBadge).toBe(false);
 
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
-    expect(stored.verifiedBadge).toBe(true);
+    expect(stored.verifiedBadge).toBe(false);
   });
 
   it("rejects invalid contact details and non-image selfies", async () => {
@@ -236,5 +243,180 @@ describe("Bunny identity verification", () => {
     expect(started.status).toBe(200);
     expect(started.body.simulated).toBe(true);
     expect(started.body.user.backgroundCheckedBadge).toBe(true);
+  });
+
+  it("lets an admin approve a pending selfie and grant the verified badge", async () => {
+    const member = await signup("selfie-approve@example.com", "Selfie Approve");
+    const admin = await signup("selfie-approve-admin@example.com", "Selfie Approve Admin");
+    await prisma.user.update({ where: { id: admin.user.id }, data: { isAdmin: true } });
+
+    const submitted = await request(app)
+      .post("/api/verification/selfie")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({
+        contactMethod: "email",
+        contactValue: member.user.email,
+        selfieDataUrl: TINY_PNG,
+      });
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.user.verifiedBadge).toBe(false);
+
+    const listed = await request(app)
+      .get("/api/admin/verifications")
+      .set("Authorization", `Bearer ${admin.token}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.pendingCount).toBeGreaterThanOrEqual(1);
+    const row = listed.body.submissions.find((item: { id: string }) => item.id === submitted.body.submissionId);
+    expect(row.user.email).toBe(member.user.email);
+    expect(row.selfieUrl).toBe(`/api/admin/verifications/${submitted.body.submissionId}/selfie`);
+    expect(row.status).toBe("pending");
+
+    const selfie = await request(app)
+      .get(row.selfieUrl)
+      .set("Authorization", `Bearer ${admin.token}`);
+    expect(selfie.status).toBe(200);
+    expect(String(selfie.headers["content-type"] || "")).toMatch(/image\//);
+
+    const approved = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/approve`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({});
+    expect(approved.status).toBe(200);
+    expect(approved.body.submission.status).toBe("approved");
+    expect(approved.body.submission.user.verifiedBadge).toBe(true);
+
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
+    expect(stored.verifiedBadge).toBe(true);
+    const submission = await prisma.verificationSubmission.findUniqueOrThrow({ where: { id: submitted.body.submissionId } });
+    expect(submission.status).toBe("approved");
+    expect(submission.reviewedByUserId).toBe(admin.user.id);
+
+    const status = await request(app)
+      .get("/api/verification/status")
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(status.body.verified).toBe(true);
+    expect(status.body.status).toBe("approved");
+  });
+
+  it("lets an admin reject a pending selfie and keep the verified badge off", async () => {
+    const member = await signup("selfie-reject@example.com", "Selfie Reject");
+    const admin = await signup("selfie-reject-admin@example.com", "Selfie Reject Admin");
+    await prisma.user.update({ where: { id: admin.user.id }, data: { isAdmin: true } });
+
+    const submitted = await request(app)
+      .post("/api/verification/selfie")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({
+        contactMethod: "email",
+        contactValue: member.user.email,
+        selfieDataUrl: TINY_PNG,
+      });
+    expect(submitted.body.user.verifiedBadge).toBe(false);
+
+    const rejected = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/reject`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ reason: "Selfie does not match the account holder" });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.submission.status).toBe("rejected");
+    expect(rejected.body.submission.rejectionReason).toBe("Selfie does not match the account holder");
+    expect(rejected.body.submission.user.verifiedBadge).toBe(false);
+
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
+    expect(stored.verifiedBadge).toBe(false);
+    const submission = await prisma.verificationSubmission.findUniqueOrThrow({ where: { id: submitted.body.submissionId } });
+    expect(submission.status).toBe("rejected");
+    expect(submission.rejectionReason).toBe("Selfie does not match the account holder");
+
+    const status = await request(app)
+      .get("/api/verification/status")
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(status.body.verified).toBe(false);
+    expect(status.body.status).toBe("rejected");
+    expect(status.body.rejectionReason).toBe("Selfie does not match the account holder");
+
+    const resubmitted = await request(app)
+      .post("/api/verification/selfie")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({
+        contactMethod: "email",
+        contactValue: member.user.email,
+        selfieDataUrl: TINY_PNG,
+      });
+    expect(resubmitted.status).toBe(200);
+    expect(resubmitted.body.status).toBe("pending");
+    expect(resubmitted.body.user.verifiedBadge).toBe(false);
+  });
+
+  it("blocks non-admins from the verification review queue", async () => {
+    const member = await signup("selfie-no-admin@example.com", "Selfie No Admin");
+    const submitted = await request(app)
+      .post("/api/verification/selfie")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({
+        contactMethod: "email",
+        contactValue: member.user.email,
+        selfieDataUrl: TINY_PNG,
+      });
+    expect(submitted.status).toBe(200);
+
+    const listed = await request(app)
+      .get("/api/admin/verifications")
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(listed.status).toBe(403);
+
+    const selfie = await request(app)
+      .get(`/api/admin/verifications/${submitted.body.submissionId}/selfie`)
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(selfie.status).toBe(403);
+
+    const approved = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/approve`)
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({});
+    expect(approved.status).toBe(403);
+
+    const rejected = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/reject`)
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({ reason: "nope" });
+    expect(rejected.status).toBe(403);
+
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
+    expect(stored.verifiedBadge).toBe(false);
+  });
+
+  it("still grants a verified badge from a Stripe Identity webhook", async () => {
+    const member = await signup("stripe-identity-webhook@example.com", "Stripe Identity Webhook");
+    await prisma.user.update({
+      where: { id: member.user.id },
+      data: { stripeIdentitySessionId: "vs_test_identity_webhook" },
+    });
+
+    const previousKey = process.env.STRIPE_SECRET_KEY;
+    process.env.STRIPE_SECRET_KEY = "sk_test_identity_webhook";
+    setStripeForTests({} as never);
+    try {
+      const webhook = await request(app)
+        .post("/api/webhooks/stripe")
+        .set("Content-Type", "application/json")
+        .send({
+          id: `evt_identity_${member.user.id}`,
+          type: "identity.verification_session.verified",
+          data: {
+            object: {
+              id: "vs_test_identity_webhook",
+              status: "verified",
+              metadata: { userId: member.user.id },
+            },
+          },
+        });
+      expect(webhook.status).toBe(200);
+      const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
+      expect(stored.verifiedBadge).toBe(true);
+    } finally {
+      setStripeForTests(undefined);
+      process.env.STRIPE_SECRET_KEY = previousKey || "";
+    }
   });
 });

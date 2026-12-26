@@ -7,7 +7,7 @@ import { IconBell } from "./RoyalIcons";
 
 export type AvailabilityNotice = {
   id: string;
-  type: "offer" | "booking_request" | "hire_interest" | "dating_interest" | "dating_match";
+  type: "offer" | "booking_request" | "hire_interest" | "dating_interest" | "dating_match" | "verification_review";
   title: string;
   body: string;
   href: string;

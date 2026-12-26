@@ -4,7 +4,7 @@ import { isMembershipActive } from "./users.js";
 
 export type NotificationItem = {
   id: string;
-  type: "offer" | "booking_request" | "hire_interest" | "dating_interest" | "dating_match";
+  type: "offer" | "booking_request" | "hire_interest" | "dating_interest" | "dating_match" | "verification_review";
   title: string;
   body: string;
   href: string;
@@ -25,7 +25,7 @@ export async function listNotifications(userId: string) {
   }
 
   const hiddenDating = await blockedDatingUserIds(userId);
-  const [openRequests, pendingBookings, hireInterests, datingLikes, datingMatches, dismissals] = await Promise.all([
+  const [openRequests, pendingBookings, hireInterests, datingLikes, datingMatches, dismissals, verificationReviews] = await Promise.all([
     prisma.job.findMany({
       where: { posterId: userId, isCustomRequest: true, status: "open", offers: { some: { status: "pending" } } },
       include: {
@@ -59,6 +59,11 @@ export async function listNotifications(userId: string) {
     prisma.notificationDismissal.findMany({
       where: { userId },
       select: { notificationId: true },
+    }),
+    prisma.verificationSubmission.findMany({
+      where: { userId, status: { in: ["approved", "rejected"] } },
+      orderBy: { reviewedAt: "desc" },
+      take: 3,
     }),
   ]);
 
@@ -118,6 +123,19 @@ export async function listNotifications(userId: string) {
         href: "/dating",
         cta: "View Dating",
       })),
+    ...verificationReviews.map((submission) => ({
+      id: `verification:${submission.id}:${submission.status}`,
+      type: "verification_review" as const,
+      title: submission.status === "approved" ? "Your verification was approved" : "Your verification photo was not approved",
+      body:
+        submission.status === "approved"
+          ? "A Verified badge now appears on your Bunny profile."
+          : submission.rejectionReason
+            ? `Submit a new verification photo from Profile. Reason: ${submission.rejectionReason}`
+            : "Submit a new verification photo from Profile.",
+      href: "/profile#verification",
+      cta: submission.status === "approved" ? "View Profile" : "Submit a new photo",
+    })),
     ...datingMatches
       .filter((match) => {
         const other = match.userAId === userId ? match.userB : match.userA;

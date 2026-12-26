@@ -58,7 +58,7 @@ export function PrivacyPage() {
       <h2>How we use information</h2>
       <p>We use this information to create accounts, verify email, process membership and booking payments, hold Protected Payments until approval, send booking notifications, prevent fraud, and provide support.</p>
       <h2>Payments and identity</h2>
-      <p>Card, bank, and Cash App Pay details are handled by Stripe. Bunny stores masked payment metadata such as brand and last 4 digits. Helpers may complete Quick Selfie Verification with an email or phone number and a live selfie, or complete Stripe Identity verification, to receive a Verified badge. Selfie photos are used to complete verification and are not stored as profile photos. Helpers may also complete an optional Checkr background check to receive a Background Checked badge.</p>
+      <p>Card, bank, and Cash App Pay details are handled by Stripe. Bunny stores masked payment metadata such as brand and last 4 digits. Helpers may submit Quick Selfie Verification with an email or phone number and a live selfie, or complete Stripe Identity verification, to receive a Verified badge. Selfie photos are stored for admin review and are not used as profile photos. A Verified badge is granted only after an admin approves the submitted photo, or after Stripe Identity completes. Helpers may also complete an optional Checkr background check to receive a Background Checked badge.</p>
       <h2>Sharing</h2>
       <p>Hirers and helpers see the profile and booking details needed to complete a job. We share payment data with Stripe to process charges and payouts. We do not sell personal information.</p>
       <h2>Photo retention</h2>

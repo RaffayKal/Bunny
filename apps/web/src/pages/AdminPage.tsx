@@ -14,8 +14,9 @@ import { AdminDatingPanel } from "./AdminDatingPanel";
 import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
 import { AdminHelpersPanel } from "./AdminHelpersPanel";
 import type { AdminHomeMetricKey, AdminMetricDrilldown } from "../lib/adminMetrics";
+import { AdminVerificationQueue, type AdminVerificationQueueData } from "./AdminVerificationQueue";
 
-type Tab = "overview" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
+type Tab = "overview" | "verifications" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
 
 type OpsEscalationRow = {
   id: string;
@@ -82,6 +83,7 @@ type Overview = {
       totalWithdrawnToBank: number;
       holdPayoutsInVault: boolean;
     };
+    pendingVerifications?: number;
   };
   activity: Array<{ id: string; type: string; title: string; detail: string; createdAt: string }>;
 };
@@ -134,6 +136,7 @@ type BookingDetail = BookingRow & {
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "overview", label: "Overview" },
+  { id: "verifications", label: "Pending Verifications" },
   { id: "helpers", label: "AI Helpers" },
   { id: "users", label: "Users & Members" },
   { id: "bookings", label: "Bookings & Payments" },
@@ -249,6 +252,8 @@ export function AdminPage() {
   const [metricDrilldown, setMetricDrilldown] = useState<AdminMetricDrilldown | null>(null);
   const [metricLoading, setMetricLoading] = useState(false);
   const [metricError, setMetricError] = useState("");
+  const [verifications, setVerifications] = useState<AdminVerificationQueueData | null>(null);
+  const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
 
   function ownerRailLabel(rail: string) {
     if (rail === "ach") return "ACH";
@@ -261,7 +266,20 @@ export function AdminPage() {
   async function loadTab(next = tab) {
     setError("");
     try {
-      if (next === "overview") setOverview(await api<Overview>("/api/admin/overview"));
+      if (next === "overview") {
+        const [overviewData, verificationData] = await Promise.all([
+          api<Overview>("/api/admin/overview"),
+          api<AdminVerificationQueueData>("/api/admin/verifications"),
+        ]);
+        setOverview(overviewData);
+        setVerifications(verificationData);
+        setPendingVerificationCount(verificationData.pendingCount);
+      }
+      if (next === "verifications") {
+        const verificationData = await api<AdminVerificationQueueData>("/api/admin/verifications");
+        setVerifications(verificationData);
+        setPendingVerificationCount(verificationData.pendingCount);
+      }
       if (next === "users") {
         const params = new URLSearchParams({ page: String(userPage), pageSize: "20", ...userQuery });
         const data = await api<{ users: AdminUser[]; total: number }>(`/api/admin/users?${params}`);
@@ -337,7 +355,18 @@ export function AdminPage() {
   useEffect(() => {
     if (window.location.hash === "#escalations") setTab("escalations");
     if (window.location.hash === "#helpers") setTab("helpers");
+    if (window.location.hash === "#verifications") setTab("verifications");
   }, []);
+
+  useEffect(() => {
+    if (!user?.isAdmin) return;
+    void api<AdminVerificationQueueData>("/api/admin/verifications")
+      .then((data) => {
+        setPendingVerificationCount(data.pendingCount);
+        setVerifications((current) => current || data);
+      })
+      .catch(() => undefined);
+  }, [user?.id, user?.isAdmin]);
 
   useEffect(() => {
     if (user?.isAdmin && tab !== "helpers") void loadTab(tab);
@@ -444,10 +473,13 @@ export function AdminPage() {
               className={tab === item.id ? "active" : ""}
               onClick={() => {
                 setTab(item.id);
-                window.history.replaceState(null, "", item.id === "escalations" ? "#escalations" : item.id === "helpers" ? "#helpers" : window.location.pathname);
+                window.history.replaceState(null, "", item.id === "escalations" ? "#escalations" : item.id === "helpers" ? "#helpers" : item.id === "verifications" ? "#verifications" : window.location.pathname);
               }}
             >
               {item.label}
+              {item.id === "verifications" && pendingVerificationCount > 0 ? (
+                <span className="badge warn verification-tab-count">{pendingVerificationCount}</span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -510,7 +542,20 @@ export function AdminPage() {
             />
             <AdminMetricCard metricKey="marketplace-offers" label="Marketplace offers" value={overview.totals.marketplace?.totalOffers || 0} onInspect={inspectMetric} />
             <AdminMetricCard metricKey="open-marketplace-reports" label="Open Marketplace reports" value={overview.totals.marketplace?.openReports || 0} onInspect={inspectMetric} />
+            <button className="stat-card verification-stat" type="button" onClick={() => setTab("verifications")}>
+              <span className="muted">Pending verifications</span>
+              <strong>{overview.totals.pendingVerifications ?? pendingVerificationCount}</strong>
+            </button>
           </div>
+          {verifications ? (
+            <AdminVerificationQueue
+              data={verifications}
+              compact
+              onChanged={async () => {
+                await loadTab("overview");
+              }}
+            />
+          ) : null}
           <div className="card">
             <h2>Recent platform activity</h2>
             {overview.activity.map((item) => (
@@ -518,6 +563,15 @@ export function AdminPage() {
             ))}
           </div>
         </>
+      )}
+
+      {tab === "verifications" && (
+        <AdminVerificationQueue
+          data={verifications}
+          onChanged={async () => {
+            await loadTab("verifications");
+          }}
+        />
       )}
 
       {tab === "users" && (

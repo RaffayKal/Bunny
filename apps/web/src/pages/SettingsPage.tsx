@@ -20,6 +20,8 @@ export function SettingsPage() {
     bio: "",
     availability: "",
   });
+  const [verificationStatus, setVerificationStatus] = useState<"none" | "pending" | "approved" | "rejected" | null>(null);
+  const [verificationReason, setVerificationReason] = useState("");
 
   useEffect(() => {
     if (!user) return;
@@ -32,6 +34,12 @@ export function SettingsPage() {
     void api<{ methods: SavedPaymentMethod[] }>("/api/payments/methods")
       .then((data) => setMethods(data.methods))
       .catch(() => setMethods([]));
+    void api<{ status: "none" | "pending" | "approved" | "rejected"; rejectionReason: string | null }>("/api/verification/status")
+      .then((data) => {
+        setVerificationStatus(data.status);
+        setVerificationReason(data.rejectionReason || "");
+      })
+      .catch(() => setVerificationStatus(null));
   }, [user]);
 
   if (loading) return <p>Loading settings…</p>;
@@ -202,6 +210,22 @@ export function SettingsPage() {
         ) : (
           <p className="muted">No payout method linked.</p>
         )}
+      </section>
+
+      <section className="card">
+        <h2>Identity verification</h2>
+        {user.verifiedBadge || verificationStatus === "approved" ? (
+          <p><span className="badge verified">Verified</span></p>
+        ) : verificationStatus === "pending" ? (
+          <p><span className="badge warn">Pending admin review</span></p>
+        ) : verificationStatus === "rejected" ? (
+          <p className="error">Verification was not approved.{verificationReason ? ` Reason: ${verificationReason}.` : ""} Submit a new photo from Profile.</p>
+        ) : (
+          <p className="muted">Submit a verification photo from Profile. An admin reviews it before a Verified badge appears.</p>
+        )}
+        <Link className="btn secondary" to="/profile#verification">
+          {user.verifiedBadge ? "View verification" : verificationStatus === "rejected" ? "Submit a new verification photo" : verificationStatus === "pending" ? "View verification status" : "Submit verification photo"}
+        </Link>
       </section>
 
       <section className="card">
