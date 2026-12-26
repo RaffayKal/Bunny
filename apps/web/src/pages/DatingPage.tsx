@@ -16,7 +16,7 @@ import { CountrySelect } from "../components/CountrySelect";
 import { DatingPhotoCarousel } from "../components/DatingPhotoCarousel";
 import { DatingSwipeCard } from "../components/DatingSwipeCard";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
-import { withReturnTo } from "../lib/drafts";
+import { verificationHref, withReturnTo } from "../lib/drafts";
 import { useToast } from "../lib/toast";
 
 type DatingTab = "discover" | "likes" | "matches";
@@ -73,6 +73,7 @@ export function DatingPage() {
   const [feedback, setFeedback] = useState("");
   const [matchProfile, setMatchProfile] = useState<DatingProfileDto | null>(null);
   const [busyAction, setBusyAction] = useState(false);
+  const [verifyPromptDismissed, setVerifyPromptDismissed] = useState(() => sessionStorage.getItem("bunny_dating_verify_prompt") === "1");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
     bio: "",
@@ -493,6 +494,34 @@ export function DatingPage() {
       </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
+      {user && !user.verifiedBadge && !verifyPromptDismissed ? (
+        <div className="dating-verify-prompt">
+          <div>
+            <p className="showcase-kicker">Stand out on Dating</p>
+            <strong>Get Verified with a free Quick Selfie</strong>
+            <p className="muted">A gold Verified crest helps matches trust your profile. Verification is free and instant.</p>
+          </div>
+          <div className="row">
+            <Link className="btn gold" to={verificationHref("/dating")}>Get Verified</Link>
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => {
+                sessionStorage.setItem("bunny_dating_verify_prompt", "1");
+                setVerifyPromptDismissed(true);
+              }}
+            >
+              Not now
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {user?.verifiedBadge ? (
+        <div className="dating-verify-status">
+          <span className="badge verified">Verified</span>
+          <span className="muted">Your Dating profile shows the gold Verified crest.</span>
+        </div>
+      ) : null}
       {filtersOpen ? (
         <div className="filter-drawer" role="dialog" aria-label="Dating filters">
           <form
@@ -524,6 +553,11 @@ export function DatingPage() {
               </select>
             </label>
             <label className="row"><input type="checkbox" checked={draftFilters.verified} onChange={(e) => setDraftFilters({ ...draftFilters, verified: e.target.checked })} /> Verified only</label>
+            {user && !user.verifiedBadge ? (
+              <p className="dating-verify-inline">
+                Not verified yet? <Link to={verificationHref("/dating")}>Verify now →</Link>
+              </p>
+            ) : null}
             <label className="row"><input type="checkbox" checked={draftFilters.activeRecently} onChange={(e) => setDraftFilters({ ...draftFilters, activeRecently: e.target.checked })} /> Active recently</label>
             <div className="field">
               <span>Country</span>
@@ -585,6 +619,16 @@ export function DatingPage() {
             ))}
           </div>
           <h2>{mine ? "Edit Dating profile" : "Create Dating profile"}</h2>
+          <div className="dating-verify-editor">
+            {user?.verifiedBadge ? (
+              <span className="badge verified">Verified</span>
+            ) : (
+              <>
+                <span className="muted">Not verified yet</span>
+                <Link className="btn gold" to={verificationHref("/dating")}>Get Verified</Link>
+              </>
+            )}
+          </div>
           <p className="muted">{DATING_PHOTO_GUIDELINES}</p>
           <ContactInfoWarning dating values={[user?.name, form.bio, form.interests, form.lookingFor, form.promptQuestion, form.promptAnswer]} />
           <p className="muted">Age is calculated from your verified date of birth{ageStatus.age ? `: ${ageStatus.age}` : ""}.</p>

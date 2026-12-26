@@ -109,6 +109,22 @@ export function CustomRequestFormPage() {
   }, [id, loading, user]);
 
   useEffect(() => {
+    if (id) return;
+    const params = new URLSearchParams(location.search);
+    const nextQ = params.get("q") || "";
+    const nextCountry = params.get("country") || "";
+    const nextCity = params.get("city") || "";
+    if (!nextQ && !nextCountry && !nextCity) return;
+    setForm((current) => ({
+      ...current,
+      title: current.title || nextQ,
+      description: current.description || (nextQ ? `Need help with: ${nextQ}` : current.description),
+      country: nextCountry || current.country,
+      city: nextCity || current.city,
+    }));
+  }, [id, location.search]);
+
+  useEffect(() => {
     if (!id) return;
     api<{ request: JobSummary }>(`/api/custom-requests/${id}`)
       .then((data) => {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, findAdvertisingSpam, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -8,10 +8,13 @@ import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 import { DeleteAccountCard } from "../components/DeleteAccountCard";
-import { clearDraft, loadDraft } from "../lib/drafts";
+import { clearDraft, consumeReturnTo, loadDraft, readReturnTo } from "../lib/drafts";
 
 export function ProfilePage() {
   const { user, loading, setUser } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const returnTo = readReturnTo(location.search);
   const [form, setForm] = useState({
     name: user?.name || "",
     country: user?.country || "US",
@@ -91,6 +94,33 @@ export function ProfilePage() {
     window.addEventListener("bunny-assistant-draft", applyDraft);
     return () => window.removeEventListener("bunny-assistant-draft", applyDraft);
   }, []);
+
+  useEffect(() => {
+    if (!user?.verifiedBadge) return;
+    const next = readReturnTo(location.search);
+    if (next !== "/dating" && location.hash !== "#verification") return;
+    if (!next.startsWith("/")) return;
+    consumeReturnTo(location.search);
+    navigate(next);
+  }, [user?.verifiedBadge, location.search, navigate]);
+
+  useEffect(() => {
+    if (location.hash !== "#verification") return;
+    let tries = 0;
+    const scrollToVerification = () => {
+      const card = document.getElementById("verification");
+      if (!card) return false;
+      card.scrollIntoView({ behavior: tries < 2 ? "smooth" : "auto", block: "start" });
+      return true;
+    };
+    scrollToVerification();
+    const timer = window.setInterval(() => {
+      tries += 1;
+      scrollToVerification();
+      if (tries >= 16) window.clearInterval(timer);
+    }, 120);
+    return () => window.clearInterval(timer);
+  }, [location.hash, user?.id, loading]);
 
   useEffect(() => {
     if (!user) return;
@@ -465,9 +495,12 @@ export function ProfilePage() {
         </div>
       </form>
 
-      <div className="card">
+      <div className="card verification-card" id="verification">
         <h2>Identity verification</h2>
         <p>Verify with a free, instant phone or email check plus a live selfie, or use Stripe Identity. A Verified badge appears on your profile after verification.</p>
+        {returnTo.startsWith("/") ? (
+          <p className="muted">After you verify, Bunny will return you to {returnTo === "/dating" ? "Dating" : "where you left off"}.</p>
+        ) : null}
         {identitySaved && <div className="notice">{identitySaved}</div>}
         {identityError && <div className="error">{identityError}</div>}
         {user.verifiedBadge ? (
@@ -554,6 +587,8 @@ export function ProfilePage() {
                     });
                     setUser(data.user);
                     setIdentitySaved("Identity verified");
+                    const next = consumeReturnTo(location.search);
+                    if (next.startsWith("/")) navigate(next);
                   } catch (err) {
                     setIdentityError(err instanceof Error ? err.message : "Could not complete selfie verification");
                   } finally {
@@ -581,7 +616,13 @@ export function ProfilePage() {
                       window.location.href = data.url;
                       return;
                     }
-                    if (data.user) setUser(data.user);
+                    if (data.user) {
+                      setUser(data.user);
+                      if (data.user.verifiedBadge) {
+                        const next = consumeReturnTo(location.search);
+                        if (next.startsWith("/")) navigate(next);
+                      }
+                    }
                     setIdentitySaved("Identity verification started");
                   } catch (err) {
                     setIdentityError(err instanceof Error ? err.message : "Could not start identity verification");

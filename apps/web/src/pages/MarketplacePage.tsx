@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   MARKETPLACE_CATEGORIES,
   MARKETPLACE_CONDITIONS,
@@ -16,16 +16,17 @@ import { MarketplacePhoto } from "../components/MarketplacePhoto";
 export function MarketplacePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(search.get("q") || "");
   const [category, setCategory] = useState("");
   const [condition, setCondition] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
-  const [country, setCountry] = useState("");
+  const [country, setCountry] = useState(search.get("country") || "");
   const [county, setCounty] = useState("");
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState(search.get("city") || "");
   const [sort, setSort] = useState("newest");
   const [error, setError] = useState("");
 
