@@ -1451,6 +1451,17 @@ body:has(.home-route) {
   line-height: 1.25;
   color: var(--royal-ink);
 }
+.royal-hero-offer {
+  margin: 8px auto 0;
+  max-width: 36rem;
+  color: var(--royal-ink);
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.royal-hero-offer span {
+  display: block;
+}
 .royal-hero-explain {
   margin: 8px 0 0;
   color: var(--royal-muted);
@@ -1850,6 +1861,7 @@ body:has(.home-route) {
   .royal-hero-actions,
   .royal-protect { width: min(680px, calc(100% - 24px)); }
   .royal-hero-intro { margin-top: 6px; }
+  .royal-hero-offer { margin-top: 6px; font-size: 0.95rem; line-height: 1.38; }
   .royal-hero-explain { font-size: 0.92rem; }
   .royal-hero-actions { margin: 10px auto 6px; }
   .royal-hero-actions .royal-cta { flex: 1 1 100%; max-width: none; }
