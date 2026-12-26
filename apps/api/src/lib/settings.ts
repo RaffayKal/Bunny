@@ -13,6 +13,7 @@ export const SETTING_KEYS = {
   jobsEnabled: "jobsEnabled",
   marketplaceEnabled: "marketplaceEnabled",
   datingEnabled: "datingEnabled",
+  datingActive: "datingActive",
 } as const;
 
 export const DEFAULT_PHOTO_RETENTION_DAYS = 180;
@@ -103,7 +104,11 @@ export async function getMarketplaceEnabled() {
 }
 
 export async function getDatingEnabled() {
-  return readBooleanSetting(SETTING_KEYS.datingEnabled, false);
+  return readBooleanSetting(SETTING_KEYS.datingEnabled, true);
+}
+
+export async function getDatingActive() {
+  return readBooleanSetting(SETTING_KEYS.datingActive, true);
 }
 
 export async function getPlatformControls() {
@@ -112,6 +117,7 @@ export async function getPlatformControls() {
     jobsEnabled: await getJobsEnabled(),
     marketplaceEnabled: await getMarketplaceEnabled(),
     datingEnabled: await getDatingEnabled(),
+    datingActive: await getDatingActive(),
   };
 }
 
@@ -171,18 +177,20 @@ export async function ensurePlatformDefaults() {
     [SETTING_KEYS.maintenanceMode, "false"],
     [SETTING_KEYS.jobsEnabled, "true"],
     [SETTING_KEYS.marketplaceEnabled, "true"],
-    [SETTING_KEYS.datingEnabled, "false"],
+    [SETTING_KEYS.datingEnabled, "true"],
+    [SETTING_KEYS.datingActive, "true"],
   ];
   for (const [key, value] of defaults) {
     const existing = await prisma.appSetting.findUnique({ where: { key } });
     if (!existing) await prisma.appSetting.create({ data: { key, value } });
   }
-  // Phase 1: hide Dating until an admin turns it on for Phase 3. Existing
-  // databases were seeded with the previous default of true, so apply this once.
-  const phase1Hide = await prisma.appSetting.findUnique({ where: { key: "datingPhase1Hidden" } });
-  if (!phase1Hide) {
-    await writeSetting(SETTING_KEYS.datingEnabled, "false");
-    await writeSetting("datingPhase1Hidden", "true");
+  // Phase 3: Dating is live by default. Apply once so existing Phase 1 databases
+  // turn Dating on. After that, Admin Controls remain authoritative.
+  const phase3Live = await prisma.appSetting.findUnique({ where: { key: "datingPhase3Live" } });
+  if (!phase3Live) {
+    await writeSetting(SETTING_KEYS.datingEnabled, "true");
+    await writeSetting(SETTING_KEYS.datingActive, "true");
+    await writeSetting("datingPhase3Live", "true");
   }
   const retention = await prisma.appSetting.findUnique({ where: { key: SETTING_KEYS.photoRetentionDays } });
   if (retention?.value === "2555") {

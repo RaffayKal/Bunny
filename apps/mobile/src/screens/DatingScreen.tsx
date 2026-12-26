@@ -14,10 +14,12 @@ import {
 } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useDatingActive } from "../lib/platformControls";
 import { ui } from "./ui";
 
 export function DatingScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
+  const datingActive = useDatingActive();
   const [tab, setTab] = useState<"discover" | "likes" | "matches">("discover");
   const [profiles, setProfiles] = useState<DatingProfileDto[]>([]);
   const [likes, setLikes] = useState<DatingProfileDto[]>([]);
@@ -115,6 +117,10 @@ export function DatingScreen({ navigation }: { navigation: any }) {
       navigation.navigate("Login");
       return;
     }
+    if (!datingActive) {
+      setError("Dating activity is paused right now. New profiles, likes, and matches are temporarily unavailable.");
+      return;
+    }
     const data = await api<{ matched: boolean }>(`/api/dating/${userId}/${action}`, { method: "POST", body: JSON.stringify({}) });
     await load();
     if (data.matched) navigation.navigate("DatingChat", { userId });
@@ -141,6 +147,7 @@ export function DatingScreen({ navigation }: { navigation: any }) {
       <Text style={ui.muted}>{DATING_MEMBERSHIP_NOTE}</Text>
       <Text style={ui.muted}>Upload up to 6 photos.</Text>
       {error ? <Text style={ui.error}>{error}</Text> : null}
+      {!datingActive ? <Text style={ui.muted}>Dating activity is paused right now. You can still browse, but new profiles, likes, and matches are temporarily unavailable.</Text> : null}
       {showSetup ? (
         <View style={ui.card}>
           <Text style={ui.h2}>{mine ? "Confirm your gender and preferences" : "Set up Dating"}</Text>

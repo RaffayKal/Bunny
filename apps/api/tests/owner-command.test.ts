@@ -51,6 +51,7 @@ async function restoreControls() {
   await writeSetting(SETTING_KEYS.jobsEnabled, "true");
   await writeSetting(SETTING_KEYS.marketplaceEnabled, "true");
   await writeSetting(SETTING_KEYS.datingEnabled, "true");
+  await writeSetting(SETTING_KEYS.datingActive, "true");
   await writeSetting(SETTING_KEYS.allowNewSignups, "true");
 }
 

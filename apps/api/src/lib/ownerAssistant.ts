@@ -13,6 +13,7 @@ import {
   SETTING_KEYS,
   getAllowNewSignups,
   getAnnouncementBanner,
+  getDatingActive,
   getDatingEnabled,
   getJobsEnabled,
   getMaintenanceMode,
@@ -261,11 +262,17 @@ export function parseOwnerCommand(message: string, helper: OwnerHelperId = "chie
   if (/\b(resume|enable)\b.{0,20}\bmarketplace\b/.test(lower)) {
     return { kind: "write", action: "toggle_setting", params: { key: "marketplaceEnabled", value: true } };
   }
-  if (/\b(pause|disable)\b.{0,16}\bdating\b/.test(lower)) {
+  if (/\b(hide|conceal)\b.{0,16}\bdating\b/.test(lower) || /\bdating (hidden|off|phase 1)\b/.test(lower)) {
     return { kind: "write", action: "toggle_setting", params: { key: "datingEnabled", value: false } };
   }
-  if (/\b(resume|enable)\b.{0,16}\bdating\b/.test(lower)) {
+  if (/\b(show|unhide)\b.{0,16}\bdating\b/.test(lower) || /\bdating (shown|visible|phase 3)\b/.test(lower)) {
     return { kind: "write", action: "toggle_setting", params: { key: "datingEnabled", value: true } };
+  }
+  if (/\b(pause|disable|stop)\b.{0,16}\bdating\b/.test(lower) || /\bdating (paused)\b/.test(lower)) {
+    return { kind: "write", action: "toggle_setting", params: { key: "datingActive", value: false } };
+  }
+  if (/\b(resume|enable|unpause)\b.{0,16}\bdating\b/.test(lower) || /\bdating (live|on)\b/.test(lower)) {
+    return { kind: "write", action: "toggle_setting", params: { key: "datingActive", value: true } };
   }
   if (/\b(block|stop|disable).{0,16}signups?\b/.test(lower)) {
     return { kind: "write", action: "toggle_setting", params: { key: "allowNewSignups", value: false } };
@@ -441,6 +448,7 @@ async function runRead(action: string, params: Record<string, unknown>) {
         jobsEnabled: await getJobsEnabled(),
         marketplaceEnabled: await getMarketplaceEnabled(),
         datingEnabled: await getDatingEnabled(),
+        datingActive: await getDatingActive(),
       },
     };
   }
@@ -577,7 +585,7 @@ export async function executeOwnerWrite(opts: {
   if (action === "toggle_setting" || action === "update_setting") {
     const key = String(params.key || "");
     const value = params.value;
-    if (key === "maintenanceMode" || key === "jobsEnabled" || key === "marketplaceEnabled" || key === "datingEnabled" || key === "allowNewSignups") {
+    if (key === "maintenanceMode" || key === "jobsEnabled" || key === "marketplaceEnabled" || key === "datingEnabled" || key === "datingActive" || key === "allowNewSignups") {
       await writeSetting(key, value ? "true" : "false");
     } else if (key === "announcementBanner") {
       await writeSetting(SETTING_KEYS.announcementBanner, String(value || "").slice(0, 280));

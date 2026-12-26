@@ -3,6 +3,7 @@ import { api } from "./api";
 
 export type PlatformControls = {
   datingEnabled: boolean;
+  datingActive: boolean;
   jobsEnabled: boolean;
   marketplaceEnabled: boolean;
   maintenanceMode: boolean;
@@ -10,7 +11,8 @@ export type PlatformControls = {
 };
 
 const DEFAULT_CONTROLS: PlatformControls = {
-  datingEnabled: false,
+  datingEnabled: true,
+  datingActive: true,
   jobsEnabled: true,
   marketplaceEnabled: true,
   maintenanceMode: false,
@@ -26,13 +28,15 @@ export function PlatformControlsProvider({ children }: { children: ReactNode }) 
     const refresh = () => {
       void api<{
         datingEnabled?: boolean;
+        datingActive?: boolean;
         jobsEnabled?: boolean;
         marketplaceEnabled?: boolean;
         maintenanceMode?: boolean;
       }>("/api/meta")
         .then((data) => {
           setControls({
-            datingEnabled: data.datingEnabled === true,
+            datingEnabled: data.datingEnabled !== false,
+            datingActive: data.datingActive !== false,
             jobsEnabled: data.jobsEnabled !== false,
             marketplaceEnabled: data.marketplaceEnabled !== false,
             maintenanceMode: Boolean(data.maintenanceMode),

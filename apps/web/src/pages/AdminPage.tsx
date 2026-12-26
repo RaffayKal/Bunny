@@ -6,9 +6,14 @@ import { useAuth } from "../lib/auth";
 import { AuthImage, PhotoLightbox } from "../components/AuthImage";
 import { CountrySelect } from "../components/CountrySelect";
 import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
+import { AdminMetricCard } from "../components/AdminMetricCards";
+import { AdminMetricDrawer } from "../components/AdminMetricDrawer";
+import { DatingMasterSwitch } from "../components/DatingMasterSwitch";
+import { AdminKillSwitch } from "../components/AdminKillSwitch";
 import { AdminDatingPanel } from "./AdminDatingPanel";
 import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
 import { AdminHelpersPanel } from "./AdminHelpersPanel";
+import type { AdminHomeMetricKey, AdminMetricDrilldown } from "../lib/adminMetrics";
 
 type Tab = "overview" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
 
@@ -190,7 +195,8 @@ export function AdminPage() {
     maintenanceMode: false,
     jobsEnabled: true,
     marketplaceEnabled: true,
-    datingEnabled: false,
+    datingEnabled: true,
+    datingActive: true,
   });
   const [broadcast, setBroadcast] = useState({ audience: "all_users" as "all_users" | "active_members", subject: "", message: "" });
   const [broadcastPreview, setBroadcastPreview] = useState<number | null>(null);
@@ -239,6 +245,10 @@ export function AdminPage() {
   const [marketplaceReports, setMarketplaceReports] = useState<AdminMarketplaceReportDto[]>([]);
   const [marketplaceQuery, setMarketplaceQuery] = useState({ q: "", category: "", city: "", county: "", status: "", minPrice: "", maxPrice: "", minPhotos: "", minReports: "" });
   const [marketplaceReportStatus, setMarketplaceReportStatus] = useState("open");
+  const [metricKey, setMetricKey] = useState<AdminHomeMetricKey | null>(null);
+  const [metricDrilldown, setMetricDrilldown] = useState<AdminMetricDrilldown | null>(null);
+  const [metricLoading, setMetricLoading] = useState(false);
+  const [metricError, setMetricError] = useState("");
 
   function ownerRailLabel(rail: string) {
     if (rail === "ach") return "ACH";
@@ -348,6 +358,37 @@ export function AdminPage() {
     return `${b.open} open · ${b.inProgress} in progress · ${b.awaitingSignoff} awaiting sign-off · ${b.completed} completed · ${b.disputed} disputed`;
   }, [overview]);
 
+  async function inspectMetric(nextKey: AdminHomeMetricKey) {
+    setMetricKey(nextKey);
+    setMetricDrilldown(null);
+    setMetricError("");
+    setMetricLoading(true);
+    try {
+      setMetricDrilldown(await api<AdminMetricDrilldown>(`/api/admin/metrics/${nextKey}`));
+    } catch (err) {
+      setMetricError(err instanceof Error ? err.message : "Could not load those records");
+    } finally {
+      setMetricLoading(false);
+    }
+  }
+
+  function closeMetricDrawer() {
+    setMetricKey(null);
+    setMetricDrilldown(null);
+    setMetricError("");
+    setMetricLoading(false);
+  }
+
+  function setDatingEnabled(datingEnabled: boolean) {
+    setSettings({ ...settings, datingEnabled });
+    void runAdminAction(async () => {
+      await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingEnabled }) });
+      window.dispatchEvent(new Event("bunny-meta"));
+      setActionNotice(datingEnabled ? "Dating is SHOWN (Phase 3)." : "Dating is HIDDEN (Phase 1). Profiles and data are preserved.");
+      await loadTab("settings");
+    });
+  }
+
   if (!user?.isAdmin) {
     return (
       <div className="card">
@@ -438,25 +479,37 @@ export function AdminPage() {
       {tab === "overview" && overview && (
         <>
           <div className="stat-grid">
-            <div className="stat-card"><span className="muted">Total users</span><strong>{overview.totals.totalUsers}</strong></div>
-            <div className="stat-card"><span className="muted">Active members</span><strong>{overview.totals.activeMembers}</strong></div>
-            <div className="stat-card"><span className="muted">Membership revenue</span><strong>{formatMoney(overview.totals.membershipRevenue, "USD", "en-US")}</strong></div>
-            <div className="stat-card"><span className="muted">Protected Payment held</span><strong>{formatMoney(overview.totals.escrowHeld, "USD", "en-US")}</strong></div>
-            <div className="stat-card"><span className="muted">Released to helpers</span><strong>{formatMoney(overview.totals.releasedToHelpers, "USD", "en-US")}</strong></div>
-            <div className="stat-card"><span className="muted">Refunded</span><strong>{formatMoney(overview.totals.refunded, "USD", "en-US")}</strong></div>
-            <div className="stat-card"><span className="muted">Open disputes</span><strong>{overview.totals.openDisputes}</strong></div>
-            <div className="stat-card"><span className="muted">Bookings</span><strong>{overview.totals.bookings.open + overview.totals.bookings.inProgress + overview.totals.bookings.awaitingSignoff + overview.totals.bookings.completed + overview.totals.bookings.disputed}</strong><span className="muted">{bookingTotalLabel}</span></div>
-            <div className="stat-card"><span className="muted">Held in Vault (Available)</span><strong>{formatMoney(overview.totals.vault?.heldInVault || 0, "USD", "en-US")}</strong></div>
-            <div className="stat-card"><span className="muted">Total Collected</span><strong>{formatMoney(overview.totals.vault?.totalCollected || 0, "USD", "en-US")}</strong></div>
-            <div className="stat-card"><span className="muted">Total Withdrawn to Bank</span><strong>{formatMoney(overview.totals.vault?.totalWithdrawnToBank || 0, "USD", "en-US")}</strong></div>
-            <div className="stat-card"><span className="muted">Dating profiles</span><strong>{overview.totals.dating?.totalProfiles || 0}</strong></div>
-            <div className="stat-card"><span className="muted">Active Dating profiles</span><strong>{overview.totals.dating?.activeProfiles || 0}</strong></div>
-            <div className="stat-card"><span className="muted">Open Dating reports</span><strong>{overview.totals.dating?.openReports || 0}</strong></div>
-            <div className="stat-card"><span className="muted">Mutual Dating matches</span><strong>{overview.totals.dating?.mutualMatches || 0}</strong></div>
-            <div className="stat-card"><span className="muted">Active Marketplace listings</span><strong>{overview.totals.marketplace?.activeListings || 0}</strong></div>
-            <div className="stat-card"><span className="muted">Pending / sold listings</span><strong>{overview.totals.marketplace?.pendingOrSoldListings || 0}</strong><span className="muted">{overview.totals.marketplace?.pendingListings || 0} pending · {overview.totals.marketplace?.soldListings || 0} sold</span></div>
-            <div className="stat-card"><span className="muted">Marketplace offers</span><strong>{overview.totals.marketplace?.totalOffers || 0}</strong></div>
-            <div className="stat-card"><span className="muted">Open Marketplace reports</span><strong>{overview.totals.marketplace?.openReports || 0}</strong></div>
+            <AdminMetricCard metricKey="total-users" label="Total users" value={overview.totals.totalUsers} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="active-members" label="Active members" value={overview.totals.activeMembers} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="membership-revenue" label="Membership revenue" value={formatMoney(overview.totals.membershipRevenue, "USD", "en-US")} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="protected-payment-held" label="Protected Payment held" value={formatMoney(overview.totals.escrowHeld, "USD", "en-US")} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="released-to-helpers" label="Released to helpers" value={formatMoney(overview.totals.releasedToHelpers, "USD", "en-US")} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="refunded" label="Refunded" value={formatMoney(overview.totals.refunded, "USD", "en-US")} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="open-disputes" label="Open disputes" value={overview.totals.openDisputes} onInspect={inspectMetric} />
+            <AdminMetricCard
+              metricKey="bookings"
+              label="Bookings"
+              value={overview.totals.bookings.open + overview.totals.bookings.inProgress + overview.totals.bookings.awaitingSignoff + overview.totals.bookings.completed + overview.totals.bookings.disputed}
+              detail={bookingTotalLabel}
+              onInspect={inspectMetric}
+            />
+            <AdminMetricCard metricKey="held-in-vault" label="Held in Vault (Available)" value={formatMoney(overview.totals.vault?.heldInVault || 0, "USD", "en-US")} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="total-collected" label="Total Collected" value={formatMoney(overview.totals.vault?.totalCollected || 0, "USD", "en-US")} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="total-withdrawn-to-bank" label="Total Withdrawn to Bank" value={formatMoney(overview.totals.vault?.totalWithdrawnToBank || 0, "USD", "en-US")} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="dating-profiles" label="Dating profiles" value={overview.totals.dating?.totalProfiles || 0} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="active-dating-profiles" label="Active Dating profiles" value={overview.totals.dating?.activeProfiles || 0} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="open-dating-reports" label="Open Dating reports" value={overview.totals.dating?.openReports || 0} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="mutual-dating-matches" label="Mutual Dating matches" value={overview.totals.dating?.mutualMatches || 0} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="active-marketplace-listings" label="Active Marketplace listings" value={overview.totals.marketplace?.activeListings || 0} onInspect={inspectMetric} />
+            <AdminMetricCard
+              metricKey="pending-sold-listings"
+              label="Pending / sold listings"
+              value={overview.totals.marketplace?.pendingOrSoldListings || 0}
+              detail={`${overview.totals.marketplace?.pendingListings || 0} pending · ${overview.totals.marketplace?.soldListings || 0} sold`}
+              onInspect={inspectMetric}
+            />
+            <AdminMetricCard metricKey="marketplace-offers" label="Marketplace offers" value={overview.totals.marketplace?.totalOffers || 0} onInspect={inspectMetric} />
+            <AdminMetricCard metricKey="open-marketplace-reports" label="Open Marketplace reports" value={overview.totals.marketplace?.openReports || 0} onInspect={inspectMetric} />
           </div>
           <div className="card">
             <h2>Recent platform activity</h2>
@@ -976,89 +1029,74 @@ export function AdminPage() {
       {tab === "settings" && !ownerPayouts && <div className="card"><p className="muted">Loading live settings…</p></div>}
       {tab === "settings" && ownerPayouts && (
         <div className="stack">
+          <DatingMasterSwitch enabled={settings.datingEnabled} onToggle={setDatingEnabled} />
           <div className="card royal-kill-switches">
             <h2>Platform Kill Switches</h2>
             <p className="muted">Pause writes instantly. Admins always bypass these switches so the owner cannot lock themselves out.</p>
-            <label className="royal-kill-switch">
-              <input
-                type="checkbox"
-                checked={settings.maintenanceMode}
-                onChange={(e) => {
-                  const maintenanceMode = e.target.checked;
-                  setSettings({ ...settings, maintenanceMode });
-                  void runAdminAction(async () => {
-                    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ maintenanceMode }) });
-                    window.dispatchEvent(new Event("bunny-meta"));
-                    setActionNotice(maintenanceMode ? "Maintenance mode is on." : "Maintenance mode is off.");
-                    await loadTab("settings");
-                  });
-                }}
-              />
-              <span>
-                <strong>{settings.maintenanceMode ? "Maintenance mode is on" : "Maintenance mode is off"}</strong>
-                <span className="muted">When on, members see a maintenance notice and write actions pause. Admins keep full access.</span>
-              </span>
-            </label>
-            <label className="royal-kill-switch">
-              <input
-                type="checkbox"
-                checked={!settings.jobsEnabled}
-                onChange={(e) => {
-                  const jobsEnabled = !e.target.checked;
-                  setSettings({ ...settings, jobsEnabled });
-                  void runAdminAction(async () => {
-                    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ jobsEnabled }) });
-                    window.dispatchEvent(new Event("bunny-meta"));
-                    setActionNotice(jobsEnabled ? "Jobs and bookings are live." : "Jobs and bookings are paused.");
-                    await loadTab("settings");
-                  });
-                }}
-              />
-              <span>
-                <strong>{settings.jobsEnabled ? "Jobs and bookings are live" : "Jobs and bookings are paused"}</strong>
-                <span className="muted">Pause new job and booking creation for members.</span>
-              </span>
-            </label>
-            <label className="royal-kill-switch">
-              <input
-                type="checkbox"
-                checked={!settings.marketplaceEnabled}
-                onChange={(e) => {
-                  const marketplaceEnabled = !e.target.checked;
-                  setSettings({ ...settings, marketplaceEnabled });
-                  void runAdminAction(async () => {
-                    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ marketplaceEnabled }) });
-                    window.dispatchEvent(new Event("bunny-meta"));
-                    setActionNotice(marketplaceEnabled ? "Marketplace listings are live." : "Marketplace listings are paused.");
-                    await loadTab("settings");
-                  });
-                }}
-              />
-              <span>
-                <strong>{settings.marketplaceEnabled ? "Marketplace listings are live" : "Marketplace listings are paused"}</strong>
-                <span className="muted">Pause new Marketplace listing creation for members.</span>
-              </span>
-            </label>
-            <label className="royal-kill-switch">
-              <input
-                type="checkbox"
-                checked={settings.datingEnabled}
-                onChange={(e) => {
-                  const datingEnabled = e.target.checked;
-                  setSettings({ ...settings, datingEnabled });
-                  void runAdminAction(async () => {
-                    await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingEnabled }) });
-                    window.dispatchEvent(new Event("bunny-meta"));
-                    setActionNotice(datingEnabled ? "Dating is live for Phase 3." : "Dating is hidden for Phase 1.");
-                    await loadTab("settings");
-                  });
-                }}
-              />
-              <span>
-                <strong>Dating (Phase 3)</strong>
-                <span className="muted">{settings.datingEnabled ? "Dating is on. Members can open Dating, browse profiles, and match." : "Dating is hidden. Jobs and Marketplace stay live. Turn this on in Phase 3 without a code deploy."}</span>
-              </span>
-            </label>
+            <AdminKillSwitch
+              checked={settings.maintenanceMode}
+              status={settings.maintenanceMode ? "ON" : "OFF"}
+              tone={settings.maintenanceMode ? "on" : "off"}
+              title={settings.maintenanceMode ? "Maintenance mode is ON" : "Maintenance mode is OFF"}
+              helper="Checked = ON. When on, members see a maintenance notice and write actions pause. Admins keep full access."
+              onChange={(maintenanceMode) => {
+                setSettings({ ...settings, maintenanceMode });
+                void runAdminAction(async () => {
+                  await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ maintenanceMode }) });
+                  window.dispatchEvent(new Event("bunny-meta"));
+                  setActionNotice(maintenanceMode ? "Maintenance mode is ON." : "Maintenance mode is OFF.");
+                  await loadTab("settings");
+                });
+              }}
+            />
+            <AdminKillSwitch
+              checked={settings.jobsEnabled}
+              status={settings.jobsEnabled ? "LIVE" : "PAUSED"}
+              tone={settings.jobsEnabled ? "live" : "paused"}
+              title={settings.jobsEnabled ? "Jobs and bookings are live" : "Jobs and bookings are paused"}
+              helper="Checked = LIVE. Uncheck to pause new job and booking creation for members."
+              onChange={(jobsEnabled) => {
+                setSettings({ ...settings, jobsEnabled });
+                void runAdminAction(async () => {
+                  await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ jobsEnabled }) });
+                  window.dispatchEvent(new Event("bunny-meta"));
+                  setActionNotice(jobsEnabled ? "Jobs and bookings are live." : "Jobs and bookings are paused.");
+                  await loadTab("settings");
+                });
+              }}
+            />
+            <AdminKillSwitch
+              checked={settings.marketplaceEnabled}
+              status={settings.marketplaceEnabled ? "LIVE" : "PAUSED"}
+              tone={settings.marketplaceEnabled ? "live" : "paused"}
+              title={settings.marketplaceEnabled ? "Marketplace listings are live" : "Marketplace listings are paused"}
+              helper="Checked = LIVE. Uncheck to pause new Marketplace listing creation for members."
+              onChange={(marketplaceEnabled) => {
+                setSettings({ ...settings, marketplaceEnabled });
+                void runAdminAction(async () => {
+                  await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ marketplaceEnabled }) });
+                  window.dispatchEvent(new Event("bunny-meta"));
+                  setActionNotice(marketplaceEnabled ? "Marketplace listings are live." : "Marketplace listings are paused.");
+                  await loadTab("settings");
+                });
+              }}
+            />
+            <AdminKillSwitch
+              checked={settings.datingActive}
+              status={settings.datingActive ? "LIVE" : "PAUSED"}
+              tone={settings.datingActive ? "live" : "paused"}
+              title={settings.datingActive ? "Dating activity is live" : "Dating activity is paused"}
+              helper="Checked = LIVE. Uncheck to pause new Dating profiles, likes/swipes, and matches. This is separate from Show/Hide Dating."
+              onChange={(datingActive) => {
+                setSettings({ ...settings, datingActive });
+                void runAdminAction(async () => {
+                  await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingActive }) });
+                  window.dispatchEvent(new Event("bunny-meta"));
+                  setActionNotice(datingActive ? "Dating activity is live." : "Dating activity is paused. New profiles, likes, and matches are blocked.");
+                  await loadTab("settings");
+                });
+              }}
+            />
           </div>
           <form className="card" onSubmit={(e) => {
             e.preventDefault();
@@ -1073,6 +1111,7 @@ export function AdminPage() {
               jobsEnabled: settings.jobsEnabled,
               marketplaceEnabled: settings.marketplaceEnabled,
               datingEnabled: settings.datingEnabled,
+              datingActive: settings.datingActive,
             };
             void runAdminAction(async () => {
               await api("/api/admin/settings", { method: "PUT", body: JSON.stringify(next) });
@@ -1308,6 +1347,13 @@ export function AdminPage() {
         </div>
       )}
       {lightbox && <PhotoLightbox src={lightbox.src} alt={lightbox.alt} onClose={() => setLightbox(null)} />}
+      <AdminMetricDrawer
+        open={Boolean(metricKey)}
+        loading={metricLoading}
+        error={metricError}
+        drilldown={metricDrilldown}
+        onClose={closeMetricDrawer}
+      />
       {helpersOpen && tab !== "helpers" ? (
         <div className="owner-ai-slideover" role="dialog" aria-label="Owner AI Helpers">
           <button className="owner-ai-slideover-backdrop" type="button" aria-label="Close AI Helpers" onClick={() => setHelpersOpen(false)} />

@@ -94,6 +94,7 @@ export function createApp() {
       jobsEnabled: settings.jobsEnabled,
       marketplaceEnabled: settings.marketplaceEnabled,
       datingEnabled: settings.datingEnabled,
+      datingActive: settings.datingActive,
       checkrEnabled: checkrEnabled(),
       stripePublishableKey: env.stripePublishableKey || null,
     });
