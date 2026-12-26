@@ -206,7 +206,10 @@ bookingsRouter.post(
   }),
 );
 
-async function sendJobBoard(req: AuthedRequest, res: { json: (body: unknown) => void }) {
+async function sendJobBoard(
+  req: AuthedRequest,
+  res: { json: (body: unknown) => void; setHeader: (name: string, value: string) => void },
+) {
   const board = await listJobBoard(
     {
       county: typeof req.query.county === "string" ? req.query.county : "",
@@ -221,6 +224,7 @@ async function sendJobBoard(req: AuthedRequest, res: { json: (body: unknown) => 
     },
     (req as AuthedRequest).user?.id,
   );
+  res.setHeader("Cache-Control", "no-store");
   res.json({ jobs: board.jobs, counties: board.counties, requests: board.jobs, services: board.services });
 }
 

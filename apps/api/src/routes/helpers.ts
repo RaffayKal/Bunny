@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { customServiceVisibleOnCategory, isDatingJobCategory } from "@bunny/shared";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
-import { listCustomServices, listHelpers, toHelperListing } from "../lib/helpers.js";
+import { helperOffersServices, listCustomServices, listHelpers, toHelperListing } from "../lib/helpers.js";
 import { listPlatformCategories, resolveLiveCategory } from "../lib/settings.js";
 import { prisma } from "../db.js";
 
@@ -91,7 +91,7 @@ helpersRouter.get(
       where: { id: routeParam(req.params.id) },
       include: { services: true },
     });
-    if (!user) throw new HttpError(404, "Helper not found");
+    if (!user || !helperOffersServices(user)) throw new HttpError(404, "Helper not found");
     const reviews = await prisma.review.findMany({
       where: { revieweeId: user.id },
       include: { reviewer: true, reviewee: true },

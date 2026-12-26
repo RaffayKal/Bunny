@@ -40,9 +40,9 @@ export async function toHelperListing(
   category?: string,
 ): Promise<HelperListing> {
   const publicUser = await toPublicUser(user);
-  const services = (user.services ?? (await prisma.helperService.findMany({ where: { userId: user.id } }))).map(
-    serializeService,
-  );
+  const loaded = user.services ?? (await prisma.helperService.findMany({ where: { userId: user.id } }));
+  const offering = helperOffersServices({ ...user, services: loaded });
+  const services = offering ? loaded.map(serializeService) : [];
   const matched =
     (category
       ? services.find((service) => !service.isCustom && service.category === category) ||
@@ -59,8 +59,9 @@ export async function toHelperListing(
 
 export function helperOffersServices(user: User & { services?: HelperService[] }) {
   if (user.suspended) return false;
-  if (user.offerServices) return true;
-  return Array.isArray(user.services) && user.services.length > 0;
+  if (!user.offerServices) return false;
+  if (Array.isArray(user.services) && user.services.length === 0) return false;
+  return true;
 }
 
 function cityFilter(city?: string) {
@@ -79,6 +80,7 @@ function listedHelperWhere(opts: {
 }) {
   return {
     suspended: false,
+    offerServices: true,
     country: opts.country || undefined,
     availableToday: opts.availableToday ? true : undefined,
     bringsOwnTools: opts.bringsOwnTools ? true : undefined,

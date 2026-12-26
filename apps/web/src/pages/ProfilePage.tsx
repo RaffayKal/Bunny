@@ -233,19 +233,22 @@ export function ProfilePage() {
     }
     setError("");
     try {
+      const services = Object.entries(selected).map(([category, service]) => ({ category, ...service }));
+      const offering = offerServices && (services.length > 0 || customServices.length > 0);
       const data = await api<{ user: SessionUser }>("/api/users/me/services", {
         method: "PATCH",
         body: JSON.stringify({
-          offerServices,
+          offerServices: offering,
           availability: form.availability,
           serviceExperience: form.serviceExperience,
           availableToday,
           bringsOwnTools,
           hasTruckVan,
-          services: Object.entries(selected).map(([category, service]) => ({ category, ...service })),
+          services,
         }),
       });
       setUser(data.user);
+      setOfferServices(Boolean(data.user.offerServices));
       setCustomServices((data.user.services || []).filter((service) => service.isCustom));
       setSaved("Services saved");
     } catch (err) {
@@ -280,6 +283,7 @@ export function ProfilePage() {
             body: JSON.stringify(payload),
           });
       setUser(data.user);
+      setOfferServices(Boolean(data.user.offerServices));
       setCustomServices((data.user.services || []).filter((service) => service.isCustom));
       setCustomForm({
         id: "",
@@ -301,6 +305,7 @@ export function ProfilePage() {
     try {
       const data = await api<{ user: SessionUser }>(`/api/users/me/custom-services/${id}`, { method: "DELETE" });
       setUser(data.user);
+      setOfferServices(Boolean(data.user.offerServices));
       setCustomServices((data.user.services || []).filter((service) => service.isCustom));
       if (customForm.id === id) {
         setCustomForm({
@@ -419,7 +424,10 @@ export function ProfilePage() {
                         if (e.target.checked) {
                           next[category.name] = { rateType: "hourly", rateAmount: 30, experience: "" };
                           setOfferServices(true);
-                        } else delete next[category.name];
+                        } else {
+                          delete next[category.name];
+                          if (Object.keys(next).length === 0 && customServices.length === 0) setOfferServices(false);
+                        }
                         setSelected(next);
                       }}
                     />
