@@ -19,7 +19,7 @@ export type AiAssistResult = {
 };
 
 export type AiMessage = {
-  role: "system" | "user";
+  role: "system" | "user" | "assistant";
   content: string;
 };
 

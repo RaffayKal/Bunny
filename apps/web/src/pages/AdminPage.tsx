@@ -9,7 +9,25 @@ import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 import { AdminDatingPanel } from "./AdminDatingPanel";
 import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
 
-type Tab = "overview" | "users" | "bookings" | "photos" | "disputes" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
+type Tab = "overview" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
+
+type OpsEscalationRow = {
+  id: string;
+  userId: string | null;
+  contactEmail: string | null;
+  contactName: string | null;
+  category: string;
+  priority: string;
+  subject: string;
+  summary: string;
+  transcript: Array<{ role: string; text: string; at: string }>;
+  status: string;
+  needsOwner: boolean;
+  ownerNotifiedAt: string | null;
+  resolutionNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
 
 type AdminPhoto = {
   id: string;
@@ -114,6 +132,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "bookings", label: "Bookings & Payments" },
   { id: "photos", label: "Photos" },
   { id: "disputes", label: "Disputes" },
+  { id: "escalations", label: "Escalations" },
   { id: "moderation", label: "Moderation" },
   { id: "dating", label: "Dating" },
   { id: "marketplace", label: "Marketplace" },
@@ -149,6 +168,10 @@ export function AdminPage() {
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [partial, setPartial] = useState("");
   const [disputes, setDisputes] = useState<DisputeDto[]>([]);
+  const [escalations, setEscalations] = useState<OpsEscalationRow[]>([]);
+  const [escalationCounts, setEscalationCounts] = useState({ openCount: 0, urgentCount: 0 });
+  const [escalationNote, setEscalationNote] = useState<Record<string, string>>({});
+  const [openTranscript, setOpenTranscript] = useState<Record<string, boolean>>({});
   const [disputePartial, setDisputePartial] = useState<Record<string, string>>({});
   const [resolutionNote, setResolutionNote] = useState<Record<string, string>>({});
   const [requests, setRequests] = useState<Array<{ id: string; title: string; description: string; status: string; hirerName: string }>>([]);
@@ -231,6 +254,11 @@ export function AdminPage() {
         const data = await api<{ disputes: DisputeDto[] }>("/api/admin/disputes");
         setDisputes(data.disputes);
       }
+      if (next === "escalations") {
+        const data = await api<{ escalations: OpsEscalationRow[]; openCount: number; urgentCount: number }>("/api/admin/escalations");
+        setEscalations(data.escalations);
+        setEscalationCounts({ openCount: data.openCount, urgentCount: data.urgentCount });
+      }
       if (next === "moderation") {
         const q = encodeURIComponent(modQuery);
         const [customRequests, customServices, reviewData] = await Promise.all([
@@ -278,6 +306,10 @@ export function AdminPage() {
   }
 
   useEffect(() => {
+    if (window.location.hash === "#escalations") setTab("escalations");
+  }, []);
+
+  useEffect(() => {
     if (user?.isAdmin) void loadTab(tab);
   }, [user?.id, tab, userPage]);
 
@@ -313,7 +345,14 @@ export function AdminPage() {
         <p className="muted">Full visibility and control over members, bookings, Dating, Marketplace, disputes, moderation, and live platform settings.</p>
         <div className="admin-tabs">
           {TABS.map((item) => (
-            <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>
+            <button
+              key={item.id}
+              className={tab === item.id ? "active" : ""}
+              onClick={() => {
+                setTab(item.id);
+                window.history.replaceState(null, "", item.id === "escalations" ? "#escalations" : window.location.pathname);
+              }}
+            >
               {item.label}
             </button>
           ))}
@@ -649,6 +688,62 @@ export function AdminPage() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {tab === "escalations" && (
+        <div className="card" id="escalations">
+          <h2>Owner Escalations</h2>
+          <p className="muted">Bunny Desk tickets that need owner review. {escalationCounts.openCount} open · {escalationCounts.urgentCount} urgent.</p>
+          {escalations.length === 0 && <p className="muted">No escalations yet.</p>}
+          {escalations.map((item) => (
+            <div key={item.id} className="card" style={{ marginTop: 12 }}>
+              <div className="spread">
+                <strong>{item.subject}</strong>
+                <span className={`badge ops-priority-${item.priority}`}>{item.priority}</span>
+              </div>
+              <p className="muted">Ticket #{item.id} · {item.category} · {item.status}{item.needsOwner ? " · needs owner" : ""}</p>
+              <p>{item.summary}</p>
+              <p className="muted">
+                {item.contactName || "No name"} · {item.contactEmail || "No email"}
+                {item.userId ? ` · User ${item.userId}` : " · Signed out"}
+                {item.ownerNotifiedAt ? ` · Owner emailed ${new Date(item.ownerNotifiedAt).toLocaleString()}` : ""}
+              </p>
+              <button className="btn secondary" type="button" onClick={() => setOpenTranscript({ ...openTranscript, [item.id]: !openTranscript[item.id] })}>
+                {openTranscript[item.id] ? "Hide transcript" : "Show transcript"}
+              </button>
+              {openTranscript[item.id] ? (
+                <div className="stack" style={{ marginTop: 8 }}>
+                  {item.transcript.map((turn, index) => (
+                    <p key={`${item.id}-${index}`}><strong>{turn.role === "assistant" ? "Bunny Desk" : "Visitor"}:</strong> {turn.text}</p>
+                  ))}
+                </div>
+              ) : null}
+              {item.status !== "resolved" ? (
+                <div className="stack" style={{ marginTop: 8 }}>
+                  <input
+                    placeholder="Resolution note"
+                    value={escalationNote[item.id] || item.resolutionNote || ""}
+                    onChange={(e) => setEscalationNote({ ...escalationNote, [item.id]: e.target.value })}
+                  />
+                  <div className="row">
+                    {item.status !== "in_review" ? (
+                      <button className="btn secondary" type="button" onClick={() => void runAdminAction(async () => {
+                        await api(`/api/admin/escalations/${item.id}`, { method: "PATCH", body: JSON.stringify({ status: "in_review", resolutionNote: escalationNote[item.id] || item.resolutionNote || "" }) });
+                        await loadTab("escalations");
+                      })}>Mark In Review</button>
+                    ) : null}
+                    <button className="btn" type="button" onClick={() => void runAdminAction(async () => {
+                      await api(`/api/admin/escalations/${item.id}`, { method: "PATCH", body: JSON.stringify({ status: "resolved", resolutionNote: escalationNote[item.id] || item.resolutionNote || "" }) });
+                      await loadTab("escalations");
+                    })}>Resolve</button>
+                  </div>
+                </div>
+              ) : (
+                <p className="muted">Resolved{item.resolutionNote ? ` · ${item.resolutionNote}` : ""}</p>
+              )}
+            </div>
+          ))}
         </div>
       )}
 

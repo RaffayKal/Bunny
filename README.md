@@ -11,6 +11,7 @@ Bunny is a worldwide marketplace for local helpers, everyday jobs, and Dating. C
 - **38 worldwide categories**, including Dating, a county-filterable Worker Job Board, optional Checkr background checks for workers, and in-app account deletion
 - **Buy & Sell Marketplace** at `/marketplace`: $0 listing fees, $0 seller commissions, $0 paid boosts, and at least 3 photos required on every listing
 - **Owner Command Center** with live Dating and Marketplace metrics, profile and listing moderation, and report queues
+- **Bunny Desk** in the top bar for 24/7 Support, HR, Management, and Operations questions, with owner escalation when a person needs to review the case
 
 Legal pages: [Terms](https://playbunny.app/terms), [Community Guidelines](https://playbunny.app/guidelines), [Privacy](https://playbunny.app/privacy), and [Safety](https://playbunny.app/safety).
 

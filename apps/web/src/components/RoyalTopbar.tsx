@@ -5,6 +5,7 @@ import { useRoyalLocation } from "../lib/location";
 import { CountrySelect } from "./CountrySelect";
 import { NotificationCenter, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { IconBell } from "./RoyalIcons";
+import { BunnyOpsDrawer } from "./BunnyOpsDrawer";
 
 export function RoyalTopbar() {
   const { user } = useAuth();
@@ -12,6 +13,7 @@ export function RoyalTopbar() {
   const { count: alertCount, items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const locationRef = useRef<HTMLDivElement>(null);
   const [locationOpen, setLocationOpen] = useState(false);
+  const [opsOpen, setOpsOpen] = useState(false);
 
   useEffect(() => {
     if (!locationOpen) return;
@@ -61,6 +63,15 @@ export function RoyalTopbar() {
         <Link to="/membership">Membership</Link>
       </nav>
       <div className="royal-topbar-actions">
+        <button
+          className="royal-desk-btn"
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={opsOpen}
+          onClick={() => setOpsOpen(true)}
+        >
+          Desk
+        </button>
         {user ? (
           <NotificationCenter
             items={alerts}
@@ -81,6 +92,7 @@ export function RoyalTopbar() {
           <Link className="royal-account" to="/login">Sign in</Link>
         )}
       </div>
+      <BunnyOpsDrawer open={opsOpen} onClose={() => setOpsOpen(false)} />
     </header>
   );
 }

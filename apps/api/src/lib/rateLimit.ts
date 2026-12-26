@@ -83,6 +83,13 @@ export const aiRateLimit = createRateLimiter({
   keyFor: userOrIpKey,
 });
 
+export const opsRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 24,
+  message: "Too many Bunny Desk requests. Please wait and try again.",
+  keyFor: userOrIpKey,
+});
+
 export const datingActionRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 80,

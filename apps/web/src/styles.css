@@ -1146,6 +1146,83 @@ body:has(.home-route) {
 .royal-home .notification-bell-icon,
 .royal-route .notification-bell-icon { display: inline-flex; }
 .royal-account { color: var(--royal-pink-text); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.royal-desk-btn {
+  min-width: 48px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  color: var(--royal-ink);
+  padding: 0 14px;
+  font-weight: 700;
+  font-family: var(--royal-font-ui);
+  cursor: pointer;
+}
+.ops-overlay { position: fixed; inset: 0; z-index: 70; display: flex; justify-content: flex-end; }
+.ops-backdrop { position: absolute; inset: 0; border: 0; background: rgba(42, 21, 32, 0.38); }
+.ops-drawer {
+  position: relative;
+  width: min(440px, 100%);
+  height: 100%;
+  overflow: auto;
+  background: #FFFBF7;
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  box-shadow: -18px 0 40px rgba(42, 21, 32, 0.16);
+  border-left: 1.5px solid transparent;
+  background:
+    linear-gradient(#FFFBF7, #FFFBF7) padding-box,
+    var(--royal-gold-metal) border-box;
+}
+.ops-kicker {
+  margin: 0;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #8A6A2F;
+}
+.ops-drawer h2 { margin: 4px 0 0; font-family: "Cormorant Garamond", serif; font-size: 1.7rem; }
+.ops-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops-pill {
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  color: var(--royal-ink);
+  padding: 8px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ops-pill.active { background: #2A1520; color: #F6E2A1; border-color: #2A1520; }
+.ops-contact { display: grid; gap: 10px; }
+.ops-thread {
+  display: grid;
+  gap: 10px;
+  max-height: min(42vh, 360px);
+  overflow: auto;
+  padding: 4px 0;
+}
+.ops-bubble {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+.ops-bubble.assistant { background: #fff8ee; }
+.ops-bubble p { margin: 0; white-space: pre-wrap; }
+.ops-ticket { margin: 0; }
+.ops-drawer textarea { min-height: 96px; }
 
 .royal-showpiece {
   position: relative;
@@ -1492,7 +1569,9 @@ body:has(.home-route) {
   .royal-topbar { flex-wrap: nowrap; padding: 8px 14px 2px; }
   .royal-account { max-width: 120px; }
   .royal-topbar-actions { margin-left: auto; }
-  .royal-route .notification-bell, .royal-icon-btn { min-width: 44px; padding: 0 10px; }
+  .royal-route .notification-bell, .royal-icon-btn, .royal-desk-btn { min-width: 44px; min-height: 44px; padding: 0 10px; }
+  .ops-drawer { width: 100%; padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .royal-location-trigger { max-width: min(132px, 34vw); }
   .royal-showpiece { padding-top: 0; }
   .royal-showpiece-crown { width: min(308px, 84vw); }
   .royal-crest img { width: min(80px, 21vw); }
@@ -1905,3 +1984,6 @@ body:has(.royal-route) {
   background: #E11D74;
   color: #fff;
 }
+.ops-priority-urgent { background: #7f1d1d; color: #fff; }
+.ops-priority-high { background: #9a3412; color: #fff; }
+.ops-priority-normal { background: #1f2937; color: #fff; }

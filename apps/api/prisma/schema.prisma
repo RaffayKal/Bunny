@@ -106,6 +106,28 @@ model User {
   marketplaceMessagesSent MarketplaceMessage[] @relation("MarketplaceMessageSender")
   marketplaceMessagesGot  MarketplaceMessage[] @relation("MarketplaceMessageRecipient")
   socialAccounts     SocialAccount[]
+  opsEscalations     OpsEscalation[]
+}
+
+model OpsEscalation {
+  id              String    @id @default(cuid())
+  userId          String?
+  user            User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  contactEmail    String?
+  contactName     String?
+  category        String
+  priority        String
+  subject         String
+  summary         String
+  transcriptJson  String
+  status          String    @default("open")
+  needsOwner      Boolean   @default(false)
+  ownerNotifiedAt DateTime?
+  resolutionNote  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status, needsOwner, createdAt])
 }
 
 model SocialAccount {
