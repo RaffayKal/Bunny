@@ -348,6 +348,161 @@ describe("Bunny identity verification", () => {
     expect(resubmitted.body.user.verifiedBadge).toBe(false);
   });
 
+  it("lets an admin reverse a rejection and grant the verified badge", async () => {
+    const member = await signup("selfie-reverse-approve@example.com", "Selfie Reverse Approve");
+    const admin = await signup("selfie-reverse-approve-admin@example.com", "Selfie Reverse Approve Admin");
+    await prisma.user.update({ where: { id: admin.user.id }, data: { isAdmin: true } });
+
+    const submitted = await request(app)
+      .post("/api/verification/selfie")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({
+        contactMethod: "email",
+        contactValue: member.user.email,
+        selfieDataUrl: TINY_PNG,
+      });
+    expect(submitted.status).toBe(200);
+
+    const rejected = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/reject`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ reason: "Needs a clearer photo" });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.submission.status).toBe("rejected");
+    expect(rejected.body.submission.user.verifiedBadge).toBe(false);
+
+    const approved = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/approve`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({});
+    expect(approved.status).toBe(200);
+    expect(approved.body.submission.status).toBe("approved");
+    expect(approved.body.submission.rejectionReason).toBeNull();
+    expect(approved.body.submission.user.verifiedBadge).toBe(true);
+
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
+    expect(stored.verifiedBadge).toBe(true);
+    const submission = await prisma.verificationSubmission.findUniqueOrThrow({ where: { id: submitted.body.submissionId } });
+    expect(submission.status).toBe("approved");
+    expect(submission.rejectionReason).toBe("");
+
+    const status = await request(app)
+      .get("/api/verification/status")
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(status.body.verified).toBe(true);
+    expect(status.body.status).toBe("approved");
+  });
+
+  it("lets an admin reverse an approval and revoke the verified badge", async () => {
+    const member = await signup("selfie-reverse-reject@example.com", "Selfie Reverse Reject");
+    const admin = await signup("selfie-reverse-reject-admin@example.com", "Selfie Reverse Reject Admin");
+    await prisma.user.update({ where: { id: admin.user.id }, data: { isAdmin: true } });
+
+    const submitted = await request(app)
+      .post("/api/verification/selfie")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({
+        contactMethod: "email",
+        contactValue: member.user.email,
+        selfieDataUrl: TINY_PNG,
+      });
+    expect(submitted.status).toBe(200);
+
+    const approved = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/approve`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({});
+    expect(approved.status).toBe(200);
+    expect(approved.body.submission.user.verifiedBadge).toBe(true);
+
+    const rejected = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/reject`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ reason: "Changed my mind after a closer look" });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.submission.status).toBe("rejected");
+    expect(rejected.body.submission.rejectionReason).toBe("Changed my mind after a closer look");
+    expect(rejected.body.submission.user.verifiedBadge).toBe(false);
+
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: member.user.id } });
+    expect(stored.verifiedBadge).toBe(false);
+    const submission = await prisma.verificationSubmission.findUniqueOrThrow({ where: { id: submitted.body.submissionId } });
+    expect(submission.status).toBe("rejected");
+
+    const status = await request(app)
+      .get("/api/verification/status")
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(status.body.verified).toBe(false);
+    expect(status.body.status).toBe("rejected");
+    expect(status.body.rejectionReason).toBe("Changed my mind after a closer look");
+  });
+
+  it("lists revoked verification rows and lets an admin approve or reject them", async () => {
+    const member = await signup("selfie-revoked@example.com", "Selfie Revoked");
+    const admin = await signup("selfie-revoked-admin@example.com", "Selfie Revoked Admin");
+    await prisma.user.update({ where: { id: admin.user.id }, data: { isAdmin: true } });
+
+    const submitted = await request(app)
+      .post("/api/verification/selfie")
+      .set("Authorization", `Bearer ${member.token}`)
+      .send({
+        contactMethod: "email",
+        contactValue: member.user.email,
+        selfieDataUrl: TINY_PNG,
+      });
+    expect(submitted.status).toBe(200);
+
+    await prisma.verificationSubmission.update({
+      where: { id: submitted.body.submissionId },
+      data: { status: "revoked", rejectionReason: "Badge revoked", reviewedByUserId: admin.user.id, reviewedAt: new Date() },
+    });
+    await prisma.user.update({ where: { id: member.user.id }, data: { verifiedBadge: false } });
+
+    const listed = await request(app)
+      .get("/api/admin/verifications")
+      .set("Authorization", `Bearer ${admin.token}`);
+    expect(listed.status).toBe(200);
+    const row = listed.body.submissions.find((item: { id: string }) => item.id === submitted.body.submissionId);
+    expect(row.status).toBe("revoked");
+    expect(listed.body.rejectedCount).toBeGreaterThanOrEqual(1);
+
+    const rejectedFilter = await request(app)
+      .get("/api/admin/verifications?status=rejected")
+      .set("Authorization", `Bearer ${admin.token}`);
+    expect(rejectedFilter.status).toBe(200);
+    expect(rejectedFilter.body.submissions.some((item: { id: string }) => item.id === submitted.body.submissionId)).toBe(true);
+
+    const memberStatus = await request(app)
+      .get("/api/verification/status")
+      .set("Authorization", `Bearer ${member.token}`);
+    expect(memberStatus.status).toBe(200);
+    expect(memberStatus.body.verified).toBe(false);
+    expect(memberStatus.body.status).toBe("rejected");
+    expect(memberStatus.body.rejectionReason).toBe("Badge revoked");
+
+    const approved = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/approve`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({});
+    expect(approved.status).toBe(200);
+    expect(approved.body.submission.status).toBe("approved");
+    expect(approved.body.submission.user.verifiedBadge).toBe(true);
+
+    await prisma.verificationSubmission.update({
+      where: { id: submitted.body.submissionId },
+      data: { status: "revoked", rejectionReason: "Badge revoked again" },
+    });
+    await prisma.user.update({ where: { id: member.user.id }, data: { verifiedBadge: false } });
+
+    const rejected = await request(app)
+      .post(`/api/admin/verifications/${submitted.body.submissionId}/reject`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ reason: "Still not a match" });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.submission.status).toBe("rejected");
+    expect(rejected.body.submission.user.verifiedBadge).toBe(false);
+  });
+
   it("blocks non-admins from the verification review queue", async () => {
     const member = await signup("selfie-no-admin@example.com", "Selfie No Admin");
     const submitted = await request(app)
