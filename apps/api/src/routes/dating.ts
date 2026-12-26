@@ -40,6 +40,8 @@ const profileSchema = z.object({
   interests: z.union([z.array(z.string()), z.string()]).optional(),
   intentTags: z.union([z.array(z.enum(DATING_INTENT_TAGS)), z.string()]).optional(),
   lookingFor: z.string().max(240).optional(),
+  gender: z.string().max(40).optional(),
+  interestedIn: z.union([z.array(z.string()), z.string()]).optional(),
   promptQuestion: z.string().max(160).optional(),
   promptAnswer: z.string().max(400).optional(),
   country: z.string().length(2).optional(),
@@ -128,22 +130,20 @@ datingRouter.get(
     const county = typeof req.query.county === "string" ? req.query.county.trim() : "";
     const intent = typeof req.query.intent === "string" ? req.query.intent.trim() : "";
     const viewerId = (req as AuthedRequest).user?.id;
-    res.json({
-      profiles: await listDatingProfiles({
-        viewerId,
-        country,
-        city,
-        county,
-        minAge: parseOptionalInt(req.query.minAge),
-        maxAge: parseOptionalInt(req.query.maxAge),
-        intent,
-        verified: parseFlag(req.query.verified),
-        activeRecently: parseFlag(req.query.activeRecently),
-        lat: typeof req.query.lat === "string" ? req.query.lat : "",
-        lng: typeof req.query.lng === "string" ? req.query.lng : "",
-        radiusMiles: typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "",
-      }),
-    });
+    res.json(await listDatingProfiles({
+      viewerId,
+      country,
+      city,
+      county,
+      minAge: parseOptionalInt(req.query.minAge),
+      maxAge: parseOptionalInt(req.query.maxAge),
+      intent,
+      verified: parseFlag(req.query.verified),
+      activeRecently: parseFlag(req.query.activeRecently),
+      lat: typeof req.query.lat === "string" ? req.query.lat : "",
+      lng: typeof req.query.lng === "string" ? req.query.lng : "",
+      radiusMiles: typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "",
+    }));
   }),
 );
 
@@ -156,7 +156,11 @@ datingRouter.get(
       where: { userId: user.id },
       include: { user: { select: { name: true, verifiedBadge: true, suspended: true } }, photos: true },
     });
-    res.json({ profile: profile ? await serializeDatingProfile(profile, user.id) : null });
+    const serialized = profile ? await serializeDatingProfile(profile, user.id) : null;
+    res.json({
+      profile: serialized,
+      needsGenderSetup: !serialized || serialized.needsGenderSetup,
+    });
   }),
 );
 

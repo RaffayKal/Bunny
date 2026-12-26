@@ -1,5 +1,7 @@
 import type { User } from "@prisma/client";
 import {
+  DATING_GENDER_SETUP_CODE,
+  DATING_GENDER_SETUP_MESSAGE,
   DATING_INACTIVE_HIDE_DAYS,
   DATING_INTRO_NOTE_MAX,
   DATING_MAX_AGE,
@@ -8,8 +10,12 @@ import {
   DATING_PHOTO_MAX_BYTES,
   ageFromDateOfBirth,
   datingActivityLabel,
+  datingGenderSetupComplete,
+  datingProfilesMutuallyCompatible,
   isDatingIntentTag,
   isAdultDateOfBirth,
+  parseDatingGender,
+  parseDatingInterestedIn,
   type DatingProfileDto,
 } from "@bunny/shared";
 import { prisma } from "../db.js";
@@ -61,6 +67,67 @@ function normalizeIntentTags(value: unknown) {
 
 function normalizeIntroNote(value: unknown) {
   return String(value || "").trim().slice(0, DATING_INTRO_NOTE_MAX);
+}
+
+export function datingGenderSetupError() {
+  return new HttpError(400, DATING_GENDER_SETUP_MESSAGE, DATING_GENDER_SETUP_CODE, { needsGenderSetup: true });
+}
+
+export function profileNeedsGenderSetup(profile: { gender?: string | null; interestedIn?: string | null } | null | undefined) {
+  if (!profile) return true;
+  return !datingGenderSetupComplete(profile.gender, profile.interestedIn);
+}
+
+function interestedInTokens(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [];
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return Array.isArray(parsed) ? parsed : [trimmed];
+    } catch {
+      return trimmed.split(",");
+    }
+  }
+  return trimmed.split(",");
+}
+
+function requireDatingGenderFields(body: { gender?: unknown; interestedIn?: unknown }) {
+  if (body.gender != null && String(body.gender).trim() && !parseDatingGender(body.gender)) {
+    throw new HttpError(400, "Select Man, Woman, or Non-binary for your gender", "INVALID_GENDER");
+  }
+  const gender = parseDatingGender(body.gender);
+  if (!gender) {
+    throw new HttpError(400, "Select Man, Woman, or Non-binary for your gender", "INVALID_GENDER");
+  }
+  const tokens = interestedInTokens(body.interestedIn).map((item) => String(item).trim()).filter(Boolean);
+  if (tokens.some((item) => !parseDatingGender(item))) {
+    throw new HttpError(400, "Interested in must include only Men, Women, or Non-binary", "INVALID_INTERESTED_IN");
+  }
+  const interestedIn = parseDatingInterestedIn(body.interestedIn);
+  if (!interestedIn.length) {
+    throw new HttpError(400, "Select at least one gender you are interested in", "INTERESTED_IN_REQUIRED");
+  }
+  return { gender, interestedIn };
+}
+
+async function viewerDatingProfile(viewerId?: string | null) {
+  if (!viewerId) return null;
+  return prisma.datingProfile.findUnique({ where: { userId: viewerId } });
+}
+
+async function assertMutualDatingCompatibility(viewerId: string, candidateUserId: string) {
+  const [viewer, candidate] = await Promise.all([
+    prisma.datingProfile.findUnique({ where: { userId: viewerId } }),
+    prisma.datingProfile.findUnique({ where: { userId: candidateUserId } }),
+  ]);
+  if (profileNeedsGenderSetup(viewer)) throw datingGenderSetupError();
+  if (!candidate || profileNeedsGenderSetup(candidate) || !datingProfilesMutuallyCompatible(viewer!, candidate)) {
+    throw new HttpError(404, "Dating profile not found");
+  }
+  return { viewer: viewer!, candidate };
 }
 
 export async function touchDatingActivity(userId: string) {
@@ -136,6 +203,8 @@ export async function serializeDatingProfile(
     interests: string;
     intentTags: string;
     lookingFor: string;
+    gender?: string;
+    interestedIn?: string;
     promptQuestion: string;
     promptAnswer: string;
     country: string;
@@ -180,6 +249,9 @@ export async function serializeDatingProfile(
     interests: parseJsonArray(profile.interests),
     intentTags: parseJsonArray(profile.intentTags),
     lookingFor: profile.lookingFor,
+    gender: parseDatingGender(profile.gender) || "",
+    interestedIn: parseDatingInterestedIn(profile.interestedIn),
+    needsGenderSetup: profileNeedsGenderSetup(profile),
     promptQuestion: profile.promptQuestion,
     promptAnswer: profile.promptAnswer,
     country: profile.country,
@@ -220,6 +292,9 @@ async function serializeDatingLiker(
     interests: [],
     intentTags: [],
     lookingFor: "",
+    gender: "",
+    interestedIn: [],
+    needsGenderSetup: true,
     promptQuestion: "",
     promptAnswer: "",
     country: user.country,
@@ -266,22 +341,22 @@ export async function listDatingProfiles(opts: {
   lat?: string;
   lng?: string;
   radiusMiles?: string;
-}) {
+}): Promise<{ profiles: DatingProfileDto[]; needsGenderSetup: boolean }> {
   if (opts.viewerId) await touchDatingActivity(opts.viewerId);
-  const acted = opts.viewerId
-    ? await prisma.datingAction.findMany({
-        where: { fromUserId: opts.viewerId, action: { in: ["pass", "interested"] } },
-        select: { toUserId: true },
-      })
-    : [];
+  const viewerProfile = await viewerDatingProfile(opts.viewerId);
+  const needsGenderSetup = Boolean(opts.viewerId) && profileNeedsGenderSetup(viewerProfile);
+  if (!opts.viewerId || needsGenderSetup) {
+    return { profiles: [], needsGenderSetup };
+  }
+  const acted = await prisma.datingAction.findMany({
+    where: { fromUserId: opts.viewerId, action: { in: ["pass", "interested"] } },
+    select: { toUserId: true },
+  });
   const hidden = new Set(acted.map((item) => item.toUserId));
-  if (opts.viewerId) hidden.add(opts.viewerId);
+  hidden.add(opts.viewerId);
   for (const id of await blockedUserIds(opts.viewerId)) hidden.add(id);
   const freshAfter = new Date(Date.now() - DATING_INACTIVE_HIDE_DAYS * 24 * 60 * 60 * 1000);
   const recentAfter = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const viewerProfile = opts.viewerId
-    ? await prisma.datingProfile.findUnique({ where: { userId: opts.viewerId } })
-    : null;
   const minAge = Number.isInteger(opts.minAge) ? Math.max(DATING_MIN_AGE, opts.minAge as number) : DATING_MIN_AGE;
   const maxAge = Number.isInteger(opts.maxAge) ? Math.min(DATING_MAX_AGE, opts.maxAge as number) : DATING_MAX_AGE;
   const profiles = await prisma.datingProfile.findMany({
@@ -301,9 +376,12 @@ export async function listDatingProfiles(opts: {
     include: profileInclude,
   });
   const intent = (opts.intent || "").trim();
-  const filtered = intent
-    ? profiles.filter((profile) => parseJsonArray(profile.intentTags).includes(intent))
-    : profiles;
+  const filtered = profiles.filter((profile) => {
+    if (profileNeedsGenderSetup(profile)) return false;
+    if (!datingProfilesMutuallyCompatible(viewerProfile!, profile)) return false;
+    if (intent && !parseJsonArray(profile.intentTags).includes(intent)) return false;
+    return true;
+  });
   filtered.sort((a, b) => {
     const locationDelta = locationScore(b, viewerProfile) - locationScore(a, viewerProfile);
     if (locationDelta) return locationDelta;
@@ -311,11 +389,14 @@ export async function listDatingProfiles(opts: {
   });
   const serialized = await Promise.all(filtered.map((profile) => serializeDatingProfile(profile, opts.viewerId)));
   const viewerGeo = parseViewerGeo({ lat: opts.lat, lng: opts.lng, radiusMiles: opts.radiusMiles });
-  return applyDistance(
-    serialized.map((profile, index) => ({ profile, record: filtered[index]! })),
-    viewerGeo,
-    (item) => pointFromRecord(item.record) || pointFromRecord(item.record.user),
-  ).map((item) => ({ ...item.profile, distanceMiles: item.distanceMiles }));
+  return {
+    needsGenderSetup: false,
+    profiles: applyDistance(
+      serialized.map((profile, index) => ({ profile, record: filtered[index]! })),
+      viewerGeo,
+      (item) => pointFromRecord(item.record) || pointFromRecord(item.record.user),
+    ).map((item) => ({ ...item.profile, distanceMiles: item.distanceMiles })),
+  };
 }
 
 export async function getDatingProfileByUserId(userId: string, viewerId?: string | null) {
@@ -325,6 +406,15 @@ export async function getDatingProfileByUserId(userId: string, viewerId?: string
     include: profileInclude,
   });
   if (!profile || !profile.active || profile.user.suspended) return null;
+  if (viewerId && viewerId !== userId) {
+    const matched = await areDatingMatched(viewerId, userId);
+    if (!matched) {
+      const viewer = await viewerDatingProfile(viewerId);
+      if (profileNeedsGenderSetup(viewer) || profileNeedsGenderSetup(profile) || !datingProfilesMutuallyCompatible(viewer!, profile)) {
+        return null;
+      }
+    }
+  }
   return serializeDatingProfile(profile, viewerId);
 }
 
@@ -337,6 +427,8 @@ export async function upsertDatingProfile(
     interests?: unknown;
     intentTags?: unknown;
     lookingFor?: string;
+    gender?: unknown;
+    interestedIn?: unknown;
     promptQuestion?: string;
     promptAnswer?: string;
     country?: string;
@@ -355,6 +447,7 @@ export async function upsertDatingProfile(
   if (age == null || age < DATING_MIN_AGE || age > DATING_MAX_AGE) {
     throw datingAgeRestrictedError();
   }
+  const { gender, interestedIn } = requireDatingGenderFields(body);
   const data = {
     bio: (body.bio ?? user.bio ?? "").trim(),
     age,
@@ -363,6 +456,8 @@ export async function upsertDatingProfile(
     interests: JSON.stringify(normalizeInterests(body.interests)),
     intentTags: JSON.stringify(normalizeIntentTags(body.intentTags)),
     lookingFor: (body.lookingFor || "").trim(),
+    gender,
+    interestedIn: JSON.stringify(interestedIn),
     promptQuestion: (body.promptQuestion || "").trim(),
     promptAnswer: (body.promptAnswer || "").trim(),
     country: (body.country || user.country || "US").toUpperCase(),
@@ -476,6 +571,12 @@ export async function recordDatingAction(
 ) {
   if (fromUser.id === toUserId) throw new HttpError(400, "You cannot like or pass your own Dating profile");
   if (await isDatingBlocked(fromUser.id, toUserId)) throw new HttpError(404, "Dating profile not found");
+  if (action === "interested") {
+    await assertMutualDatingCompatibility(fromUser.id, toUserId);
+  } else {
+    const viewer = await viewerDatingProfile(fromUser.id);
+    if (profileNeedsGenderSetup(viewer)) throw datingGenderSetupError();
+  }
   const target = await prisma.datingProfile.findUnique({
     where: { userId: toUserId },
     include: { user: true },
@@ -633,13 +734,14 @@ export async function listDatingLikes(userId: string) {
     select: { toUserId: true },
   });
   const matchedIds = new Set(outgoing.map((item) => item.toUserId));
+  const viewer = await viewerDatingProfile(userId);
   const profiles = [];
   for (const like of likes) {
     if (hidden.has(like.fromUserId) || like.fromUser.suspended || matchedIds.has(like.fromUserId)) continue;
+    if (profileNeedsGenderSetup(viewer) || profileNeedsGenderSetup(like.fromUser.datingProfile)) continue;
+    if (!datingProfilesMutuallyCompatible(viewer!, like.fromUser.datingProfile!)) continue;
     if (like.fromUser.datingProfile?.active) {
       profiles.push(await serializeDatingProfile(like.fromUser.datingProfile, userId, like.introNote || null));
-    } else {
-      profiles.push(await serializeDatingLiker(like.fromUser, userId, like.introNote || null));
     }
   }
   return profiles;

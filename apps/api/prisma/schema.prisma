@@ -483,6 +483,8 @@ model DatingProfile {
   interests      String        @default("[]")
   intentTags     String        @default("[]")
   lookingFor     String        @default("")
+  gender         String        @default("")
+  interestedIn   String        @default("[]")
   promptQuestion String        @default("")
   promptAnswer   String        @default("")
   country        String        @default("US")

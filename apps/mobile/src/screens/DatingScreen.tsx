@@ -2,8 +2,14 @@ import { useCallback, useState } from "react";
 import { Image, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import {
+  DATING_GENDERS,
+  DATING_GENDER_LABELS,
   DATING_INTENT_TAGS,
+  DATING_INTERESTED_IN_LABELS,
   DATING_MEMBERSHIP_NOTE,
+  datingGenderSetupComplete,
+  suggestDatingInterestedIn,
+  type DatingGender,
   type DatingProfileDto,
 } from "@bunny/shared";
 import { api } from "../lib/api";
@@ -16,25 +22,45 @@ export function DatingScreen({ navigation }: { navigation: any }) {
   const [profiles, setProfiles] = useState<DatingProfileDto[]>([]);
   const [likes, setLikes] = useState<DatingProfileDto[]>([]);
   const [matches, setMatches] = useState<DatingProfileDto[]>([]);
+  const [mine, setMine] = useState<DatingProfileDto | null>(null);
+  const [needsGenderSetup, setNeedsGenderSetup] = useState(false);
   const [city, setCity] = useState("");
   const [county, setCounty] = useState("");
   const [error, setError] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [gender, setGender] = useState<DatingGender | "">("");
+  const [interestedIn, setInterestedIn] = useState<DatingGender[]>([]);
+  const [bio, setBio] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (city) params.set("city", city);
     if (county) params.set("county", county);
-    const data = await api<{ profiles: DatingProfileDto[] }>(`/api/dating?${params.toString()}`);
+    const data = await api<{ profiles: DatingProfileDto[]; needsGenderSetup?: boolean }>(`/api/dating?${params.toString()}`);
     setProfiles(data.profiles);
+    setNeedsGenderSetup(Boolean(data.needsGenderSetup));
     setPhotoIndex(0);
     if (user) {
-      const [likesData, matchData] = await Promise.all([
+      const [mineData, likesData, matchData] = await Promise.all([
+        api<{ profile: DatingProfileDto | null; needsGenderSetup?: boolean }>("/api/dating/me"),
         api<{ profiles: DatingProfileDto[] }>("/api/dating/likes"),
         api<{ profiles: DatingProfileDto[] }>("/api/dating/matches"),
       ]);
+      setMine(mineData.profile);
       setLikes(likesData.profiles);
       setMatches(matchData.profiles);
+      const setupNeeded = Boolean(mineData.needsGenderSetup || mineData.profile?.needsGenderSetup || data.needsGenderSetup);
+      setNeedsGenderSetup(setupNeeded);
+      if (mineData.profile) {
+        setGender(mineData.profile.gender || "");
+        setInterestedIn(
+          mineData.profile.interestedIn.length
+            ? mineData.profile.interestedIn
+            : suggestDatingInterestedIn(mineData.profile.lookingFor),
+        );
+        setBio(mineData.profile.bio || "");
+      }
     }
   }, [city, county, user]);
 
@@ -45,6 +71,44 @@ export function DatingScreen({ navigation }: { navigation: any }) {
   );
 
   const current = profiles[0];
+
+  function toggleInterestedIn(value: DatingGender) {
+    setInterestedIn((currentPrefs) =>
+      currentPrefs.includes(value) ? currentPrefs.filter((item) => item !== value) : [...currentPrefs, value],
+    );
+  }
+
+  async function saveGenderSetup() {
+    if (!user) {
+      navigation.navigate("Login");
+      return;
+    }
+    if (!datingGenderSetupComplete(gender, interestedIn)) {
+      setError("Choose “I am a” and at least one “Interested in” option.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await api("/api/dating/me", {
+        method: "PUT",
+        body: JSON.stringify({
+          bio: bio.trim() || mine?.bio || "Looking for coffee and easy conversation nearby.",
+          gender,
+          interestedIn,
+          lookingFor: mine?.lookingFor || "",
+          country: mine?.country || user.country || "US",
+          city: mine?.city || user.city || city || "",
+          county: mine?.county || county || "",
+        }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save Dating preferences");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function act(userId: string, action: "interested" | "pass") {
     if (!user) {
@@ -69,6 +133,7 @@ export function DatingScreen({ navigation }: { navigation: any }) {
   }
 
   const list = tab === "likes" ? likes : tab === "matches" ? matches : profiles;
+  const showSetup = Boolean(user && (needsGenderSetup || !mine));
 
   return (
     <ScrollView contentContainerStyle={ui.page}>
@@ -76,6 +141,48 @@ export function DatingScreen({ navigation }: { navigation: any }) {
       <Text style={ui.muted}>{DATING_MEMBERSHIP_NOTE}</Text>
       <Text style={ui.muted}>Upload up to 6 photos.</Text>
       {error ? <Text style={ui.error}>{error}</Text> : null}
+      {showSetup ? (
+        <View style={ui.card}>
+          <Text style={ui.h2}>{mine ? "Confirm your gender and preferences" : "Set up Dating"}</Text>
+          <Text style={ui.muted}>
+            Dating matches both ways. Choose who you are and who you want to meet.
+            {mine?.lookingFor ? ` Your previous Looking for note was “${mine.lookingFor}”. Please confirm below.` : ""}
+          </Text>
+          <Text style={{ fontWeight: "700" }}>I am a</Text>
+          <View style={ui.row}>
+            {DATING_GENDERS.map((item) => (
+              <Pressable key={item} style={gender === item ? ui.btn : ui.btnSecondary} onPress={() => setGender(item)}>
+                <Text style={gender === item ? ui.btnText : ui.btnSecondaryText}>{DATING_GENDER_LABELS[item]}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={{ fontWeight: "700" }}>Interested in</Text>
+          <View style={ui.row}>
+            {DATING_GENDERS.map((item) => (
+              <Pressable key={item} style={interestedIn.includes(item) ? ui.btn : ui.btnSecondary} onPress={() => toggleInterestedIn(item)}>
+                <Text style={interestedIn.includes(item) ? ui.btnText : ui.btnSecondaryText}>{DATING_INTERESTED_IN_LABELS[item]}</Text>
+              </Pressable>
+            ))}
+            <Pressable
+              style={interestedIn.length === DATING_GENDERS.length ? ui.btn : ui.btnSecondary}
+              onPress={() => setInterestedIn([...DATING_GENDERS])}
+            >
+              <Text style={interestedIn.length === DATING_GENDERS.length ? ui.btnText : ui.btnSecondaryText}>Everyone</Text>
+            </Pressable>
+          </View>
+          {!mine ? (
+            <TextInput
+              style={ui.input}
+              placeholder="Short bio"
+              value={bio}
+              onChangeText={setBio}
+            />
+          ) : null}
+          <Pressable style={ui.btn} onPress={() => void saveGenderSetup()} disabled={saving}>
+            <Text style={ui.btnText}>{saving ? "Saving…" : "Save and start matching"}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <View style={ui.row}>
         {(["discover", "likes", "matches"] as const).map((item) => (
           <Pressable key={item} style={tab === item ? ui.btn : ui.btnSecondary} onPress={() => (user || item === "discover" ? setTab(item) : navigation.navigate("Login"))}>
@@ -88,7 +195,7 @@ export function DatingScreen({ navigation }: { navigation: any }) {
       <Pressable style={ui.btnSecondary} onPress={() => void load()}>
         <Text style={ui.btnSecondaryText}>Switch location</Text>
       </Pressable>
-      {tab === "discover" && current ? (
+      {tab === "discover" && !showSetup && current ? (
         <View style={ui.card}>
           {current.photos[photoIndex] ? (
             <Pressable onPress={() => setPhotoIndex((value) => (value + 1) % Math.max(current.photos.length, 1))}>
@@ -114,6 +221,9 @@ export function DatingScreen({ navigation }: { navigation: any }) {
             </Pressable>
           </View>
         </View>
+      ) : null}
+      {tab === "discover" && !showSetup && !current ? (
+        <Text style={ui.muted}>No compatible profiles nearby yet.</Text>
       ) : null}
       {tab !== "discover" && list.map((profile) => (
         <View key={profile.id} style={ui.card}>

@@ -1995,6 +1995,8 @@ describe("Bunny API", () => {
         interests: ["Coffee", "Walks"],
         intentTags: ["Coffee / Casual Date"],
         lookingFor: "Casual dating",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         country: "US",
         city: "Austin",
       });
@@ -2052,6 +2054,8 @@ describe("Bunny API", () => {
           interests: ["Coffee", "Walks"],
           intentTags: ["Coffee / Casual Date", "Friends First"],
           lookingFor: "Casual dating meetups",
+          gender: "woman",
+          interestedIn: ["man", "woman", "non_binary"],
           promptQuestion: "A perfect Sunday looks like",
           promptAnswer: "Coffee and a neighborhood walk.",
           country: "US",
@@ -2097,11 +2101,9 @@ describe("Bunny API", () => {
       .post(`/api/dating/${riley.user.id}/interested`)
       .set("Authorization", `Bearer ${noProfile.token}`)
       .send({ introNote: "Coffee this weekend?" });
-    expect(bareLike.status).toBe(200);
-    const likesWithBare = await request(app)
-      .get("/api/dating/likes")
-      .set("Authorization", `Bearer ${riley.token}`);
-    expect(likesWithBare.body.profiles.some((item: { userId: string; name: string }) => item.userId === noProfile.user.id && item.name === "No Profile Liker")).toBe(true);
+    expect(bareLike.status).toBe(400);
+    expect(bareLike.body.code).toBe("GENDER_SETUP_REQUIRED");
+    expect(bareLike.body.needsGenderSetup).toBe(true);
 
     const passed = await request(app)
       .post(`/api/dating/${jordan.user.id}/pass`)
@@ -2157,6 +2159,8 @@ describe("Bunny API", () => {
         interests: ["Coffee"],
         intentTags: ["Coffee / Casual Date"],
         lookingFor: "Casual dating meetups",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         promptQuestion: "A perfect Sunday looks like",
         promptAnswer: "Coffee and a walk.",
         country: "US",
@@ -2172,6 +2176,8 @@ describe("Bunny API", () => {
         age: 28,
         interests: ["Coffee"],
         lookingFor: "Casual dating meetups",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         promptQuestion: "A perfect Sunday looks like",
         promptAnswer: "Coffee.",
         country: "US",
@@ -2188,6 +2194,8 @@ describe("Bunny API", () => {
         age: 28,
         interests: ["Coffee"],
         lookingFor: "Casual dating meetups",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         promptQuestion: "A perfect Sunday looks like",
         promptAnswer: "Find me on ig bunnydate.",
         country: "US",
@@ -2204,6 +2212,8 @@ describe("Bunny API", () => {
         age: 28,
         interests: ["Coffee", "tiktok bunnydate"],
         lookingFor: "Casual dating meetups",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         promptQuestion: "A perfect Sunday looks like",
         promptAnswer: "Coffee.",
         country: "US",
@@ -2227,6 +2237,8 @@ describe("Bunny API", () => {
         age: 28,
         interests: ["Coffee", "Walks"],
         lookingFor: "Casual dating meetups",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         promptQuestion: "A perfect Sunday looks like",
         promptAnswer: "Coffee and a walk.",
         country: "US",
@@ -2256,6 +2268,8 @@ describe("Bunny API", () => {
         age: 28,
         interests: ["Coffee"],
         lookingFor: "Casual dating meetups",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         promptQuestion: "A perfect Sunday looks like",
         promptAnswer: "Coffee.",
         country: "US",
@@ -2272,6 +2286,8 @@ describe("Bunny API", () => {
         age: 28,
         interests: ["Coffee"],
         lookingFor: "Casual dating meetups",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         promptQuestion: "A perfect Sunday looks like",
         promptAnswer: "Link in bio, subscribe to my channel.",
         country: "US",
@@ -2288,6 +2304,8 @@ describe("Bunny API", () => {
         age: 28,
         interests: ["Coffee", "promo code"],
         lookingFor: "Casual dating meetups",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         promptQuestion: "A perfect Sunday looks like",
         promptAnswer: "Coffee.",
         country: "US",
@@ -2339,6 +2357,8 @@ describe("Bunny API", () => {
         bio: "Looking for coffee and easy conversation nearby.",
         age: 16,
         dateOfBirth: "1994-06-15",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         country: "US",
         city: "Austin",
       });
@@ -2355,6 +2375,8 @@ describe("Bunny API", () => {
         .set("Authorization", `Bearer ${person.token}`)
         .send({
           bio: "Looking for coffee and easy conversation nearby.",
+          gender: "woman",
+          interestedIn: ["man", "woman", "non_binary"],
           country: "US",
           city: "Austin",
         });
@@ -2483,7 +2505,7 @@ describe("Bunny API", () => {
     expect(shortRouting.body.error).toBe("Enter a 9-digit routing number");
   });
 
-  it("lets a like-back succeed when the liker has no Dating profile", async () => {
+  it("requires gender setup before a like-back can create a match", async () => {
     const liker = await signup("like-back-liker@example.com", "Like Back Liker");
     const liked = await signup("like-back-liked@example.com", "Like Back Liked");
     const profile = await request(app)
@@ -2491,10 +2513,29 @@ describe("Bunny API", () => {
       .set("Authorization", `Bearer ${liked.token}`)
       .send({
         bio: "Happy to meet people nearby.",
+        gender: "woman",
+        interestedIn: ["man", "woman", "non_binary"],
         country: "US",
         city: "Austin",
       });
     expect(profile.status).toBe(200);
+    const blockedLike = await request(app)
+      .post(`/api/dating/${liked.user.id}/interested`)
+      .set("Authorization", `Bearer ${liker.token}`)
+      .send({});
+    expect(blockedLike.status).toBe(400);
+    expect(blockedLike.body.code).toBe("GENDER_SETUP_REQUIRED");
+    const likerProfile = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${liker.token}`)
+      .send({
+        bio: "Happy to meet people nearby.",
+        gender: "man",
+        interestedIn: ["woman"],
+        country: "US",
+        city: "Austin",
+      });
+    expect(likerProfile.status).toBe(200);
     const like = await request(app)
       .post(`/api/dating/${liked.user.id}/interested`)
       .set("Authorization", `Bearer ${liker.token}`)
