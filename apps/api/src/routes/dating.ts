@@ -45,6 +45,8 @@ const profileSchema = z.object({
   country: z.string().length(2).optional(),
   city: z.string().max(80).optional(),
   county: z.string().max(80).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
   active: z.boolean().optional(),
 });
 
@@ -137,6 +139,9 @@ datingRouter.get(
         intent,
         verified: parseFlag(req.query.verified),
         activeRecently: parseFlag(req.query.activeRecently),
+        lat: typeof req.query.lat === "string" ? req.query.lat : "",
+        lng: typeof req.query.lng === "string" ? req.query.lng : "",
+        radiusMiles: typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "",
       }),
     });
   }),

@@ -61,6 +61,8 @@ model User {
   emailVerifiedAt      DateTime?
   dateOfBirth          String    @default("")
   ageVerifiedAt        DateTime?
+  latitude             Float?
+  longitude            Float?
   stripeIdentitySessionId String?
   notifyEmail          Boolean   @default(true)
   notifyInApp          Boolean   @default(true)
@@ -306,6 +308,8 @@ model Job {
   county         String   @default("")
   neighborhood   String   @default("")
   postalCode     String
+  latitude       Float?
+  longitude      Float?
   address        String   @default("")
   preferredDate  String   @default("")
   preferredTime  String   @default("")
@@ -484,6 +488,8 @@ model DatingProfile {
   country        String        @default("US")
   city           String        @default("")
   county         String        @default("")
+  latitude       Float?
+  longitude      Float?
   active         Boolean       @default(true)
   lastActiveAt   DateTime      @default(now())
   createdAt      DateTime      @default(now())
@@ -613,6 +619,8 @@ model MarketplaceListing {
   state       String   @default("")
   county      String   @default("")
   city        String   @default("")
+  latitude    Float?
+  longitude   Float?
   sellerNote  String   @default("")
   status      String   @default("draft")
   createdAt   DateTime @default(now())

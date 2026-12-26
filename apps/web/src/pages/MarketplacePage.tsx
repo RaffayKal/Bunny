@@ -13,9 +13,14 @@ import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalCorners, RoyalHeartSave, RoyalMember, RoyalPageCrest } from "../components/RoyalChrome";
+import { DistancePill } from "../components/DistancePill";
+import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
+import { useRoyalLocation } from "../lib/location";
+import { appendGeoParams } from "../lib/geo";
 
 export function MarketplacePage() {
   const { user } = useAuth();
+  const { latitude, longitude, radiusMiles } = useRoyalLocation();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
@@ -42,6 +47,7 @@ export function MarketplacePage() {
     if (county) params.set("county", county);
     if (city) params.set("city", city);
     if (sort) params.set("sort", sort);
+    appendGeoParams(params, { latitude, longitude, radiusMiles });
     const data = await api<{ listings: MarketplaceListingDto[]; counties: string[] }>(`/api/marketplace/listings?${params.toString()}`);
     setListings(data.listings);
     setCounties(data.counties || []);
@@ -49,7 +55,7 @@ export function MarketplacePage() {
 
   useEffect(() => {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load Marketplace"));
-  }, [q, category, condition, minPrice, maxPrice, country, county, city, sort, user?.id]);
+  }, [q, category, condition, minPrice, maxPrice, country, county, city, sort, user?.id, latitude, longitude, radiusMiles]);
 
   const countySuggestions = useMemo(() => {
     const needle = county.trim().toLowerCase();
@@ -126,6 +132,7 @@ export function MarketplacePage() {
           </div>
         ) : null}
       </form>
+      <LocationDiscoverControls />
 
       {error ? <div className="error">{error}</div> : null}
 
@@ -145,6 +152,7 @@ export function MarketplacePage() {
                 <Link to={`/marketplace/${listing.id}`}><h3>{listing.title}</h3></Link>
                 <p className="royal-price">{formatMarketplacePrice(listing.priceCents)}</p>
                 <p className="muted">{[listing.city, listing.county].filter(Boolean).join(" · ")}</p>
+                <DistancePill miles={listing.distanceMiles} />
                 <p className="muted">{marketplaceListedRecently(listing.createdAt)}</p>
               </div>
               <div className="royal-listing-side">

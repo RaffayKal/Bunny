@@ -25,6 +25,7 @@ import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 import { messageRateLimit, reportRateLimit } from "../lib/rateLimit.js";
+import { applyDistance, parseViewerGeo, pointFromRecord } from "../lib/geo.js";
 
 export const buySellRouter = Router();
 
@@ -111,7 +112,7 @@ buySellRouter.get(
           : sort === "price_desc"
             ? [{ priceCents: "desc" }, { createdAt: "desc" }]
             : [{ createdAt: "desc" }],
-      take: 80,
+      take: req.query.lat || req.query.lng ? 200 : 80,
     });
 
     const counties = [
@@ -126,8 +127,14 @@ buySellRouter.get(
       ),
     ].sort();
 
+    const serialized = listings.map((listing) => serializeMarketplaceListing(listing, viewerId(req as AuthedRequest)));
+    const viewerGeo = parseViewerGeo(req.query as Record<string, unknown>);
     res.json({
-      listings: listings.map((listing) => serializeMarketplaceListing(listing, viewerId(req as AuthedRequest))),
+      listings: applyDistance(
+        serialized.map((listing, index) => ({ listing, record: listings[index]! })),
+        viewerGeo,
+        (item) => pointFromRecord(item.record) || pointFromRecord(item.record.seller),
+      ).map((item) => ({ ...item.listing, distanceMiles: item.distanceMiles })),
       counties,
     });
   }),
@@ -177,6 +184,8 @@ buySellRouter.post(
       data: {
         sellerId: user.id,
         ...input,
+        latitude: input.latitude,
+        longitude: input.longitude,
         status: "draft",
       },
       include: { ...listingInclude, saves: { select: { userId: true } } },
@@ -227,6 +236,8 @@ buySellRouter.patch(
         city: body.city ?? existing.city,
         negotiable: body.negotiable ?? existing.negotiable,
         priceCents: body.priceCents ?? existing.priceCents,
+        latitude: body.latitude ?? existing.latitude,
+        longitude: body.longitude ?? existing.longitude,
       },
     );
     const status = typeof body.status === "string" ? body.status : existing.status;

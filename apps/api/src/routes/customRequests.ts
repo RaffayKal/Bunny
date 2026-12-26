@@ -21,6 +21,7 @@ import { listCustomServices } from "../lib/helpers.js";
 import { toSessionUser } from "../lib/users.js";
 import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 import { sortJobsByBudget } from "../lib/budgetSort.js";
+import { applyDistance, parseOptionalGeoInput, parseViewerGeo, pointFromRecord } from "../lib/geo.js";
 
 export const customRequestsRouter = Router();
 
@@ -46,6 +47,8 @@ const requestSchema = z.object({
   budgetAmount: z.number().positive(),
   currency: z.string().length(3).optional(),
   hours: z.number().positive().optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
 });
 
 function normalizeGroup(value?: string) {
@@ -118,7 +121,14 @@ customRequestsRouter.get(
           ? sortJobsByBudget(jobs, "asc")
           : jobs;
     const viewerId = (req as AuthedRequest).user?.id;
-    res.json({ requests: await Promise.all(ordered.map((job) => serializeJob(job, viewerId))) });
+    const viewerGeo = parseViewerGeo(req.query as Record<string, unknown>);
+    const serialized = await Promise.all(ordered.map((job) => serializeJob(job, viewerId)));
+    const requests = applyDistance(
+      serialized.map((request, index) => ({ request, record: ordered[index]! })),
+      viewerGeo,
+      (item) => pointFromRecord(item.record) || pointFromRecord(item.record.poster),
+    ).map((item) => ({ ...item.request, distanceMiles: item.distanceMiles }));
+    res.json({ requests });
   }),
 );
 
@@ -129,7 +139,16 @@ customRequestsRouter.get(
     const country = typeof req.query.country === "string" ? req.query.country.toUpperCase() : "";
     const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-    res.json({ offers: await listCustomServices({ country, city, q: q || undefined }) });
+    res.json({
+      offers: await listCustomServices({
+        country,
+        city,
+        q: q || undefined,
+        lat: typeof req.query.lat === "string" ? req.query.lat : "",
+        lng: typeof req.query.lng === "string" ? req.query.lng : "",
+        radiusMiles: typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "",
+      }),
+    });
   }),
 );
 
@@ -226,6 +245,7 @@ customRequestsRouter.post(
     assertNoContactInfo(body.title, body.description, body.neighborhood);
     assertNoProhibitedServices(body.title, body.description, body.neighborhood);
     const liveCategory = await normalizeCategory(body.category);
+    const geo = parseOptionalGeoInput(body.latitude, body.longitude);
     const job = await prisma.job.create({
       data: {
         posterId: user.id,
@@ -239,6 +259,8 @@ customRequestsRouter.post(
         county: body.county?.trim() || "",
         neighborhood: body.neighborhood?.trim() || "",
         postalCode: body.postalCode.trim(),
+        latitude: geo.latitude,
+        longitude: geo.longitude,
         preferredDate: body.preferredDate || "",
         preferredTime: body.preferredTime || "",
         budgetType: body.budgetType,
@@ -298,6 +320,9 @@ customRequestsRouter.patch(
         county: body.county?.trim(),
         neighborhood: body.neighborhood?.trim(),
         postalCode: body.postalCode?.trim(),
+        ...(body.latitude !== undefined || body.longitude !== undefined
+          ? parseOptionalGeoInput(body.latitude, body.longitude)
+          : {}),
         preferredDate: body.preferredDate,
         preferredTime: body.preferredTime,
         budgetType: body.budgetType,

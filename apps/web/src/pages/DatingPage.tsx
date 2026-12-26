@@ -19,6 +19,11 @@ import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { RoyalPageCrest } from "../components/RoyalChrome";
 import { verificationHref, withReturnTo } from "../lib/drafts";
 import { useToast } from "../lib/toast";
+import { useRoyalLocation } from "../lib/location";
+import { appendGeoParams } from "../lib/geo";
+import { DistancePill } from "../components/DistancePill";
+import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
+import { UseCurrentLocationButton } from "../components/UseCurrentLocationButton";
 
 type DatingTab = "discover" | "likes" | "matches";
 type DatingView = "deck" | "grid";
@@ -43,6 +48,7 @@ const emptyFilters = {
 
 export function DatingPage() {
   const { user, loading: authLoading } = useAuth();
+  const { latitude, longitude, radiusMiles } = useRoyalLocation();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [tab, setTab] = useState<DatingTab>("discover");
@@ -86,6 +92,8 @@ export function DatingPage() {
     country: user?.country || "US",
     city: user?.city || "",
     county: "",
+    latitude: null as number | null,
+    longitude: null as number | null,
   });
 
   const current = profiles[deckIndex] || null;
@@ -120,6 +128,7 @@ export function DatingPage() {
     if (nextFilters.intent) params.set("intent", nextFilters.intent);
     if (nextFilters.verified) params.set("verified", "true");
     if (nextFilters.activeRecently) params.set("activeRecently", "true");
+    appendGeoParams(params, { latitude, longitude, radiusMiles });
     const data = await api<{ profiles: DatingProfileDto[] }>(`/api/dating?${params.toString()}`);
     setProfiles(data.profiles);
     setDeckIndex(0);
@@ -147,6 +156,8 @@ export function DatingPage() {
           country: mineData.profile.country,
           city: mineData.profile.city,
           county: mineData.profile.county,
+          latitude: null,
+          longitude: null,
         });
       }
     } else {
@@ -169,7 +180,7 @@ export function DatingPage() {
         setLoading(false);
       }
     })();
-  }, [user?.id]);
+  }, [user?.id, latitude, longitude, radiusMiles]);
 
   useEffect(() => {
     if (!filtersOpen || !ageStatus?.verified) return;
@@ -182,10 +193,11 @@ export function DatingPage() {
     if (draftFilters.intent) params.set("intent", draftFilters.intent);
     if (draftFilters.verified) params.set("verified", "true");
     if (draftFilters.activeRecently) params.set("activeRecently", "true");
+    appendGeoParams(params, { latitude, longitude, radiusMiles });
     void api<{ profiles: DatingProfileDto[] }>(`/api/dating?${params.toString()}`)
       .then((data) => setPreviewCount(data.profiles.length))
       .catch(() => setPreviewCount(null));
-  }, [filtersOpen, draftFilters, ageStatus?.verified]);
+  }, [filtersOpen, draftFilters, ageStatus?.verified, latitude, longitude, radiusMiles]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -251,6 +263,8 @@ export function DatingPage() {
         method: "PUT",
         body: JSON.stringify({
           ...form,
+          latitude: form.latitude ?? undefined,
+          longitude: form.longitude ?? undefined,
           dateOfBirth: dob || ageStatus?.dateOfBirth,
           interests: form.interests.split(",").map((item) => item.trim()).filter(Boolean),
         }),
@@ -567,6 +581,7 @@ export function DatingPage() {
             </div>
             <label className="field">City<input value={draftFilters.city} onChange={(e) => setDraftFilters({ ...draftFilters, city: e.target.value })} /></label>
             <label className="field">County<input value={draftFilters.county} onChange={(e) => setDraftFilters({ ...draftFilters, county: e.target.value })} /></label>
+            <LocationDiscoverControls />
             <div className="row">
               <button className="btn" type="submit">Show {previewCount ?? "…"} profiles</button>
               <button
@@ -658,6 +673,7 @@ export function DatingPage() {
                 <label className="field">City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
                 <label className="field">County<input value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })} /></label>
               </div>
+              <UseCurrentLocationButton onLocated={(coords) => setForm({ ...form, latitude: coords.latitude, longitude: coords.longitude })} />
             </>
           )}
           {builderStep === 2 && (
@@ -785,6 +801,7 @@ export function DatingPage() {
                           {current.activityLabel}
                         </span>
                         <span>{[current.city, current.county].filter(Boolean).join(", ")}</span>
+                        <DistancePill miles={current.distanceMiles} />
                       </div>
                       <div className="row">
                         {current.intentTags.slice(0, 2).map((tag) => <span key={tag} className="dating-intent">{tag}</span>)}
@@ -973,6 +990,7 @@ function DatingGridCard({
         <p className="muted">
           <span className={`dating-fresh ${profile.activityLabel === "Active recently" ? "on" : ""}`} />
           {profile.activityLabel} · {[profile.city, profile.county].filter(Boolean).join(", ")}
+          <DistancePill miles={profile.distanceMiles} />
         </p>
         {profile.intentTags[0] ? <span className="dating-intent">{profile.intentTags[0]}</span> : null}
         {profile.introNote ? <p><strong>Intro note:</strong> {profile.introNote}</p> : null}

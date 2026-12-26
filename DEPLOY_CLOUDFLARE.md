@@ -33,6 +33,7 @@ npx wrangler d1 migrations apply bunny-db --remote
 - `migrations/0008_dating_chat_notifications_partners.sql` — Dating private match chats, persisted notification dismissals, partner inquiries, and notification preferences
 - `migrations/0009_dating_age_gate.sql` — Date of Birth and 18+ verification timestamps for Dating
 - `migrations/0010_ops_escalations.sql` — Bunny Desk owner escalation tickets for Support, HR, Management, and Operations
+- `migrations/0011_geolocation_distance.sql` — optional latitude/longitude for closest-first Jobs, Marketplace, and Dating discovery
 
 ## 3. Worker API (`bunny-api`)
 

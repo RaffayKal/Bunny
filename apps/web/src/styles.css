@@ -1137,6 +1137,44 @@ body:has(.home-route) {
   box-shadow: 0 16px 36px rgba(42, 21, 32, 0.12);
 }
 .royal-location .country-select { min-width: 0; width: 100%; }
+.location-discover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.location-discover.compact { margin: 0; }
+.location-discover .btn,
+.use-current-location .btn { min-height: 44px; }
+.location-radius { margin: 0; min-width: 140px; }
+.location-radius select { min-height: 44px; }
+.distance-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff8ee;
+  color: var(--royal-gold-text, #8c6a2f);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.use-current-location { display: grid; gap: 6px; grid-column: 1 / -1; }
+.use-current-location .btn { width: fit-content; max-width: 100%; }
+.filter-sheet .location-discover { margin: 8px 0 20px; padding-bottom: 12px; }
+.filter-sheet .location-discover .muted { display: block; width: 100%; line-height: 1.4; }
+.filter-sheet .row:last-child { padding-top: 12px; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
 .royal-location .country-select-button,
 .royal-location input {
   min-height: 48px;

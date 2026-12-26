@@ -18,6 +18,7 @@ import { listPlatformCategories } from "../lib/settings.js";
 import { assertNoAdvertisingSpam, assertNoContactInfo, assertNoDatingContactInfo } from "../lib/contactFilter.js";
 import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
 import { toPublicUser, toSessionUser } from "../lib/users.js";
+import { parseOptionalGeoInput } from "../lib/geo.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 
 export const usersRouter = Router();
@@ -38,12 +39,18 @@ usersRouter.patch(
         skills: z.array(z.string()).optional(),
         availability: z.string().max(160).optional(),
         serviceExperience: z.string().max(800).optional(),
+        latitude: z.number().min(-90).max(90).nullable().optional(),
+        longitude: z.number().min(-180).max(180).nullable().optional(),
       })
       .parse(req.body);
     assertNoContactInfo(body.name, body.bio, body.serviceExperience);
     assertNoDatingContactInfo(body.bio);
     assertNoAdvertisingSpam(body.bio);
     assertNoProhibitedServices(body.bio, body.serviceExperience);
+    const geo =
+      body.latitude !== undefined || body.longitude !== undefined
+        ? parseOptionalGeoInput(body.latitude, body.longitude)
+        : null;
     const user = await prisma.user.update({
       where: { id: (req as AuthedRequest).user.id },
       data: {
@@ -56,6 +63,7 @@ usersRouter.patch(
         skills: body.skills ? JSON.stringify(body.skills.map((s) => s.trim()).filter(Boolean)) : undefined,
         availability: body.availability?.trim(),
         serviceExperience: body.serviceExperience?.trim(),
+        ...(geo ? { latitude: geo.latitude, longitude: geo.longitude } : {}),
       },
     });
     res.json({ user: await toSessionUser(user) });

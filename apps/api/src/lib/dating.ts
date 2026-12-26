@@ -19,6 +19,7 @@ import { deleteStoredPhoto, storePhotoObject } from "./storage.js";
 import { notifyUsers } from "./email.js";
 import { isMembershipActive } from "./users.js";
 import { datingAgeRestrictedError } from "./datingAge.js";
+import { applyDistance, parseOptionalGeoInput, parseViewerGeo, pointFromRecord } from "./geo.js";
 import { writeSecurityAudit } from "./security.js";
 
 const DATA_URL = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i;
@@ -236,7 +237,7 @@ async function serializeDatingLiker(
 }
 
 const profileInclude = {
-  user: { select: { name: true, verifiedBadge: true, suspended: true } },
+  user: { select: { name: true, verifiedBadge: true, suspended: true, latitude: true, longitude: true } },
   photos: true,
 } as const;
 
@@ -262,6 +263,9 @@ export async function listDatingProfiles(opts: {
   intent?: string;
   verified?: boolean;
   activeRecently?: boolean;
+  lat?: string;
+  lng?: string;
+  radiusMiles?: string;
 }) {
   if (opts.viewerId) await touchDatingActivity(opts.viewerId);
   const acted = opts.viewerId
@@ -305,7 +309,13 @@ export async function listDatingProfiles(opts: {
     if (locationDelta) return locationDelta;
     return b.lastActiveAt.getTime() - a.lastActiveAt.getTime();
   });
-  return Promise.all(filtered.map((profile) => serializeDatingProfile(profile, opts.viewerId)));
+  const serialized = await Promise.all(filtered.map((profile) => serializeDatingProfile(profile, opts.viewerId)));
+  const viewerGeo = parseViewerGeo({ lat: opts.lat, lng: opts.lng, radiusMiles: opts.radiusMiles });
+  return applyDistance(
+    serialized.map((profile, index) => ({ profile, record: filtered[index]! })),
+    viewerGeo,
+    (item) => pointFromRecord(item.record) || pointFromRecord(item.record.user),
+  ).map((item) => ({ ...item.profile, distanceMiles: item.distanceMiles }));
 }
 
 export async function getDatingProfileByUserId(userId: string, viewerId?: string | null) {
@@ -332,6 +342,8 @@ export async function upsertDatingProfile(
     country?: string;
     city?: string;
     county?: string;
+    latitude?: number | null;
+    longitude?: number | null;
     active?: boolean;
   },
 ) {
@@ -356,6 +368,7 @@ export async function upsertDatingProfile(
     country: (body.country || user.country || "US").toUpperCase(),
     city: (body.city || user.city || "").trim(),
     county: (body.county || "").trim(),
+    ...parseOptionalGeoInput(body.latitude, body.longitude),
     active: body.active ?? true,
     lastActiveAt: new Date(),
   };

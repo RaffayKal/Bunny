@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { serializeJob } from "./jobs.js";
 import { sortJobsByBudget } from "./budgetSort.js";
+import { applyDistance, parseViewerGeo, pointFromRecord } from "./geo.js";
 
 const jobInclude = {
   poster: true,
@@ -18,6 +19,9 @@ export type JobBoardFilters = {
   category?: string;
   q?: string;
   sort?: string;
+  lat?: string;
+  lng?: string;
+  radiusMiles?: string;
 };
 
 export function normalizeJobSort(value?: string): JobBoardSort {
@@ -89,9 +93,16 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
       : sort === "lowest_budget"
         ? sortJobsByBudget(matched, "asc")
         : matched;
+  const viewerGeo = parseViewerGeo({ lat: filters.lat, lng: filters.lng, radiusMiles: filters.radiusMiles });
+  const serialized = await Promise.all(ordered.map((job) => serializeJob(job, viewerId)));
+  const jobsWithDistance = applyDistance(
+    serialized.map((job, index) => ({ job, record: ordered[index]! })),
+    viewerGeo,
+    (item) => pointFromRecord(item.record) || pointFromRecord(item.record.poster),
+  );
 
   return {
-    jobs: await Promise.all(ordered.map((job) => serializeJob(job, viewerId))),
+    jobs: jobsWithDistance.map((item) => ({ ...item.job, distanceMiles: item.distanceMiles })),
     counties: countyRows.map((row) => row.county).filter(Boolean),
   };
 }

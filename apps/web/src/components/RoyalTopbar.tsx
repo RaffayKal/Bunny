@@ -6,6 +6,7 @@ import { CountrySelect } from "./CountrySelect";
 import { NotificationCenter, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { IconBell } from "./RoyalIcons";
 import { BunnyOpsDrawer } from "./BunnyOpsDrawer";
+import { LocationDiscoverControls } from "./LocationDiscoverControls";
 
 export function RoyalTopbar() {
   const { user } = useAuth();
@@ -60,6 +61,7 @@ export function RoyalTopbar() {
               value={city}
               onChange={(e) => setCity(e.target.value)}
             />
+            <LocationDiscoverControls compact />
           </div>
         ) : null}
       </div>

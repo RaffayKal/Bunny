@@ -24,6 +24,7 @@ import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 import { DividerGem } from "../components/Ornaments";
 import { BunnyListingHelper } from "../components/BunnyListingHelper";
+import { UseCurrentLocationButton } from "../components/UseCurrentLocationButton";
 
 export function CustomRequestFormPage() {
   const { id } = useParams();
@@ -52,6 +53,8 @@ export function CustomRequestFormPage() {
       budgetAmount: number;
       currency: string;
       hours: string;
+      latitude?: number | null;
+      longitude?: number | null;
     }>(draftKey);
     return {
       title: draft?.title || "",
@@ -69,6 +72,8 @@ export function CustomRequestFormPage() {
       budgetAmount: draft?.budgetAmount || 40,
       currency: draft?.currency || user?.currency || "USD",
       hours: draft?.hours || "",
+      latitude: draft?.latitude ?? null,
+      longitude: draft?.longitude ?? null,
     };
   });
 
@@ -148,6 +153,8 @@ export function CustomRequestFormPage() {
           budgetAmount: data.request.budgetAmount,
           currency: data.request.currency,
           hours: data.request.hours ? String(data.request.hours) : "",
+          latitude: null,
+          longitude: null,
         });
       })
       .catch((err) => setError(err.message));
@@ -171,6 +178,8 @@ export function CustomRequestFormPage() {
         ...form,
         budgetAmount: Number(form.budgetAmount),
         hours: Number(form.hours) > 0 ? Number(form.hours) : undefined,
+        latitude: form.latitude ?? undefined,
+        longitude: form.longitude ?? undefined,
       };
       const data = id
         ? await api<{ request: JobSummary }>(`/api/custom-requests/${id}`, { method: "PATCH", body: JSON.stringify(payload) })
@@ -248,6 +257,7 @@ export function CustomRequestFormPage() {
         <label className="field">County<input value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })} placeholder="Baltimore County, Greater London…" /></label>
         <label className="field">Neighborhood<input value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} placeholder="Optional neighborhood" /></label>
         <label className="field">Postal code<input required value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></label>
+        <UseCurrentLocationButton onLocated={(coords) => setForm({ ...form, latitude: coords.latitude, longitude: coords.longitude })} />
         <label className="field">Preferred date<input type="date" value={form.preferredDate} onChange={(e) => setForm({ ...form, preferredDate: e.target.value })} /></label>
         <label className="field">Preferred time<input type="time" value={form.preferredTime} onChange={(e) => setForm({ ...form, preferredTime: e.target.value })} /></label>
         <label className="field">Budget type

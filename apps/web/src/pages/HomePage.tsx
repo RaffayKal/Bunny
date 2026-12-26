@@ -20,6 +20,8 @@ import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/
 import { CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
 import { IconSearch } from "../components/RoyalIcons";
 import { HomeHeroActions, HomeHeroIntro, HomeProtectStrip } from "../components/HomeHeroIntro";
+import { DistancePill } from "../components/DistancePill";
+import { appendGeoParams } from "../lib/geo";
 
 type CategoryCacheEntry = {
   categories: CategorySummary[];
@@ -46,12 +48,17 @@ function readCategoryCache(q: string, country: string, city: string) {
   return categoryCache.get(categoryCacheKey(q, country, city)) || null;
 }
 
-function searchParams(q: string, country: string, city: string) {
+function searchParams(
+  q: string,
+  country: string,
+  city: string,
+  geo?: { latitude?: number | null; longitude?: number | null; radiusMiles?: number | null },
+) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (country) params.set("country", country);
   if (city) params.set("city", city);
-  return params;
+  return appendGeoParams(params, geo || {});
 }
 
 function initialsFor(name: string) {
@@ -98,7 +105,7 @@ function ListingCorners() {
 export function HomePage() {
   const { user, logout } = useAuth();
   const [params] = useSearchParams();
-  const { country, city } = useRoyalLocation();
+  const { country, city, latitude, longitude, radiusMiles } = useRoyalLocation();
   const [q, setQ] = useState("");
   const cached = readCategoryCache(q, country, city);
   const [categories, setCategories] = useState<CategorySummary[]>(cached?.categories || []);
@@ -130,7 +137,7 @@ export function HomePage() {
     }
     setError("");
 
-    const nextParams = searchParams(nextQ, nextCountry, nextCity);
+    const nextParams = searchParams(nextQ, nextCountry, nextCity, { latitude, longitude, radiusMiles });
 
     const apply = (data: { categories?: CategorySummary[]; customServices?: CustomServiceListing[] }) => {
       const nextCategories = paidJobCategories(Array.isArray(data.categories) ? data.categories : []);
@@ -163,7 +170,7 @@ export function HomePage() {
   }
 
   async function loadSearchExtras(nextQ = q, nextCountry = country, nextCity = city): Promise<SearchBundle> {
-    const nextParams = searchParams(nextQ, nextCountry, nextCity);
+    const nextParams = searchParams(nextQ, nextCountry, nextCity, { latitude, longitude, radiusMiles });
     const qs = nextParams.toString();
     const [board, market] = await Promise.allSettled([
       api<{ jobs: JobSummary[] }>(`/api/jobs/board?${qs}`),
@@ -177,7 +184,7 @@ export function HomePage() {
 
   async function loadNearby(nextCountry = country, nextCity = city) {
     setNearbyLoading(true);
-    const nextParams = searchParams("", nextCountry, nextCity);
+    const nextParams = searchParams("", nextCountry, nextCity, { latitude, longitude, radiusMiles });
     const qs = nextParams.toString();
     const [board, market, dating] = await Promise.allSettled([
       api<{ jobs: JobSummary[] }>(`/api/jobs/board?${qs}`),
@@ -195,11 +202,11 @@ export function HomePage() {
     return () => {
       requestIdRef.current += 1;
     };
-  }, [q, country, city]);
+  }, [q, country, city, latitude, longitude, radiusMiles]);
 
   useEffect(() => {
     void loadNearby(country, city);
-  }, [country, city, user?.id]);
+  }, [country, city, latitude, longitude, radiusMiles, user?.id]);
 
   useEffect(() => {
     if (params.get("search") === "1") {
@@ -454,6 +461,7 @@ export function HomePage() {
                         <div>
                           <h3>{listing.title}</h3>
                           <p className="royal-price">{formatMarketplacePrice(listing.priceCents)}</p>
+                          <DistancePill miles={listing.distanceMiles} />
                         </div>
                         <MemberAvatar name={listing.seller.name} />
                       </div>
@@ -479,6 +487,7 @@ export function HomePage() {
                             {formatMoney(job.budgetAmount, job.currency, localeForCountry(job.country))}
                             {job.budgetType === "hourly" ? "/hr" : ""}
                           </p>
+                          <DistancePill miles={job.distanceMiles} />
                         </div>
                         <MemberAvatar name={job.poster.name} />
                       </div>
@@ -497,6 +506,7 @@ export function HomePage() {
                       <div>
                         <h3>{profile.age ? `${profile.name}, ${profile.age}` : profile.name}</h3>
                         <p className="royal-price">{profile.city || "Nearby"}</p>
+                        <DistancePill miles={profile.distanceMiles} />
                       </div>
                       <MemberAvatar name={profile.name} photoUrl={photo} />
                     </div>

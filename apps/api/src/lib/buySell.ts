@@ -13,6 +13,7 @@ import type { MarketplaceListing, MarketplaceListingPhoto, User } from "@prisma/
 import { prisma } from "../db.js";
 import { assertNoMarketplaceContent } from "./contactFilter.js";
 import { HttpError } from "./http.js";
+import { parseOptionalGeoInput } from "./geo.js";
 import { storePhotoObject, readStoredPhoto, deleteStoredPhoto } from "./storage.js";
 import { isMembershipActive } from "./users.js";
 
@@ -92,6 +93,8 @@ export function parseListingInput(body: Record<string, unknown>, { partial = fal
   const state = typeof body.state === "string" ? body.state.trim() : "";
   const county = typeof body.county === "string" ? body.county.trim() : "";
   const city = typeof body.city === "string" ? body.city.trim() : "";
+  const latitude = body.latitude;
+  const longitude = body.longitude;
   const negotiable = Boolean(body.negotiable);
   const priceRaw = body.priceCents ?? body.price;
   const priceCents =
@@ -138,6 +141,7 @@ export function parseListingInput(body: Record<string, unknown>, { partial = fal
     city,
     negotiable,
     priceCents: Number.isFinite(priceCents) ? priceCents : 0,
+    ...parseOptionalGeoInput(latitude, longitude),
   };
 }
 

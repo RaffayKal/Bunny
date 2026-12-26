@@ -9,9 +9,14 @@ import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalCorners, RoyalMember, RoyalPageCrest } from "../components/RoyalChrome";
 import { contactInfoError } from "@bunny/shared";
 import { withReturnTo } from "../lib/drafts";
+import { useRoyalLocation } from "../lib/location";
+import { appendGeoParams } from "../lib/geo";
+import { DistancePill } from "../components/DistancePill";
+import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
 
 export function JobBoardPage() {
   const { user } = useAuth();
+  const { latitude, longitude, radiusMiles } = useRoyalLocation();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
@@ -44,6 +49,7 @@ export function JobBoardPage() {
     if (city) params.set("city", city);
     if (category) params.set("category", category);
     if (sort) params.set("sort", sort);
+    appendGeoParams(params, { latitude, longitude, radiusMiles });
     const data = await api<{ jobs: JobSummary[]; counties: string[] }>(`/api/jobs/board?${params.toString()}`);
     setJobs(data.jobs);
     setCounties(data.counties || []);
@@ -55,7 +61,7 @@ export function JobBoardPage() {
 
   useEffect(() => {
     void load().catch((err) => setError(err.message));
-  }, [user?.id, sort, category]);
+  }, [user?.id, sort, category, latitude, longitude, radiusMiles]);
 
   function applyCounty(nextCounty: string) {
     setCounty(nextCounty);
@@ -134,6 +140,7 @@ export function JobBoardPage() {
         </select>
         <button className="btn job-search-submit" type="submit">Show {openJobs.length} jobs</button>
       </form>
+      <LocationDiscoverControls />
       <div className="marketplace-pills" aria-label="Job categories">
         <button type="button" className={!category ? "active" : ""} onClick={() => { setCategory(""); void load().catch((err) => setError(err.message)); }}>All categories</button>
         {catalog.slice(0, 12).map((item) => (
@@ -171,6 +178,7 @@ export function JobBoardPage() {
                   {job.budgetType === "hourly" ? "/hr" : ""}
                 </p>
                 <p className="muted">{locationLabel(job)}</p>
+                <DistancePill miles={job.distanceMiles} />
               </div>
               <RoyalMember name={job.poster.name} />
             </div>
