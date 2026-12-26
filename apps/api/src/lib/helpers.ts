@@ -1,9 +1,10 @@
 import type { HelperService, User } from "@prisma/client";
-import type { BudgetType, CustomServiceListing, HelperListing, HelperServiceDto } from "@bunny/shared";
+import type { BudgetType, CustomServiceListing, HelperListing, HelperServiceDto, OfferedServiceListing } from "@bunny/shared";
 import {
   CUSTOM_CATEGORY_NAME,
   categoryByName,
   customServiceVisibleOnCategory,
+  distanceForPoint,
 } from "@bunny/shared";
 import { prisma } from "../db.js";
 import { isMembershipActive, toPublicUser } from "./users.js";
@@ -57,8 +58,35 @@ export async function toHelperListing(
   };
 }
 
-export function helperOffersServices(user: User) {
-  return user.offerServices && !user.suspended;
+export function helperOffersServices(user: User & { services?: HelperService[] }) {
+  if (user.suspended) return false;
+  if (user.offerServices) return true;
+  return Array.isArray(user.services) && user.services.length > 0;
+}
+
+function cityFilter(city?: string) {
+  const needle = city?.trim() || "";
+  if (!needle) return undefined;
+  return { OR: [{ city: { contains: needle } }, { city: "" }] };
+}
+
+function listedHelperWhere(opts: {
+  country?: string;
+  city?: string;
+  q?: string;
+  availableToday?: boolean;
+  bringsOwnTools?: boolean;
+  hasTruckVan?: boolean;
+}) {
+  return {
+    suspended: false,
+    country: opts.country || undefined,
+    availableToday: opts.availableToday ? true : undefined,
+    bringsOwnTools: opts.bringsOwnTools ? true : undefined,
+    hasTruckVan: opts.hasTruckVan ? true : undefined,
+    services: { some: {} },
+    AND: [cityFilter(opts.city) || {}, opts.q ? { OR: helperSearchOr(opts.q) } : {}],
+  };
 }
 
 export function helperIsBookable(user: User) {
@@ -93,17 +121,7 @@ export async function listHelpers(opts: {
   radiusMiles?: string;
 }) {
   const helpers = await prisma.user.findMany({
-    where: {
-      offerServices: true,
-      suspended: false,
-      country: opts.country || undefined,
-      city: opts.city ? { contains: opts.city } : undefined,
-      availableToday: opts.availableToday ? true : undefined,
-      bringsOwnTools: opts.bringsOwnTools ? true : undefined,
-      hasTruckVan: opts.hasTruckVan ? true : undefined,
-      services: { some: {} },
-      OR: helperSearchOr(opts.q),
-    },
+    where: listedHelperWhere(opts),
     include: { services: true },
     orderBy: { name: "asc" },
   });
@@ -130,10 +148,7 @@ export async function listCustomServices(opts: {
 }): Promise<CustomServiceListing[]> {
   const helpers = await prisma.user.findMany({
     where: {
-      offerServices: true,
-      suspended: false,
-      country: opts.country || undefined,
-      city: opts.city ? { contains: opts.city } : undefined,
+      ...listedHelperWhere({ country: opts.country, city: opts.city }),
       services: { some: { isCustom: true } },
     },
     include: { services: true },
@@ -172,4 +187,97 @@ export async function listCustomServices(opts: {
       helper: { ...item.helper, distanceMiles: item.distanceMiles },
     }),
   );
+}
+
+function serviceMatchesBoardCategory(
+  service: { isCustom: boolean; category: string; title?: string; categoryGroup?: string },
+  category?: string,
+) {
+  if (!category) return true;
+  const needle = category.trim().toLowerCase();
+  if (!needle) return true;
+  if (service.category.toLowerCase() === needle) return true;
+  if ((service.categoryGroup || "").toLowerCase() === needle) return true;
+  if ((service.title || "").toLowerCase().includes(needle)) return true;
+  return serviceMatchesCategory(service, category);
+}
+
+function boardServiceSearchText(
+  service: { title: string; description: string; category: string; categoryGroup: string; experience: string },
+  helper: { name: string; city: string; bio: string; serviceExperience: string },
+) {
+  return [
+    service.title,
+    service.description,
+    service.category,
+    service.categoryGroup,
+    service.experience,
+    helper.name,
+    helper.city,
+    helper.bio,
+    helper.serviceExperience,
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
+export async function listBoardServices(opts: {
+  country?: string;
+  city?: string;
+  category?: string;
+  q?: string;
+  sort?: string;
+  lat?: string;
+  lng?: string;
+  radiusMiles?: string;
+}): Promise<OfferedServiceListing[]> {
+  const helpers = await prisma.user.findMany({
+    where: listedHelperWhere({ country: opts.country, city: opts.city }),
+    include: { services: true },
+    orderBy: { name: "asc" },
+  });
+  const q = opts.q?.trim().toLowerCase() || "";
+  const listings: Array<OfferedServiceListing & { helperRecord: User; createdAt: Date }> = [];
+  for (const helper of helpers.filter(helperOffersServices)) {
+    const listing = await toHelperListing(helper, opts.category);
+    for (const service of helper.services) {
+      if (!serviceMatchesBoardCategory(service, opts.category)) continue;
+      if (q && !boardServiceSearchText(service, helper).includes(q)) continue;
+      listings.push({
+        ...serializeService(service),
+        helper: listing,
+        helperRecord: helper,
+        createdAt: service.createdAt,
+      });
+    }
+  }
+  const sort = opts.sort === "highest_budget" || opts.sort === "lowest_budget" ? opts.sort : "newest";
+  listings.sort((left, right) => {
+    if (sort === "highest_budget") return right.rateAmount - left.rateAmount;
+    if (sort === "lowest_budget") return left.rateAmount - right.rateAmount;
+    return right.createdAt.getTime() - left.createdAt.getTime();
+  });
+  const viewerGeo = parseViewerGeo({ lat: opts.lat, lng: opts.lng, radiusMiles: opts.radiusMiles });
+  const withDistance = listings.map((item) => ({
+    ...item,
+    distanceMiles: distanceForPoint(viewerGeo.point, pointFromRecord(item.helperRecord)),
+  }));
+  const visible =
+    viewerGeo.point && viewerGeo.radiusMiles
+      ? withDistance.filter(
+          (item) => item.distanceMiles == null || item.distanceMiles <= viewerGeo.radiusMiles!,
+        )
+      : withDistance;
+  const ordered = viewerGeo.point
+    ? [...visible].sort((left, right) => {
+        if (left.distanceMiles == null && right.distanceMiles == null) return 0;
+        if (left.distanceMiles == null) return 1;
+        if (right.distanceMiles == null) return -1;
+        return left.distanceMiles - right.distanceMiles;
+      })
+    : visible;
+  return ordered.map(({ helperRecord: _helperRecord, createdAt: _createdAt, ...item }) => ({
+    ...item,
+    helper: { ...item.helper, distanceMiles: item.distanceMiles },
+  }));
 }

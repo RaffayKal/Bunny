@@ -120,7 +120,7 @@ export async function acceptOfferOnOpenJob(jobId: string, offerId: string, user:
   if (job.status !== "open") throw new HttpError(400, "This job is no longer open");
   const offer = job.offers.find((item) => item.id === offerId);
   if (!offer || offer.status !== "pending") throw new HttpError(404, "Offer not found");
-  const helper = await prisma.user.findUnique({ where: { id: offer.helperId } });
+  const helper = await prisma.user.findUnique({ where: { id: offer.helperId }, include: { services: true } });
   if (!helper || !helperOffersServices(helper)) throw new HttpError(400, "That helper is no longer available");
   const amount = offer.proposedAmount || job.budgetAmount;
 

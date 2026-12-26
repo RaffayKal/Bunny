@@ -391,6 +391,8 @@ export type CustomServiceListing = HelperServiceDto & {
   distanceMiles?: number | null;
 };
 
+export type OfferedServiceListing = CustomServiceListing;
+
 export type HelperListing = PublicUser & {
   services: HelperServiceDto[];
   matchedService: HelperServiceDto | null;

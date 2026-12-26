@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, paidJobCategories, type CategorySummary, type JobSummary } from "@bunny/shared";
+import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, paidJobCategories, type CategorySummary, type JobSummary, type OfferedServiceListing } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
@@ -13,6 +13,7 @@ import { useRoyalLocation } from "../lib/location";
 import { appendGeoParams } from "../lib/geo";
 import { DistancePill } from "../components/DistancePill";
 import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
+import { JobBoardServices } from "../components/JobBoardServices";
 
 export function JobBoardPage() {
   const { user } = useAuth();
@@ -20,6 +21,7 @@ export function JobBoardPage() {
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
+  const [services, setServices] = useState<OfferedServiceListing[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
   const [q, setQ] = useState(search.get("q") || "");
   const [county, setCounty] = useState("");
@@ -30,6 +32,7 @@ export function JobBoardPage() {
   const [catalog, setCatalog] = useState<CategorySummary[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const [offerJobId, setOfferJobId] = useState("");
   const [message, setMessage] = useState("");
   const [proposedAmount, setProposedAmount] = useState(0);
@@ -50,9 +53,11 @@ export function JobBoardPage() {
     if (category) params.set("category", category);
     if (sort) params.set("sort", sort);
     appendGeoParams(params, { latitude, longitude, radiusMiles });
-    const data = await api<{ jobs: JobSummary[]; counties: string[] }>(`/api/jobs/board?${params.toString()}`);
+    const data = await api<{ jobs: JobSummary[]; counties: string[]; services?: OfferedServiceListing[] }>(`/api/jobs/board?${params.toString()}`);
     setJobs(data.jobs);
+    setServices(data.services || []);
     setCounties(data.counties || []);
+    setLoaded(true);
   }
 
   useEffect(() => {
@@ -101,7 +106,7 @@ export function JobBoardPage() {
       <RoyalPageCrest
         crest="/ornaments/crest-jobs.png"
         title="Job Board"
-        subtitle="Browse open jobs, then filter by county, country, city, or category."
+        subtitle="Browse open jobs and helper services. Filter by county, country, city, or category."
         action={<Link className="btn" to="/custom-requests/new">Post a job</Link>}
       />
       {error && <div className="error">{error}</div>}
@@ -132,13 +137,13 @@ export function JobBoardPage() {
             </optgroup>
           ))}
         </select>
-        <input aria-label="Search jobs" placeholder="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input aria-label="Search jobs and services" placeholder="Search jobs or services" value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Sort jobs" value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="newest">Newest</option>
           <option value="highest_budget">Highest budget</option>
           <option value="lowest_budget">Lowest budget</option>
         </select>
-        <button className="btn job-search-submit" type="submit">Show {openJobs.length} jobs</button>
+        <button className="btn job-search-submit" type="submit">Show {openJobs.length} jobs · {services.length} services</button>
       </form>
       <LocationDiscoverControls />
       <div className="marketplace-pills" aria-label="Job categories">
@@ -163,6 +168,18 @@ export function JobBoardPage() {
         ))}
       </div>
 
+      <nav className="job-board-jump" aria-label="Job Board sections">
+        <a href="#job-board-jobs-heading">Open jobs</a>
+        <a href="#job-board-services-heading">Helper services</a>
+      </nav>
+
+      {loaded && openJobs.length === 0 ? <JobBoardServices services={services} catalog={catalog} /> : null}
+
+      <section className="job-board-section" aria-labelledby="job-board-jobs-heading">
+        <div className="spread">
+          <h2 id="job-board-jobs-heading">Open jobs</h2>
+          <p className="muted">{openJobs.length} open {openJobs.length === 1 ? "job" : "jobs"}</p>
+        </div>
       <div className="royal-feed-band">
       <div className="royal-near-grid">
         {openJobs.map((job) => (
@@ -235,10 +252,17 @@ export function JobBoardPage() {
       {openJobs.length === 0 && (
         <div className="empty-state">
           <h2>No open jobs match those filters</h2>
-          <p className="muted">Try another county, or post a job if you need help.</p>
+          <p className="muted">
+            {services.length > 0
+              ? "Helper services are listed on this board. Try another county, or post a job if you need help."
+              : "Try another county, or post a job if you need help."}
+          </p>
           <Link className="btn" to="/custom-requests/new">Post a job</Link>
         </div>
       )}
+      </section>
+
+      {loaded && openJobs.length > 0 ? <JobBoardServices services={services} catalog={catalog} /> : null}
     </div>
   );
 }

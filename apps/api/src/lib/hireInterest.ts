@@ -14,7 +14,7 @@ export async function recordHireInterest(opts: {
   city?: string;
   country?: string;
 }) {
-  const helper = await prisma.user.findUnique({ where: { id: opts.helperId } });
+  const helper = await prisma.user.findUnique({ where: { id: opts.helperId }, include: { services: true } });
   if (!helper || !helperOffersServices(helper)) throw new HttpError(404, "Helper is not available");
   if (helper.id === opts.hirer.id) throw new HttpError(400, "You cannot book yourself");
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { CATEGORY_GROUPS, contactInfoError, formatMoney, localeForCountry, locationLabel, type CategorySummary, type JobSummary } from "@bunny/shared";
+import { CATEGORY_GROUPS, contactInfoError, formatMoney, localeForCountry, locationLabel, type CategorySummary, type JobSummary, type OfferedServiceListing } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ContactInfoWarning } from "./ContactInfoWarning";
@@ -13,6 +13,7 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
   const { items: alerts } = useAvailabilityAlerts();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
+  const [services, setServices] = useState<OfferedServiceListing[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [county, setCounty] = useState("");
@@ -26,6 +27,34 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
   const [message, setMessage] = useState("");
   const [proposedAmount, setProposedAmount] = useState("");
   const openJobs = jobs.filter((job) => job.poster.id !== user?.id);
+  const helperServices = (
+    <>
+      <Text style={ui.h2}>Helper services</Text>
+      <Text style={ui.muted}>Helpers list services for free. Open a listing to hire when you are ready to connect.</Text>
+      {services.map((service) => {
+        const slug = catalog.find((item) => item.name === service.category)?.slug || (service.isCustom ? "other" : "");
+        return (
+          <View key={service.id} style={ui.card}>
+            <Text style={ui.badge}>{service.isCustom ? "Custom service" : "Offered service"}</Text>
+            <Text style={ui.h2}>{service.title}</Text>
+            <Text style={ui.muted}>{service.helper.name} · {locationLabel(service.helper) || "Location on request"}</Text>
+            <Text>
+              {formatMoney(service.rateAmount, service.currency, localeForCountry(service.helper.country))}
+              {service.rateType === "hourly" ? "/hr" : " flat"}
+            </Text>
+            {service.description ? <Text>{service.description}</Text> : null}
+            <Pressable
+              style={ui.btn}
+              onPress={() => navigation.navigate("Helper", { id: service.helper.id, category: slug, serviceId: service.id })}
+            >
+              <Text style={ui.btnText}>View helper</Text>
+            </Pressable>
+          </View>
+        );
+      })}
+      {services.length === 0 ? <Text style={ui.muted}>No helper services match those filters.</Text> : null}
+    </>
+  );
 
   const countySuggestions = useMemo(() => {
     const needle = county.trim().toLowerCase();
@@ -40,8 +69,9 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
     if (country) params.set("country", country);
     if (city) params.set("city", city);
     if (category) params.set("category", category);
-    const data = await api<{ jobs: JobSummary[]; counties: string[] }>(`/api/jobs/board?${params.toString()}`);
+    const data = await api<{ jobs: JobSummary[]; counties: string[]; services?: OfferedServiceListing[] }>(`/api/jobs/board?${params.toString()}`);
     setJobs(data.jobs);
+    setServices(data.services || []);
     setCounties(data.counties || []);
   }, [q, county, country, city, category]);
 
@@ -85,7 +115,7 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: "#FFF5F8" }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <Text style={ui.title}>Job Board</Text>
-      <Text style={ui.muted}>Browse open jobs hirers need help with. Filter by any county, country, city, or category.</Text>
+      <Text style={ui.muted}>Browse open jobs and helper services. Filter by any county, country, city, or category.</Text>
       {error ? <Text style={ui.error}>{error}</Text> : null}
       {notice ? <Text style={ui.muted}>{notice}</Text> : null}
       {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
@@ -108,7 +138,7 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
           </Pressable>
         ))}
       </View>
-      <TextInput style={ui.input} placeholder="Search jobs" value={q} onChangeText={setQ} />
+      <TextInput style={ui.input} placeholder="Search jobs or services" value={q} onChangeText={setQ} />
       <Pressable style={ui.btnSecondary} onPress={() => void load().catch((err) => setError(err.message))}>
         <Text style={ui.btnSecondaryText}>Filter jobs</Text>
       </Pressable>
@@ -136,6 +166,9 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
         ))}
       </View>
 
+      {openJobs.length === 0 ? helperServices : null}
+
+      <Text style={ui.h2}>Open jobs</Text>
       {openJobs.map((job) => (
         <View key={job.id} style={ui.card}>
           <Text style={ui.badge}>{job.categoryGroup || job.category}</Text>
@@ -192,7 +225,15 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
           ) : null}
         </View>
       ))}
-      {openJobs.length === 0 ? <Text style={ui.muted}>No open jobs match those county or location filters.</Text> : null}
+      {openJobs.length === 0 ? (
+        <Text style={ui.muted}>
+          {services.length > 0
+            ? "No open jobs match those filters. Helper services are listed above."
+            : "No open jobs match those county or location filters."}
+        </Text>
+      ) : (
+        helperServices
+      )}
     </ScrollView>
   );
 }
