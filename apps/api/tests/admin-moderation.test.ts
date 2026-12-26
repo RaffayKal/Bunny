@@ -15,6 +15,7 @@ process.env.RATE_LIMIT_DISABLED = "true";
 
 const { createApp } = await import("../src/app.ts");
 const { prisma } = await import("../src/db.ts");
+const { enableDatingForTests } = await import("./helpers.ts");
 
 const app = createApp();
 const TINY_PNG =
@@ -113,6 +114,7 @@ describe("Admin Dating and Marketplace moderation", () => {
       env: { ...process.env, DATABASE_URL: "file:./test.db" },
       stdio: "pipe",
     });
+    await enableDatingForTests();
   });
 
   it("gates Dating and Marketplace admin routes and returns live overview metrics", async () => {

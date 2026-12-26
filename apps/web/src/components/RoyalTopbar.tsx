@@ -7,9 +7,11 @@ import { NotificationCenter, useAvailabilityAlerts } from "./AvailabilityAlerts"
 import { IconBell } from "./RoyalIcons";
 import { BunnyOpsDrawer } from "./BunnyOpsDrawer";
 import { LocationDiscoverControls } from "./LocationDiscoverControls";
+import { usePlatformControls } from "../lib/platformControls";
 
 export function RoyalTopbar() {
   const { user } = useAuth();
+  const { datingEnabled } = usePlatformControls();
   const { country, city, setCountry, setCity, locationTrigger } = useRoyalLocation();
   const { count: alertCount, items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const locationRef = useRef<HTMLDivElement>(null);
@@ -69,7 +71,7 @@ export function RoyalTopbar() {
         <NavLink to="/" end>Home</NavLink>
         <Link to="/job-board">Jobs</Link>
         <Link to="/marketplace">Marketplace</Link>
-        <Link to="/dating">Dating</Link>
+        {datingEnabled ? <Link to="/dating">Dating</Link> : null}
         <Link to="/custom-requests">Requests</Link>
         <Link to="/membership">Membership</Link>
       </nav>

@@ -19,7 +19,8 @@ import { useRoyalLocation } from "../lib/location";
 import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
 import { BRAND_TAGLINE, CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
 import { IconSearch } from "../components/RoyalIcons";
-import { HomeHeroActions, HomeHeroIntro, HomeProtectStrip } from "../components/HomeHeroIntro";
+import { HomeCrests, HomeHeroActions, HomeHeroIntro, HomeProtectStrip } from "../components/HomeHeroIntro";
+import { usePlatformControls } from "../lib/platformControls";
 import { DistancePill } from "../components/DistancePill";
 import { appendGeoParams } from "../lib/geo";
 
@@ -104,6 +105,7 @@ function ListingCorners() {
 
 export function HomePage() {
   const { user, logout } = useAuth();
+  const { datingEnabled } = usePlatformControls();
   const [params] = useSearchParams();
   const { country, city, latitude, longitude, radiusMiles } = useRoyalLocation();
   const [q, setQ] = useState("");
@@ -189,7 +191,7 @@ export function HomePage() {
     const [board, market, dating] = await Promise.allSettled([
       api<{ jobs: JobSummary[] }>(`/api/jobs/board?${qs}`),
       api<{ listings: MarketplaceListingDto[] }>(`/api/marketplace/listings?${qs}`),
-      user ? api<{ profiles: DatingProfileDto[] }>(`/api/dating?${qs}`) : Promise.resolve({ profiles: [] as DatingProfileDto[] }),
+      user && datingEnabled ? api<{ profiles: DatingProfileDto[] }>(`/api/dating?${qs}`) : Promise.resolve({ profiles: [] as DatingProfileDto[] }),
     ]);
     setNearbyJobs(board.status === "fulfilled" && Array.isArray(board.value.jobs) ? board.value.jobs : []);
     setNearbyListings(market.status === "fulfilled" && Array.isArray(market.value.listings) ? market.value.listings : []);
@@ -206,7 +208,7 @@ export function HomePage() {
 
   useEffect(() => {
     void loadNearby(country, city);
-  }, [country, city, latitude, longitude, radiusMiles, user?.id]);
+  }, [country, city, latitude, longitude, radiusMiles, user?.id, datingEnabled]);
 
   useEffect(() => {
     if (params.get("search") === "1") {
@@ -249,10 +251,10 @@ export function HomePage() {
     const cards: NearbyCard[] = [
       ...nearbyListings.slice(0, 4).map((listing) => ({ kind: "listing" as const, id: `listing-${listing.id}`, listing })),
       ...nearbyJobs.slice(0, 4).map((job) => ({ kind: "job" as const, id: `job-${job.id}`, job })),
-      ...nearbyDating.slice(0, 4).map((profile) => ({ kind: "dating" as const, id: `dating-${profile.userId}`, profile })),
+      ...(datingEnabled ? nearbyDating.slice(0, 4).map((profile) => ({ kind: "dating" as const, id: `dating-${profile.userId}`, profile })) : []),
     ];
     return cards.slice(0, 8);
-  }, [nearbyDating, nearbyJobs, nearbyListings]);
+  }, [datingEnabled, nearbyDating, nearbyJobs, nearbyListings]);
 
   const jobBoardHref = `/job-board?${searchParams(q, country, city).toString()}`;
   const postJobHref = `/custom-requests/new?${searchParams(q, country, city).toString()}`;
@@ -264,7 +266,7 @@ export function HomePage() {
     <div className="royal-home">
       <RoyalShowpiece subtitle={locationText || BRAND_TAGLINE} />
 
-      <HomeHeroIntro />
+      <HomeHeroIntro datingEnabled={datingEnabled} />
 
       <form className="royal-search" onSubmit={(e) => void runSearch(e)}>
         <input
@@ -279,23 +281,10 @@ export function HomePage() {
         </button>
       </form>
 
-      <HomeHeroActions />
+      <HomeHeroActions datingEnabled={datingEnabled} />
       <HomeProtectStrip />
 
-      <section className="royal-crests" aria-label="Bunny services">
-        <Link className="royal-crest" to="/job-board">
-          <img src="/ornaments/crest-jobs.png" alt="" />
-          <span>Jobs</span>
-        </Link>
-        <Link className="royal-crest" to="/marketplace">
-          <img src="/ornaments/crest-marketplace.png" alt="" />
-          <span>Marketplace</span>
-        </Link>
-        <Link className="royal-crest" to="/dating">
-          <img src="/ornaments/crest-dating.png" alt="" />
-          <span>Dating</span>
-        </Link>
-      </section>
+      <HomeCrests datingEnabled={datingEnabled} />
 
       <div className="royal-divider" aria-hidden="true">
         <DividerGem />
@@ -519,7 +508,7 @@ export function HomePage() {
           {!nearbyLoading && nearbyCards.length === 0 ? (
             <div className="royal-empty">
               <h3>Nothing nearby yet</h3>
-              <p>Be the first to post a job, listing, or Dating profile in this area. Posting is free.</p>
+              <p>{datingEnabled ? "Be the first to post a job, listing, or Dating profile in this area. Posting is free." : "Be the first to post a job or listing in this area. Posting is free."}</p>
               <Link className="royal-cta" to="/custom-requests/new">Post for free</Link>
             </div>
           ) : null}

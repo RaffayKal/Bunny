@@ -190,7 +190,7 @@ export function AdminPage() {
     maintenanceMode: false,
     jobsEnabled: true,
     marketplaceEnabled: true,
-    datingEnabled: true,
+    datingEnabled: false,
   });
   const [broadcast, setBroadcast] = useState({ audience: "all_users" as "all_users" | "active_members", subject: "", message: "" });
   const [broadcastPreview, setBroadcastPreview] = useState<number | null>(null);
@@ -1042,21 +1042,21 @@ export function AdminPage() {
             <label className="royal-kill-switch">
               <input
                 type="checkbox"
-                checked={!settings.datingEnabled}
+                checked={settings.datingEnabled}
                 onChange={(e) => {
-                  const datingEnabled = !e.target.checked;
+                  const datingEnabled = e.target.checked;
                   setSettings({ ...settings, datingEnabled });
                   void runAdminAction(async () => {
                     await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingEnabled }) });
                     window.dispatchEvent(new Event("bunny-meta"));
-                    setActionNotice(datingEnabled ? "Dating actions are live." : "Dating actions are paused.");
+                    setActionNotice(datingEnabled ? "Dating is live for Phase 3." : "Dating is hidden for Phase 1.");
                     await loadTab("settings");
                   });
                 }}
               />
               <span>
-                <strong>{settings.datingEnabled ? "Dating actions are live" : "Dating actions are paused"}</strong>
-                <span className="muted">Pause Dating swipes and actions for members.</span>
+                <strong>Dating (Phase 3)</strong>
+                <span className="muted">{settings.datingEnabled ? "Dating is on. Members can open Dating, browse profiles, and match." : "Dating is hidden. Jobs and Marketplace stay live. Turn this on in Phase 3 without a code deploy."}</span>
               </span>
             </label>
           </div>

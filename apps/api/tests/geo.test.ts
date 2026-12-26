@@ -16,6 +16,7 @@ process.env.RATE_LIMIT_DISABLED = "true";
 
 const { createApp } = await import("../src/app.ts");
 const { prisma } = await import("../src/db.ts");
+const { enableDatingForTests } = await import("./helpers.ts");
 
 const app = createApp();
 
@@ -54,6 +55,7 @@ describe("geolocation distance discovery", () => {
     await prisma.marketplaceListing.deleteMany();
     await prisma.datingProfile.deleteMany();
     await prisma.user.deleteMany();
+    await enableDatingForTests();
   });
 
   it("sorts closest first, filters by radius, hides raw coordinates, and falls back without lat/lng", async () => {

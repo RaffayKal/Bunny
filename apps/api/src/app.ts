@@ -24,7 +24,7 @@ import { errorHandler, HttpError } from "./lib/http.js";
 import { optionalAuth } from "./middleware/auth.js";
 import { platformControlGuard } from "./middleware/platform.js";
 import { CATEGORY_GROUPS, COUNTRIES, CURRENCIES, formatMembershipPriceWithTax } from "@bunny/shared";
-import { getPublicSettings } from "./lib/settings.js";
+import { getDatingEnabled, getPublicSettings } from "./lib/settings.js";
 import { checkrEnabled, env } from "./env.js";
 import { prisma } from "./db.js";
 import { isAllowedOrigin, originGuard, securityHeadersMiddleware } from "./lib/security.js";
@@ -113,7 +113,16 @@ export function createApp() {
   app.use("/api/photos", photosRouter);
   app.use("/api/verification", verificationRouter);
   app.use("/api/notifications", notificationsRouter);
-  app.use("/api/dating", datingRouter);
+  app.use("/api/dating", async (req, res, next) => {
+    try {
+      if (!(await getDatingEnabled())) {
+        return res.status(404).json({ error: "Dating is not currently available" });
+      }
+      return next();
+    } catch (error) {
+      return next(error);
+    }
+  }, datingRouter);
   app.use("/api/ai", aiRouter);
   app.use("/api/ops", opsRouter);
   app.use("/api/marketplace", buySellRouter);

@@ -15,6 +15,7 @@ process.env.RATE_LIMIT_DISABLED = "true";
 
 const { createApp } = await import("../src/app.ts");
 const { prisma } = await import("../src/db.ts");
+const { enableDatingForTests } = await import("./helpers.ts");
 
 const app = createApp();
 
@@ -103,6 +104,7 @@ describe("Bunny product flows", () => {
         },
       },
     });
+    await enableDatingForTests();
   });
 
   it("opens a private Dating chat on match, gates sending behind membership, and never routes matches to hiring", async () => {

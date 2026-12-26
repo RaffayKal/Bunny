@@ -15,6 +15,7 @@ process.env.RATE_LIMIT_DISABLED = "true";
 
 const { createApp } = await import("../src/app.ts");
 const { prisma } = await import("../src/db.ts");
+const { enableDatingForTests } = await import("./helpers.ts");
 
 const app = createApp();
 
@@ -88,6 +89,7 @@ describe("Bunny API", () => {
     await prisma.user.deleteMany();
     await prisma.platformCategory.deleteMany();
     await prisma.appSetting.deleteMany();
+    await enableDatingForTests();
     await prisma.user.create({
       data: {
         email: "admin@bunny.app",

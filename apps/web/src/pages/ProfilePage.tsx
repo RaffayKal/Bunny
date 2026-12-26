@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, findAdvertisingSpam, currencyForCountry, formatMoney, paidJobCategories, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { usePlatformControls } from "../lib/platformControls";
 import { compressSelfieFile } from "../lib/selfie";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
@@ -14,6 +15,7 @@ import { clearDraft, consumeReturnTo, loadDraft, readReturnTo } from "../lib/dra
 
 export function ProfilePage() {
   const { user, loading, setUser } = useAuth();
+  const { datingEnabled } = usePlatformControls();
   const location = useLocation();
   const navigate = useNavigate();
   const returnTo = readReturnTo(location.search);
@@ -729,7 +731,7 @@ export function ProfilePage() {
       <div className="card">
         <h2>Legal</h2>
         <div className="row">
-          <Link className="btn secondary" to="/dating">Dating profile</Link>
+          {datingEnabled ? <Link className="btn secondary" to="/dating">Dating profile</Link> : null}
           <Link className="btn secondary" to="/terms">Terms of Service</Link>
           <Link className="btn secondary" to="/guidelines">Community Guidelines</Link>
           <Link className="btn secondary" to="/privacy">Privacy Policy</Link>
