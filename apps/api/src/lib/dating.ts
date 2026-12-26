@@ -467,7 +467,15 @@ export async function recordDatingAction(
     where: { userId: toUserId },
     include: { user: true },
   });
-  if (!target || !target.active || target.user.suspended) throw new HttpError(404, "Dating profile not found");
+  const incomingLike = await prisma.datingAction.findUnique({
+    where: { fromUserId_toUserId: { fromUserId: toUserId, toUserId: fromUser.id } },
+  });
+  const targetUser = target?.user || (await prisma.user.findUnique({ where: { id: toUserId } }));
+  const profileReady = Boolean(target?.active && target.user && !target.user.suspended);
+  const likedYou = incomingLike?.action === "interested";
+  if (!targetUser || targetUser.suspended || (!profileReady && !likedYou)) {
+    throw new HttpError(404, "Dating profile not found");
+  }
   const note = action === "interested" ? normalizeIntroNote(introNote) : "";
   if (note && !isMembershipActive(fromUser)) {
     throw new HttpError(
@@ -492,9 +500,9 @@ export async function recordDatingAction(
   if (matched) await ensureDatingMatch(fromUser.id, toUserId);
   if (action === "interested" && previous?.action !== "interested") {
     const icebreaker = note ? `Intro note: ${note}` : "";
-    if (target.user.notifyEmail !== false) {
+    if (targetUser.notifyEmail !== false) {
       await notifyUsers(
-        [target.user.email],
+        [targetUser.email],
         matched ? "You have a Dating match on Bunny" : "Someone is interested in your Dating profile",
         [
           matched
@@ -514,7 +522,7 @@ export async function recordDatingAction(
         [fromUser.email],
         "You have a Dating match on Bunny",
         [
-          `${target.user.name} is also interested in connecting on Bunny Dating.`,
+          `${targetUser.name} is also interested in connecting on Bunny Dating.`,
           reverse?.introNote ? `Their intro note: ${reverse.introNote}` : "",
           "Open the private chat for this match. Sending messages uses a Bunny membership ($0.99 USD/month + applicable taxes).",
         ].filter(Boolean).join("\n"),

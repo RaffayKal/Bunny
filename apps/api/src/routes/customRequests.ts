@@ -18,6 +18,7 @@ import { acceptOfferOnOpenJob, createOfferForOpenJob, markAvailableForOpenJob } 
 import { listCustomServices } from "../lib/helpers.js";
 import { toSessionUser } from "../lib/users.js";
 import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
+import { sortJobsByBudget } from "../lib/budgetSort.js";
 
 export const customRequestsRouter = Router();
 
@@ -102,15 +103,16 @@ customRequestsRouter.get(
           : undefined,
       },
       include: jobInclude,
-      orderBy:
-        sort === "highest_budget"
-          ? { budgetAmount: "desc" }
-          : sort === "lowest_budget"
-            ? { budgetAmount: "asc" }
-            : { createdAt: "desc" },
+      orderBy: { createdAt: "desc" },
     });
+    const ordered =
+      sort === "highest_budget"
+        ? sortJobsByBudget(jobs, "desc")
+        : sort === "lowest_budget"
+          ? sortJobsByBudget(jobs, "asc")
+          : jobs;
     const viewerId = (req as AuthedRequest).user?.id;
-    res.json({ requests: await Promise.all(jobs.map((job) => serializeJob(job, viewerId))) });
+    res.json({ requests: await Promise.all(ordered.map((job) => serializeJob(job, viewerId))) });
   }),
 );
 

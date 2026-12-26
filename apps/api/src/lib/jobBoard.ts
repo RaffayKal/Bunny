@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { serializeJob } from "./jobs.js";
+import { sortJobsByBudget } from "./budgetSort.js";
 
 const jobInclude = {
   poster: true,
@@ -67,12 +68,7 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
     prisma.job.findMany({
       where,
       include: jobInclude,
-      orderBy:
-        sort === "highest_budget"
-          ? { budgetAmount: "desc" }
-          : sort === "lowest_budget"
-            ? { budgetAmount: "asc" }
-            : { createdAt: "desc" },
+      orderBy: { createdAt: "desc" },
     }),
     prisma.job.findMany({
       where: { isCustomRequest: true, status: "open", county: { not: "" } },
@@ -86,9 +82,15 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
   const matched = needle
     ? jobs.filter((job) => job.county.toLowerCase().includes(needle))
     : jobs;
+  const ordered =
+    sort === "highest_budget"
+      ? sortJobsByBudget(matched, "desc")
+      : sort === "lowest_budget"
+        ? sortJobsByBudget(matched, "asc")
+        : matched;
 
   return {
-    jobs: await Promise.all(matched.map((job) => serializeJob(job, viewerId))),
+    jobs: await Promise.all(ordered.map((job) => serializeJob(job, viewerId))),
     counties: countyRows.map((row) => row.county).filter(Boolean),
   };
 }

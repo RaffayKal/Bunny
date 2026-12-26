@@ -71,7 +71,7 @@ export function MyJobsPage() {
       />
       <div className="mode-switch booking-tabs" role="tablist" aria-label="My bookings sections">
         <button type="button" className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")}>Open Posts{openPosts.length ? ` · ${openPosts.length}` : ""}</button>
-        <button type="button" className={tab === "active" ? "active" : ""} onClick={() => setTab("active")}>Upcoming{active.length ? ` · ${active.length}` : ""}</button>
+        <button type="button" className={tab === "active" ? "active" : ""} onClick={() => setTab("active")}>Upcoming / Active{active.length ? ` · ${active.length}` : ""}</button>
         <button type="button" className={tab === "completed" ? "active" : ""} onClick={() => setTab("completed")}>Completed{completed.length ? ` · ${completed.length}` : ""}</button>
         <button type="button" className={tab === "canceled" ? "active" : ""} onClick={() => setTab("canceled")}>Canceled{canceled.length ? ` · ${canceled.length}` : ""}</button>
       </div>

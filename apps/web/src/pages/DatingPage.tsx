@@ -187,6 +187,11 @@ export function DatingPage() {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && filtersOpen) {
+        event.preventDefault();
+        setFiltersOpen(false);
+        return;
+      }
       if (tab !== "discover" || view !== "deck" || editing) return;
       const target = event.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
@@ -793,9 +798,13 @@ export function DatingPage() {
           )}
           {profiles.length === 0 && (
             <div className="empty-state">
-              <h2>No profiles match those filters</h2>
-              <p className="muted">Clear filters or check back soon for new people nearby.</p>
-              <button className="btn" type="button" onClick={() => { setFilters(emptyFilters); void load(emptyFilters); }}>Clear filters</button>
+              <h2>{activeFilterCount ? "No profiles match those filters" : "No profiles nearby yet"}</h2>
+              <p className="muted">{activeFilterCount ? "Clear filters or check back soon for new people nearby." : "Check back soon, or open Likes You to see who already liked you."}</p>
+              {activeFilterCount ? (
+                <button className="btn" type="button" onClick={() => { setFilters(emptyFilters); setDraftFilters(emptyFilters); void load(emptyFilters); }}>Clear filters</button>
+              ) : (
+                <button className="btn" type="button" onClick={() => setTab("likes")}>Open Likes You</button>
+              )}
             </div>
           )}
         </>
@@ -832,7 +841,7 @@ export function DatingPage() {
         <section>
           <h2>Matches</h2>
           <p className="muted">Mutual likes open a private chat that never expires. Viewing the room is free. Sending messages uses $0.99 USD/month + applicable taxes.</p>
-          <div className="pill-search">
+          <div className="pill-search match-search">
             <input aria-label="Search matches" placeholder="Search matches" value={matchQuery} onChange={(e) => setMatchQuery(e.target.value)} />
           </div>
           <div className="marketplace-pills">

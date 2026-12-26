@@ -91,7 +91,7 @@ export function JobBoardPage() {
 
   return (
     <div className="stack">
-      <div className="spread">
+      <div className="spread page-heading">
         <div>
           <h1>Job Board</h1>
           <p className="muted">Workers can browse open jobs hirers are seeking help with, then filter by any county, country, city, or category.</p>

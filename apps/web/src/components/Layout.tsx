@@ -62,7 +62,7 @@ export function Layout() {
         </div>
         <nav className={`nav ${menuOpen ? "open" : ""}`}>
           <NavLink to="/" end>
-            Categories{alertCount > 0 ? <span className="badge warn" style={{ marginLeft: 6 }}>{alertCount}</span> : null}
+            Categories
           </NavLink>
           <NavLink to="/dating" className="nav-dating-text">Dating</NavLink>
           <NavLink to="/marketplace">Marketplace</NavLink>

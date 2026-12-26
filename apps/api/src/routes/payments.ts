@@ -316,9 +316,9 @@ paymentsRouter.post(
     const body = z
       .object({
         accountHolderName: z.string().min(2).max(80),
-        routingNumber: z.string().min(9).max(12),
-        accountNumber: z.string().min(4).max(20),
-        confirmAccountNumber: z.string().min(4).max(20),
+        routingNumber: z.string().min(1).max(12),
+        accountNumber: z.string().min(1).max(20),
+        confirmAccountNumber: z.string().min(1).max(20),
         accountType: z.enum(["checking", "savings"]),
         country: z.string().length(2).optional(),
         stripePaymentMethodId: z.string().optional(),
@@ -529,9 +529,9 @@ paymentsRouter.post(
     const body = z
       .object({
         accountHolderName: z.string().min(2).max(80),
-        routingNumber: z.string().min(9).max(12),
-        accountNumber: z.string().min(4).max(20),
-        confirmAccountNumber: z.string().min(4).max(20),
+        routingNumber: z.string().min(1).max(12),
+        accountNumber: z.string().min(1).max(20),
+        confirmAccountNumber: z.string().min(1).max(20),
         accountType: z.enum(["checking", "savings"]),
         country: z.string().length(2).optional(),
         cashtag: z.string().optional(),

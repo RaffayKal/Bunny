@@ -115,7 +115,17 @@ export function createApp() {
 
   app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (err instanceof ZodError) {
-      return res.status(400).json({ error: err.issues[0]?.message || "Invalid request" });
+      const issue = err.issues[0];
+      const field = issue?.path?.length ? String(issue.path[issue.path.length - 1]) : "";
+      const labels: Record<string, string> = {
+        routingNumber: "Enter a 9-digit routing number",
+        accountNumber: "Enter a valid account number",
+        confirmAccountNumber: "Confirm the account number",
+        cardNumber: "Enter a valid card number",
+        expiry: "Enter a valid expiration as MM/YY",
+        cvc: "Enter a valid CVC",
+      };
+      return res.status(400).json({ error: labels[field] || issue?.message || "Invalid request" });
     }
     if (err instanceof HttpError) return errorHandler(err, req, res, next);
     if (err instanceof Error && err.message === "Origin is not allowed") {

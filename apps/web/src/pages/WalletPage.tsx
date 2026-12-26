@@ -323,7 +323,7 @@ export function WalletPage() {
             <h3>Save debit card</h3>
             <p className="muted">Bunny stores only the card brand and last 4 digits. Full card numbers and CVC are sent to Stripe and never saved.</p>
             <label className="field">Cardholder name<input required value={cardholderName} onChange={(e) => setCardholderName(e.target.value)} autoComplete="cc-name" /></label>
-            <label className="field">Card number<input required inputMode="numeric" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} autoComplete="cc-number" placeholder="ACCT-000015" /></label>
+            <label className="field">Card number<input required inputMode="numeric" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} autoComplete="cc-number" placeholder="Card number" /></label>
             <label className="field">Expiration (MM/YY)<input required value={expiry} onChange={(e) => setExpiry(e.target.value)} autoComplete="cc-exp" placeholder="MM/YY" /></label>
             <label className="field">CVC<input required inputMode="numeric" value={cvc} onChange={(e) => setCvc(e.target.value)} autoComplete="cc-csc" maxLength={4} /></label>
             <button className="btn" type="submit">Save debit card</button>

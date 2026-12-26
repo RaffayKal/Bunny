@@ -2432,5 +2432,80 @@ describe("Bunny API", () => {
       });
     expect(payout.status).toBe(200);
     expect(payout.body.user.payoutLast4).toBe("6789");
+    const shortRouting = await request(app)
+      .post("/api/payments/methods/bank")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        accountHolderName: "Wallet Full",
+        routingNumber: "123",
+        accountNumber: "000123456789",
+        confirmAccountNumber: "000123456789",
+        accountType: "checking",
+        country: "US",
+      });
+    expect(shortRouting.status).toBe(400);
+    expect(shortRouting.body.error).toBe("Enter a 9-digit routing number");
+  });
+
+  it("lets a like-back succeed when the liker has no Dating profile", async () => {
+    const liker = await signup("like-back-liker@example.com", "Like Back Liker");
+    const liked = await signup("like-back-liked@example.com", "Like Back Liked");
+    const profile = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${liked.token}`)
+      .send({
+        bio: "Happy to meet people nearby.",
+        country: "US",
+        city: "Austin",
+      });
+    expect(profile.status).toBe(200);
+    const like = await request(app)
+      .post(`/api/dating/${liked.user.id}/interested`)
+      .set("Authorization", `Bearer ${liker.token}`)
+      .send({});
+    expect(like.status).toBe(200);
+    const likeBack = await request(app)
+      .post(`/api/dating/${liker.user.id}/interested`)
+      .set("Authorization", `Bearer ${liked.token}`)
+      .send({});
+    expect(likeBack.status).toBe(200);
+    expect(likeBack.body.matched).toBe(true);
+  });
+
+  it("sorts mixed-currency job budgets by approximate USD value", async () => {
+    const naira = await signup("budget-ngn@example.com", "Naira Hirer", { country: "NG", city: "Lagos", postalCode: "100001" });
+    const pounds = await signup("budget-gbp@example.com", "Pound Hirer", { country: "GB", city: "London", postalCode: "SW1A 1AA" });
+    const cheap = await request(app)
+      .post("/api/jobs")
+      .set("Authorization", `Bearer ${naira.token}`)
+      .send({
+        title: "Lagos moving help",
+        description: "Need help moving boxes in Lagos this weekend.",
+        category: "Moving & Heavy Lifting",
+        country: "NG",
+        city: "Lagos",
+        postalCode: "100001",
+        budgetType: "flat",
+        budgetAmount: 18000,
+      });
+    const pricey = await request(app)
+      .post("/api/jobs")
+      .set("Authorization", `Bearer ${pounds.token}`)
+      .send({
+        title: "London moving help",
+        description: "Need help moving boxes in London this weekend.",
+        category: "Moving & Heavy Lifting",
+        country: "GB",
+        city: "London",
+        postalCode: "SW1A 1AA",
+        budgetType: "flat",
+        budgetAmount: 22,
+      });
+    expect(cheap.status).toBe(201);
+    expect(pricey.status).toBe(201);
+    const high = await request(app).get("/api/jobs/board?sort=highest_budget");
+    expect(high.status).toBe(200);
+    const highIds = high.body.jobs.map((job: { id: string }) => job.id);
+    expect(highIds.indexOf(pricey.body.job.id)).toBeLessThan(highIds.indexOf(cheap.body.job.id));
   });
 });
