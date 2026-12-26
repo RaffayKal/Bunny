@@ -6,6 +6,9 @@ import { useAuth } from "../lib/auth";
 import { withReturnTo } from "../lib/drafts";
 import { OfferInterestBanner } from "../components/OfferInterestBanner";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { RoyalMember } from "../components/RoyalChrome";
+import { DividerGem } from "../components/Ornaments";
 
 export function CustomRequestDetailPage() {
   const { id } = useParams();
@@ -71,12 +74,15 @@ export function CustomRequestDetailPage() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack royal-detail">
+      <div className="royal-hero-photo card">
+        <EditorialPhoto fallback={editorialForKind("job", `${request.category} ${request.categoryGroup}`, request.title)} alt={request.title} />
+      </div>
       <div className="card">
         <p className="muted"><Link to="/custom-requests">Custom Requests</Link></p>
         <div className="spread">
           <span className="badge">{request.categoryGroup || request.category}</span>
-          <strong>
+          <strong className="royal-price">
             {formatMoney(request.budgetAmount, request.currency, localeForCountry(request.country))}
             {request.budgetType === "hourly" ? "/hr" : " flat"}
           </strong>
@@ -89,7 +95,11 @@ export function CustomRequestDetailPage() {
           {request.preferredDate ? ` · ${request.preferredDate}` : ""}
           {request.preferredTime ? ` ${request.preferredTime}` : ""}
         </p>
-        <p>Hirer <Link to={`/people/${request.poster.id}`}>{request.poster.name}</Link></p>
+        <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
+        <div className="royal-seller-card">
+          <RoyalMember name={request.poster.name} />
+          <p>Hirer <Link to={`/people/${request.poster.id}`}>{request.poster.name}</Link></p>
+        </div>
         <p className="muted">Status: {request.status.replace("_", " ")}</p>
         {error && <div className="error">{error}</div>}
         {isPoster && user && (

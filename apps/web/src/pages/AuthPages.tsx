@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { consumeReturnTo, readReturnTo } from "../lib/drafts";
 import { CountrySelect } from "../components/CountrySelect";
 import { OAuthButtons } from "../components/OAuthButtons";
+import { RoyalSanctuary } from "../components/RoyalChrome";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -29,7 +30,8 @@ export function LoginPage() {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
+    <RoyalSanctuary>
+    <form className="card" onSubmit={onSubmit}>
       <h1>Sign in</h1>
       {accountDeleted ? <div className="notice">Your Bunny account was deleted.</div> : null}
       {showDemoAccounts ? <p className="muted">Demo accounts use password123. Try maya@bunny.app, emma@bunny.app, naledi@bunny.app, or admin@bunny.app.</p> : null}
@@ -41,6 +43,7 @@ export function LoginPage() {
       <p className="muted"><Link to="/forgot-password">Forgot password?</Link></p>
       <p className="muted">New here? <Link to={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"}>Create an account</Link></p>
     </form>
+    </RoyalSanctuary>
   );
 }
 
@@ -69,7 +72,8 @@ export function SignupPage() {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
+    <RoyalSanctuary>
+    <form className="card" onSubmit={onSubmit}>
       <h1>Join Bunny</h1>
       {error && <div className="error">{error}</div>}
       <OAuthButtons
@@ -95,5 +99,6 @@ export function SignupPage() {
       </label>
       <button className="btn" type="submit">Create account</button>
     </form>
+    </RoyalSanctuary>
   );
 }

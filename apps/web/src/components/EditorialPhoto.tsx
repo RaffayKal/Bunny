@@ -42,15 +42,49 @@ export async function photoLooksReal(src: string) {
   }
 }
 
-export function editorialForKind(kind: "job" | "listing" | "dating", category = "") {
-  const text = category.toLowerCase();
-  if (kind === "dating") return "/editorial/dating.jpg";
-  if (kind === "listing") {
-    if (/(garden|outdoor|patio|yard|furniture)/.test(text)) return "/editorial/outdoor.jpg";
+function matchEditorialKeywords(text: string) {
+  if (!text) return "";
+  if (/\b(camera|lens|electronics?|laptop|phones?|computers?|tech|pos|photography|photograph|photo)\b/.test(text)) {
+    return "/editorial/camera-tech.jpg";
+  }
+  if (/\b(coffee|date|dating|companion)\b/.test(text) || text.includes("dinner date")) {
+    return "/editorial/dating.jpg";
+  }
+  if (/\b(grocery|groceries|delivery|courier|errands?|shopping|pickup|car|auto|rides?)\b/.test(text)) {
+    return "/editorial/groceries-errands.jpg";
+  }
+  if (
+    /\b(yard|lawn|garden|outdoor|outdoors|patio|dining|snow)\b/.test(text) ||
+    text.includes("oak dining table") ||
+    text.includes("pressure washing")
+  ) {
+    return "/editorial/outdoor.jpg";
+  }
+  if (/\b(pets?|dog|cat|babysitting|childcare|senior|tutoring|fitness|care)\b/.test(text) || text.includes("meal prep")) {
+    return "/editorial/care-lifestyle.jpg";
+  }
+  if (/\b(events?|picnic|party|wedding|music|beauty|hair|makeup|creative|catering|florals?)\b/.test(text)) {
+    return "/editorial/events-creative.jpg";
+  }
+  if (
+    /\b(cleaning|cleanup|home|repairs?|handyman|plumbing|electrical|painting|assembly|assemble|moving|move)\b/.test(text) ||
+    text.includes("airbnb turnover")
+  ) {
+    return "/editorial/home-services.jpg";
+  }
+  if (/\b(chairs?|sofa|couch|armchair|lamp|furniture)\b/.test(text) || text.includes("furniture for sale")) {
     return "/editorial/marketplace.jpg";
   }
-  if (/(garden|outdoor|yard|mov(e|ing)|delivery)/.test(text)) return "/editorial/outdoor.jpg";
-  return "/editorial/home-services.jpg";
+  return "";
+}
+
+export function editorialForKind(kind: "job" | "listing" | "dating", category = "", title = "") {
+  if (kind === "dating") return "/editorial/dating.jpg";
+  return (
+    matchEditorialKeywords(title.toLowerCase()) ||
+    matchEditorialKeywords(category.toLowerCase()) ||
+    (kind === "listing" ? "/editorial/marketplace.jpg" : "/editorial/home-services.jpg")
+  );
 }
 
 export function EditorialPhoto({

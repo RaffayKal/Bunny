@@ -11,7 +11,8 @@ import {
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
-import { MarketplacePhoto } from "../components/MarketplacePhoto";
+import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { RoyalCorners, RoyalHeartSave, RoyalMember, RoyalPageCrest } from "../components/RoyalChrome";
 
 export function MarketplacePage() {
   const { user } = useAuth();
@@ -67,19 +68,19 @@ export function MarketplacePage() {
   }
 
   return (
-    <div className="stack marketplace-page">
-      <section className="marketplace-hero">
-        <div>
-          <p className="badge">$0 listing fees · $0 seller commissions · $0 paid boosts</p>
-          <h1>Buy and sell locally on Bunny Marketplace</h1>
-          <p>Browse photo listings for free. Every item needs at least 3 real photos. Messaging and offers use the $0.99 USD/month + applicable taxes membership.</p>
-        </div>
-        <div className="row">
-          <Link className="btn" to="/marketplace/sell">Sell an Item</Link>
-          {user ? <Link className="btn secondary" to="/marketplace/mine">My Listings</Link> : null}
-          {user ? <Link className="btn secondary" to="/marketplace/saved">Saved Items</Link> : null}
-        </div>
-      </section>
+    <div className="stack marketplace-page royal-feed-page">
+      <RoyalPageCrest
+        crest="/ornaments/crest-marketplace.png"
+        title="Marketplace"
+        subtitle="Browse photo listings for free. Messaging and offers use membership."
+        action={
+          <div className="row">
+            <Link className="btn" to="/marketplace/sell">Sell an Item</Link>
+            {user ? <Link className="btn secondary" to="/marketplace/mine">My Listings</Link> : null}
+            {user ? <Link className="btn secondary" to="/marketplace/saved">Saved Items</Link> : null}
+          </div>
+        }
+      />
 
       <form
         className="marketplace-toolbar"
@@ -128,39 +129,37 @@ export function MarketplacePage() {
 
       {error ? <div className="error">{error}</div> : null}
 
-      <div className="marketplace-grid">
+      <div className="royal-feed-band">
+      <div className="royal-near-grid">
         {listings.map((listing) => (
-          <article key={listing.id} className="marketplace-card">
-            <Link to={`/marketplace/${listing.id}`} className="marketplace-card-photo">
-              {listing.coverPhoto ? (
-                <MarketplacePhoto src={listing.coverPhoto.url} alt={listing.title} />
-              ) : (
-                <div className="marketplace-photo-fallback" />
-              )}
-              <span className="marketplace-price">{formatMarketplacePrice(listing.priceCents)}</span>
-              <span className="badge marketplace-condition">{MARKETPLACE_CONDITION_LABELS[listing.condition as keyof typeof MARKETPLACE_CONDITION_LABELS] || listing.condition}</span>
+          <article key={listing.id} className="royal-listing">
+            <Link to={`/marketplace/${listing.id}`} className="royal-listing-photo">
+              <EditorialPhoto
+                src={listing.coverPhoto?.url || listing.photos[0]?.url}
+                fallback={editorialForKind("listing", listing.category, listing.title)}
+                alt={listing.title}
+              />
             </Link>
-            <div className="marketplace-card-body">
-              <div className="spread">
-                <Link to={`/marketplace/${listing.id}`}><strong>{listing.title}</strong></Link>
-                <button
-                  type="button"
-                  className={`marketplace-heart ${listing.saved ? "saved" : ""}`}
-                  aria-label={listing.saved ? "Unsave item" : "Save item"}
+            <div className="royal-listing-body">
+              <div>
+                <Link to={`/marketplace/${listing.id}`}><h3>{listing.title}</h3></Link>
+                <p className="royal-price">{formatMarketplacePrice(listing.priceCents)}</p>
+                <p className="muted">{[listing.city, listing.county].filter(Boolean).join(" · ")}</p>
+                <p className="muted">{marketplaceListedRecently(listing.createdAt)}</p>
+              </div>
+              <div className="royal-listing-side">
+                <RoyalHeartSave
+                  saved={listing.saved}
+                  label={listing.saved ? "Unsave item" : "Save item"}
                   onClick={() => void toggleSave(listing).catch((err) => setError(err instanceof Error ? err.message : "Could not save item"))}
-                >
-                  {listing.saved ? "♥" : "♡"}
-                </button>
+                />
+                <RoyalMember name={listing.seller.name} />
               </div>
-              <div className="row">
-                <span className="badge">{MARKETPLACE_CONDITION_LABELS[listing.condition as keyof typeof MARKETPLACE_CONDITION_LABELS] || listing.condition}</span>
-                {listing.negotiable ? <span className="badge">OBO</span> : null}
-              </div>
-              <p className="muted">{[listing.city, listing.county].filter(Boolean).join(" · ")}</p>
-              <p className="muted">{marketplaceListedRecently(listing.createdAt)}</p>
             </div>
+            <RoyalCorners />
           </article>
         ))}
+      </div>
       </div>
       {listings.length === 0 ? (
         <div className="empty-state">

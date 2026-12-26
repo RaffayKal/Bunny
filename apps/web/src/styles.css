@@ -1496,3 +1496,282 @@ body:has(.home-route) {
   .royal-divider img { width: min(300px, 78vw); }
   .shell.home-route .assistant-fab { display: none; }
 }
+
+/* Royal Jewelry House rollout across every remaining screen */
+html:has(.royal-route),
+body:has(.royal-route) {
+  background: #FFFBF7;
+  color: #2A1520;
+  font-family: "Manrope", sans-serif;
+}
+.shell.royal-route {
+  background: #FFFBF7;
+  color: #2A1520;
+  font-family: "Manrope", sans-serif;
+}
+.shell.royal-route .page {
+  width: min(1120px, calc(100% - 28px));
+  margin: 18px auto 88px;
+}
+.shell.royal-route .page.home-main { width: 100%; margin: 0; }
+.shell.royal-route h1,
+.shell.royal-route h2,
+.shell.royal-route h3,
+.shell.royal-route .royal-price,
+.shell.royal-route .job-price,
+.shell.royal-route .marketplace-price {
+  font-family: "Cormorant Garamond", serif;
+  color: #2A1520;
+}
+.shell.royal-route .royal-price,
+.shell.royal-route .job-price,
+.shell.royal-route .marketplace-price {
+  color: #7A5C2E;
+}
+.shell.royal-route .marketplace-detail .marketplace-price {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  color: #7A5C2E;
+  font-size: 1.6rem;
+}
+.shell.royal-route .muted { color: #6E5A64; }
+.shell.royal-route a { color: inherit; }
+.shell.royal-route .card,
+.shell.royal-route .legal,
+.shell.royal-route .empty-state,
+.shell.royal-route .marketplace-card,
+.shell.royal-route .dating-deck-card,
+.shell.royal-route .dating-grid-card {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+  border: 1.5px solid transparent;
+  border-radius: 20px;
+  box-shadow: none;
+}
+.shell.royal-route .btn {
+  min-height: 48px;
+  background: #E11D74;
+  box-shadow: none;
+  color: #fff;
+}
+.shell.royal-route .btn.secondary,
+.shell.royal-route .btn.gold,
+.shell.royal-route .btn.prestige {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+  color: #B8155C;
+  border: 1.5px solid transparent;
+}
+.shell.royal-route .field input,
+.shell.royal-route .field select,
+.shell.royal-route .field textarea,
+.shell.royal-route input,
+.shell.royal-route select,
+.shell.royal-route textarea,
+.shell.royal-route .country-select-button,
+.shell.royal-route .marketplace-pill-input,
+.shell.royal-route .marketplace-search {
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+  color: #2A1520;
+  min-height: 48px;
+}
+.shell.royal-route .badge {
+  background: #FBE8EF;
+  color: #B8155C;
+  border-color: #D4B483;
+}
+.shell.royal-route .footer {
+  background: #FFFBF7;
+  color: #6E5A64;
+  font-family: "Manrope", sans-serif;
+}
+.shell.royal-route .skeleton {
+  position: relative;
+  background: #FBE8EF;
+  animation: none;
+}
+.shell.royal-route .skeleton::after {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 52px;
+  margin: 24px auto;
+  background: url("/ornaments/heart-crest.png") center / contain no-repeat;
+  animation: royal-pulse 1.4s ease-in-out infinite;
+}
+@keyframes royal-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+.shell.royal-route .assistant-fab { display: none !important; }
+.shell.royal-route .bubble { background: #FBE8EF; color: #2A1520; }
+.shell.royal-route .bubble.me { background: #E11D74; color: #fff; }
+.shell.royal-route .bubble.me strong { color: #fff; }
+.shell.royal-route .dating-shell,
+.shell.royal-route.dating-shell { background: #FFFBF7; }
+.shell.royal-route .dating-toolbar,
+.shell.royal-route .booking-tabs,
+.shell.royal-route .mode-switch {
+  background: #FFFBF7;
+}
+.shell.royal-route .dating-deck-card {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+}
+.shell.royal-route .dating-dock-btn.like img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.royal-page-crest {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 8px 8px 0;
+}
+.royal-page-crest img { width: min(108px, 28vw); }
+.royal-page-crest h1 { margin: 0; font-size: clamp(2rem, 5vw, 2.8rem); }
+.royal-feed-band {
+  background: #FBE8EF;
+  margin: 8px -14px 0;
+  padding: 16px 14px 24px;
+  border-radius: 24px;
+}
+.royal-listing-actions { padding: 0 12px 16px; display: grid; gap: 10px; }
+.royal-listing-side { display: grid; justify-items: center; gap: 8px; }
+.royal-heart-save {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.royal-heart-save img { width: 100%; height: 100%; object-fit: contain; opacity: 0.72; }
+.royal-heart-save.saved img { opacity: 1; filter: drop-shadow(0 0 8px rgba(225, 29, 116, 0.35)); }
+.royal-hero-photo {
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  max-height: 640px;
+}
+.royal-hero-photo img,
+.royal-hero-photo .marketplace-gallery-main {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.royal-seller-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.royal-atelier { max-width: 720px; margin: 0 auto; }
+.royal-sanctuary {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px 0 24px;
+}
+.royal-sanctuary-crown {
+  position: relative;
+  width: min(360px, 88vw);
+}
+.royal-sanctuary-crown img { width: 100%; display: block; }
+.royal-sanctuary-crown .royal-wordmark {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.royal-sanctuary-card {
+  position: relative;
+  width: min(460px, 100%);
+  margin-top: 8px;
+}
+.royal-sanctuary-card .card { width: 100%; padding-top: 28px; }
+.royal-sanctuary-corner {
+  position: absolute;
+  width: 42px;
+  z-index: 2;
+  pointer-events: none;
+}
+.royal-sanctuary-corner.tl { top: -6px; left: -6px; transform: rotate(180deg); }
+.royal-sanctuary-corner.tr { top: -6px; right: -6px; transform: rotate(180deg) scaleX(-1); }
+.royal-sanctuary-corner.bl { bottom: -6px; left: -6px; }
+.royal-sanctuary-corner.br { bottom: -6px; right: -6px; transform: scaleX(-1); }
+
+.royal-paywall {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 4px 0 12px;
+}
+.royal-paywall-crown { width: min(420px, 92vw); }
+.royal-paywall-frame {
+  position: relative;
+  width: min(560px, 100%);
+  margin-top: -28px;
+  padding: 36px 28px 28px;
+  text-align: center;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+  border: 1.5px solid transparent;
+  border-radius: 24px;
+}
+.royal-paywall-heart {
+  width: 78px;
+  margin: 0 auto 8px;
+  filter: drop-shadow(0 0 12px rgba(225, 29, 116, 0.28));
+}
+.royal-paywall-price {
+  margin: 0;
+  font-family: "Cormorant Garamond", serif;
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  color: #7A5C2E;
+  font-weight: 700;
+}
+.royal-paywall-benefits {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 6px;
+  color: #2A1520;
+}
+.royal-paywall-corner {
+  position: absolute;
+  width: 48px;
+  pointer-events: none;
+}
+.royal-paywall-corner.tl { top: 8px; left: 8px; transform: rotate(180deg); }
+.royal-paywall-corner.tr { top: 8px; right: 8px; transform: rotate(180deg) scaleX(-1); }
+.royal-paywall-corner.bl { bottom: 8px; left: 8px; }
+.royal-paywall-corner.br { bottom: 8px; right: 8px; transform: scaleX(-1); }
+.royal-paywall .btn { min-width: 220px; }
+.royal-job-card { overflow: hidden; padding: 0 0 16px; }
+.royal-job-card .royal-listing-photo { margin-bottom: 12px; }
+.royal-job-card .spread,
+.royal-job-card h3,
+.royal-job-card p,
+.royal-job-card .trust-pills,
+.royal-job-card .row { padding-left: 14px; padding-right: 14px; }
+.shell.royal-route .legal h1,
+.shell.royal-route .legal h2 { font-family: "Cormorant Garamond", serif; }
+
+@media (max-width: 860px) {
+  .shell.royal-route .page { width: min(100% - 20px, 1120px); }
+  .royal-feed-band { margin-left: -10px; margin-right: -10px; }
+}

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   CATEGORY_GROUPS,
-  countryByCode,
   formatMarketplacePrice,
   formatMoney,
   localeForCountry,
@@ -15,11 +14,10 @@ import {
 } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { CountrySelect } from "../components/CountrySelect";
-import { NotificationCenter, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
+import { useRoyalLocation } from "../lib/location";
 import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
 import { CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
-import { IconBell, IconSearch } from "../components/RoyalIcons";
+import { IconSearch } from "../components/RoyalIcons";
 
 type CategoryCacheEntry = {
   categories: CategorySummary[];
@@ -98,10 +96,8 @@ function ListingCorners() {
 export function HomePage() {
   const { user, logout } = useAuth();
   const [params] = useSearchParams();
-  const { count: alertCount, items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
+  const { country, city } = useRoyalLocation();
   const [q, setQ] = useState("");
-  const [country, setCountry] = useState("");
-  const [city, setCity] = useState("");
   const cached = readCategoryCache(q, country, city);
   const [categories, setCategories] = useState<CategorySummary[]>(cached?.categories || []);
   const [customServices, setCustomServices] = useState<CustomServiceListing[]>(cached?.customServices || []);
@@ -118,8 +114,6 @@ export function HomePage() {
   const requestIdRef = useRef(0);
   const resultsRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const locationRef = useRef<HTMLDivElement>(null);
-  const [locationOpen, setLocationOpen] = useState(false);
 
   async function load(nextQ = q, nextCountry = country, nextCity = city) {
     const requestId = ++requestIdRef.current;
@@ -212,22 +206,6 @@ export function HomePage() {
     }
   }, [params]);
 
-  useEffect(() => {
-    if (!locationOpen) return;
-    function onPointerDown(event: MouseEvent) {
-      if (!locationRef.current?.contains(event.target as Node)) setLocationOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setLocationOpen(false);
-    }
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [locationOpen]);
-
   async function runSearch(event?: FormEvent) {
     event?.preventDefault();
     setSearching(true);
@@ -271,65 +249,10 @@ export function HomePage() {
   const postJobHref = `/custom-requests/new?${searchParams(q, country, city).toString()}`;
   const marketplaceHref = `/marketplace?${searchParams(q, country, city).toString()}`;
   const hasAnyResults = jobs.length > 0 || categories.length > 0 || customServices.length > 0 || listings.length > 0;
-  const countryName = country ? countryByCode(country)?.name || country : "";
-  const locationText = [city, countryName].filter(Boolean).join(", ");
-  const locationTrigger = city || countryName || "Worldwide";
+  const { locationText } = useRoyalLocation();
 
   return (
     <div className="royal-home">
-      <header className="royal-topbar">
-        <div className="royal-location" ref={locationRef}>
-          <button
-            className="royal-location-trigger"
-            type="button"
-            aria-expanded={locationOpen}
-            aria-haspopup="dialog"
-            onClick={() => setLocationOpen((open) => !open)}
-          >
-            {locationTrigger}
-          </button>
-          {locationOpen ? (
-            <div className="royal-location-pop" role="dialog" aria-label="Choose location">
-              <CountrySelect value={country} onChange={setCountry} allowEmpty emptyLabel="Worldwide" hideFlags />
-              <input
-                aria-label="City, town, or region"
-                placeholder="City or region"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-              />
-            </div>
-          ) : null}
-        </div>
-        <nav className="royal-desktop-nav" aria-label="Primary">
-          <Link to="/job-board">Jobs</Link>
-          <Link to="/marketplace">Marketplace</Link>
-          <Link to="/dating">Dating</Link>
-          <Link to="/custom-requests">Requests</Link>
-          <Link to="/membership">Membership</Link>
-        </nav>
-        <div className="royal-topbar-actions">
-          {user ? (
-            <NotificationCenter
-              items={alerts}
-              count={alertCount}
-              membershipActive={user.membershipActive}
-              onDismiss={(id) => void dismiss(id)}
-              onDismissAll={() => void dismissAll()}
-              error={alertError}
-            />
-          ) : (
-            <Link className="royal-icon-btn" to="/login" aria-label="Notifications">
-              <IconBell />
-            </Link>
-          )}
-          {user ? (
-            <Link className="royal-account" to="/profile">{user.name}</Link>
-          ) : (
-            <Link className="royal-account" to="/login">Sign in</Link>
-          )}
-        </div>
-      </header>
-
       <RoyalShowpiece subtitle={locationText || "Jobs & Dating"} />
 
       <form className="royal-search" onSubmit={(e) => void runSearch(e)}>
@@ -516,7 +439,7 @@ export function HomePage() {
                       <div className="royal-listing-photo">
                         <EditorialPhoto
                           src={cover}
-                          fallback={editorialForKind("listing", listing.category)}
+                          fallback={editorialForKind("listing", listing.category, listing.title)}
                           alt={listing.title}
                         />
                       </div>
@@ -538,7 +461,7 @@ export function HomePage() {
                     <Link key={card.id} className="royal-listing" to={href}>
                       <div className="royal-listing-photo">
                         <EditorialPhoto
-                          fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`)}
+                          fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)}
                           alt={job.title}
                         />
                       </div>

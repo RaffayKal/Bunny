@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { formatMarketplacePrice, marketplaceListedRecently, type MarketplaceListingDto } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { MarketplacePhoto } from "../components/MarketplacePhoto";
+import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
 
 export function MarketplaceSavedPage() {
   const { user } = useAuth();
@@ -39,7 +39,11 @@ export function MarketplaceSavedPage() {
         {listings.map((listing) => (
           <Link key={listing.id} to={`/marketplace/${listing.id}`} className="marketplace-card">
             <div className="marketplace-card-photo">
-              {listing.coverPhoto ? <MarketplacePhoto src={listing.coverPhoto.url} alt={listing.title} /> : <div className="marketplace-photo-fallback" />}
+              <EditorialPhoto
+                src={listing.coverPhoto?.url}
+                fallback={editorialForKind("listing", listing.category, listing.title)}
+                alt={listing.title}
+              />
               <span className="marketplace-price">{formatMarketplacePrice(listing.priceCents)}</span>
             </div>
             <div className="marketplace-card-body">
