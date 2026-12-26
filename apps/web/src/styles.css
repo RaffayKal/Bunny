@@ -999,6 +999,11 @@ img, video { max-width: 100%; }
 .home-route {
   background: var(--royal-ivory);
 }
+html:has(.home-route),
+body:has(.home-route) {
+  background: var(--royal-ivory);
+}
+.shell.home-route .assistant-fab { display: none; }
 .shell.home-route {
   background: var(--royal-ivory);
   color: var(--royal-ink);
@@ -1048,22 +1053,57 @@ img, video { max-width: 100%; }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 16px 8px;
+  padding: 10px 16px 4px;
   background: var(--royal-ivory);
   position: relative;
   z-index: 40;
+  flex-wrap: nowrap;
 }
 .royal-location {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
 }
-.royal-location .country-select { min-width: 0; max-width: 168px; }
+.royal-location-trigger {
+  min-height: 48px;
+  max-width: min(180px, 46vw);
+  border: 0;
+  background: transparent;
+  color: var(--royal-ink);
+  padding: 0 4px;
+  font-family: var(--royal-font-ui);
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.royal-location-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  display: grid;
+  gap: 8px;
+  width: min(280px, calc(100vw - 32px));
+  padding: 12px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  box-shadow: 0 16px 36px rgba(42, 21, 32, 0.12);
+}
+.royal-location .country-select { min-width: 0; width: 100%; }
 .royal-location .country-select-button,
 .royal-location input {
   min-height: 48px;
+  width: 100%;
   border: 1px solid transparent;
   border-radius: 999px;
   background:
@@ -1073,7 +1113,6 @@ img, video { max-width: 100%; }
   padding: 0 12px;
   font-family: var(--royal-font-ui);
 }
-.royal-location input { width: min(140px, 34vw); }
 .royal-desktop-nav { display: none; }
 .royal-topbar-actions {
   display: flex;
@@ -1107,38 +1146,36 @@ img, video { max-width: 100%; }
   position: relative;
   display: grid;
   justify-items: center;
-  padding: 2px 16px 0;
+  padding: 0 12px;
   text-align: center;
 }
 .royal-showpiece-crown {
   position: relative;
-  width: min(300px, 78vw);
-  padding-top: 14px;
-}
-.royal-showpiece-heart {
-  width: 52px;
-  position: absolute;
-  left: 50%;
-  top: 2px;
-  z-index: 2;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 0 10px rgba(225, 29, 116, 0.28));
+  width: min(420px, 94vw);
 }
 .royal-showpiece-arch {
   width: 100%;
   position: relative;
   z-index: 1;
 }
+.royal-showpiece-copy {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  z-index: 2;
+  width: 68%;
+  transform: translateX(-50%);
+}
 .royal-wordmark {
-  margin: 4px 0 0;
+  margin: 0;
   font-family: var(--royal-font-wordmark);
-  font-size: clamp(1.7rem, 6.4vw, 2.5rem);
+  font-size: clamp(1.85rem, 7vw, 2.7rem);
   letter-spacing: 0.22em;
   color: var(--royal-gold-text);
   font-weight: 600;
 }
 .royal-wordmark-sub {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--royal-muted);
   font-size: 0.86rem;
 }
@@ -1148,8 +1185,9 @@ img, video { max-width: 100%; }
   align-items: center;
   gap: 8px;
   width: min(560px, calc(100% - 32px));
-  margin: 10px auto 6px;
-  padding: 4px 4px 4px 16px;
+  height: 48px;
+  margin: 8px auto 10px;
+  padding: 3px 3px 3px 16px;
   border-radius: 999px;
   border: 1.5px solid transparent;
   background:
@@ -1160,7 +1198,7 @@ img, video { max-width: 100%; }
 .royal-search input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 48px;
+  min-height: 40px;
   border: 0;
   background: transparent;
   color: var(--royal-ink);
@@ -1182,7 +1220,15 @@ img, video { max-width: 100%; }
   align-items: center;
   justify-content: center;
 }
-.royal-search-btn { min-width: 88px; }
+.royal-search-btn {
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+.royal-search-btn svg { width: 20px; height: 20px; }
 .royal-home .btn.secondary {
   background: #fff;
   color: var(--royal-pink-text);
@@ -1192,61 +1238,24 @@ img, video { max-width: 100%; }
 .royal-crests {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  width: min(560px, calc(100% - 24px));
-  margin: 10px auto 4px;
+  gap: 8px;
+  width: min(560px, calc(100% - 28px));
+  margin: 4px auto 2px;
 }
-.royal-crest { display: block; min-width: 0; }
-.royal-crest-frame {
+.royal-crest {
   display: grid;
   justify-items: center;
   gap: 6px;
-  min-height: 118px;
-  padding: 10px 6px 8px;
-  border-radius: 22px;
-  border: 1.5px solid transparent;
-  background:
-    linear-gradient(#fff, #fff) padding-box,
-    var(--royal-gold-metal) border-box;
-  box-shadow: inset 0 0 0 1px rgba(243, 227, 192, 0.8);
+  min-width: 0;
   text-align: center;
 }
-.royal-crest-frame img { width: min(64px, 18vw); }
-.royal-crest-emblem {
-  position: relative;
-  width: min(68px, 20vw);
-  height: min(68px, 20vw);
-  display: grid;
-  place-items: center;
+.royal-crest img {
+  width: min(92px, 24vw);
+  height: auto;
 }
-.royal-crest-emblem img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.royal-crest-emblem svg {
-  position: relative;
-  z-index: 1;
-  width: 42%;
-  height: 42%;
-  color: #8C6A2F;
-}
-.royal-crest-gem {
-  position: absolute;
-  right: 8%;
-  bottom: 10%;
-  z-index: 2;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffd0e0, #E11D74 58%, #9d174d);
-  box-shadow: 0 0 0 1px #D4B483, 0 0 6px rgba(225, 29, 116, 0.35);
-}
-.royal-crest-frame > span:last-child {
+.royal-crest span {
   font-family: var(--royal-font-display);
-  font-size: 1.15rem;
+  font-size: 1.28rem;
   color: var(--royal-ink);
   font-weight: 600;
 }
@@ -1280,6 +1289,7 @@ img, video { max-width: 100%; }
   gap: 12px;
 }
 .royal-listing {
+  position: relative;
   display: grid;
   background: var(--royal-card);
   border-radius: 18px;
@@ -1295,41 +1305,61 @@ img, video { max-width: 100%; }
   background: #fff;
   overflow: hidden;
 }
-.royal-listing-photo img,
-.royal-listing-photo .marketplace-photo-fallback,
-.royal-listing-fallback {
+.royal-listing-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: grid;
-  place-items: center;
-  color: var(--royal-gold-text);
-  font-family: var(--royal-font-display);
-  font-size: 1.3rem;
-  background: var(--royal-blush);
-  padding: 16px;
-  text-align: center;
+  display: block;
 }
-.royal-listing-body { padding: 12px 12px 14px; display: grid; gap: 4px; }
+.royal-listing-body {
+  padding: 12px 14px 22px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
 .royal-listing-body h3 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.35rem;
   line-height: 1.15;
 }
 .royal-price {
-  margin: 0;
+  margin: 4px 0 0;
   color: var(--royal-gold-text);
-  font-size: 1.2rem;
+  font-size: 1.28rem;
   font-weight: 700;
 }
-.royal-listing-member {
+.royal-listing-corner {
+  position: absolute;
+  bottom: 3px;
+  width: 28px;
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+}
+.royal-listing-corner.left { left: 4px; }
+.royal-listing-corner.right { right: 4px; transform: scaleX(-1); }
+.royal-browse {
+  background: #fff;
+  border-radius: 18px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  padding: 4px 14px 8px;
+}
+.royal-browse summary {
+  min-height: 48px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  color: var(--royal-muted);
-  font-size: 0.86rem;
+  cursor: pointer;
+  font-family: var(--royal-font-display);
+  font-size: 1.35rem;
+  color: var(--royal-ink);
+  font-weight: 600;
 }
+.royal-browse[open] { padding-bottom: 16px; }
+.royal-browse .royal-category-group { margin-top: 12px; }
 .royal-avatar {
   position: relative;
   width: 56px;
@@ -1415,14 +1445,10 @@ img, video { max-width: 100%; }
 
 @media (min-width: 768px) {
   .royal-near-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  .royal-showpiece-crown { width: min(380px, 52vw); padding-top: 16px; }
-  .royal-showpiece-heart { width: 64px; top: 0; }
-  .royal-crests { width: min(680px, calc(100% - 48px)); gap: 16px; }
-  .royal-crest-frame { min-height: 132px; }
-  .royal-crest-emblem { width: 78px; height: 78px; }
-  .royal-crest-frame img { width: 72px; }
-  .royal-location .country-select { max-width: 220px; }
-  .royal-location input { width: 180px; }
+  .royal-showpiece-crown { width: min(480px, 56vw); }
+  .royal-crests { width: min(680px, calc(100% - 48px)); gap: 18px; }
+  .royal-crest img { width: 128px; }
+  .royal-location-trigger { max-width: 220px; }
 }
 
 @media (min-width: 901px) {
@@ -1442,7 +1468,7 @@ img, video { max-width: 100%; }
   .royal-desktop-nav a:hover { color: var(--royal-pink-text); }
   .royal-near-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .royal-topbar { padding: 10px 28px 4px; }
-  .royal-showpiece-crown { width: min(400px, 36vw); }
+  .royal-showpiece-crown { width: min(500px, 40vw); }
 }
 
 @media (max-width: 860px) {
@@ -1458,18 +1484,15 @@ img, video { max-width: 100%; }
     background: transparent;
     box-shadow: none;
   }
-  .royal-topbar { flex-wrap: wrap; padding: 10px 12px 4px; }
-  .royal-location { width: 100%; flex: 1 1 100%; }
-  .royal-location .country-select { max-width: none; flex: 1 1 48%; }
-  .royal-location input { display: block; flex: 1 1 48%; width: auto; min-width: 0; }
+  .royal-topbar { flex-wrap: nowrap; padding: 8px 14px 2px; }
   .royal-account { max-width: 120px; }
   .royal-topbar-actions { margin-left: auto; }
   .royal-showpiece { padding-top: 0; }
-  .royal-showpiece-crown { width: min(280px, 74vw); padding-top: 12px; }
-  .royal-showpiece-heart { width: 46px; top: 1px; }
+  .royal-showpiece-crown { width: min(308px, 84vw); }
+  .royal-crest img { width: min(80px, 21vw); }
+  .royal-search { margin: 4px auto 6px; }
+  .royal-near { padding-top: 8px; }
+  .royal-near h2 { margin-bottom: 8px; font-size: 1.55rem; }
   .royal-divider img { width: min(300px, 78vw); }
-  .shell.home-route .assistant-fab {
-    right: 10px;
-    bottom: calc(78px + env(safe-area-inset-bottom));
-  }
+  .shell.home-route .assistant-fab { display: none; }
 }

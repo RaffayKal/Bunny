@@ -7,6 +7,10 @@ export function ArchHeader({ className = "", alt = "" }: OrnamentProps) {
   return <img className={`ornament ornament-arch ${className}`.trim()} src="/ornaments/arch-header.png" alt={alt} />;
 }
 
+export function CrownArch({ className = "", alt = "" }: OrnamentProps) {
+  return <img className={`ornament ornament-crown ${className}`.trim()} src="/ornaments/crown-arch.png" alt={alt} />;
+}
+
 export function HeartCrest({ className = "", alt = "" }: OrnamentProps) {
   return <img className={`ornament ornament-heart ${className}`.trim()} src="/ornaments/heart-crest.png" alt={alt} />;
 }
@@ -27,11 +31,12 @@ export function RoyalShowpiece({ subtitle = "Jobs & Dating" }: { subtitle?: stri
   return (
     <div className="royal-showpiece">
       <div className="royal-showpiece-crown">
-        <ArchHeader className="royal-showpiece-arch" />
-        <HeartCrest className="royal-showpiece-heart" />
+        <CrownArch className="royal-showpiece-arch" />
+        <div className="royal-showpiece-copy">
+          <p className="royal-wordmark">BUNNY</p>
+          <p className="royal-wordmark-sub">{subtitle}</p>
+        </div>
       </div>
-      <p className="royal-wordmark">BUNNY</p>
-      <p className="royal-wordmark-sub">{subtitle}</p>
     </div>
   );
 }

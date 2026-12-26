@@ -159,7 +159,7 @@ export function Layout() {
           <span>Profile</span>
         </NavLink>
       </nav>
-      {datingRoute ? null : <BunnyAssistant />}
+      {datingRoute || homeRoute ? null : <BunnyAssistant />}
     </div>
   );
 }

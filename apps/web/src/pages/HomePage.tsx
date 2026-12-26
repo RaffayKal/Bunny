@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   CATEGORY_GROUPS,
+  countryByCode,
   formatMarketplacePrice,
   formatMoney,
   localeForCountry,
@@ -16,9 +17,9 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { NotificationCenter, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
-import { MarketplacePhoto } from "../components/MarketplacePhoto";
-import { AvatarRing, DividerGem, HeartCrest, RoyalShowpiece } from "../components/Ornaments";
-import { IconBag, IconBell, IconBriefcase } from "../components/RoyalIcons";
+import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
+import { CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
+import { IconBell, IconSearch } from "../components/RoyalIcons";
 
 type CategoryCacheEntry = {
   categories: CategorySummary[];
@@ -63,11 +64,34 @@ function initialsFor(name: string) {
 }
 
 function MemberAvatar({ name, photoUrl }: { name: string; photoUrl?: string }) {
+  const [realPhoto, setRealPhoto] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setRealPhoto(false);
+    if (!photoUrl) return;
+    void photoLooksReal(photoUrl).then((ok) => {
+      if (!cancelled) setRealPhoto(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [photoUrl]);
+
   return (
     <span className="royal-avatar">
-      {photoUrl ? <MarketplacePhoto src={photoUrl} alt="" /> : <span className="royal-avatar-fallback">{initialsFor(name) || "B"}</span>}
+      {realPhoto && photoUrl ? <EditorialPhoto src={photoUrl} fallback="/editorial/dating.jpg" alt="" /> : <span className="royal-avatar-fallback">{initialsFor(name) || "B"}</span>}
       <img className="royal-avatar-ring" src="/ornaments/avatar-ring.png" alt="" />
     </span>
+  );
+}
+
+function ListingCorners() {
+  return (
+    <>
+      <CardCorner className="royal-listing-corner left" />
+      <CardCorner className="royal-listing-corner right" />
+    </>
   );
 }
 
@@ -94,6 +118,8 @@ export function HomePage() {
   const requestIdRef = useRef(0);
   const resultsRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const locationRef = useRef<HTMLDivElement>(null);
+  const [locationOpen, setLocationOpen] = useState(false);
 
   async function load(nextQ = q, nextCountry = country, nextCity = city) {
     const requestId = ++requestIdRef.current;
@@ -186,6 +212,22 @@ export function HomePage() {
     }
   }, [params]);
 
+  useEffect(() => {
+    if (!locationOpen) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!locationRef.current?.contains(event.target as Node)) setLocationOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setLocationOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [locationOpen]);
+
   async function runSearch(event?: FormEvent) {
     event?.preventDefault();
     setSearching(true);
@@ -229,19 +271,34 @@ export function HomePage() {
   const postJobHref = `/custom-requests/new?${searchParams(q, country, city).toString()}`;
   const marketplaceHref = `/marketplace?${searchParams(q, country, city).toString()}`;
   const hasAnyResults = jobs.length > 0 || categories.length > 0 || customServices.length > 0 || listings.length > 0;
-  const locationText = [city, country].filter(Boolean).join(", ");
+  const countryName = country ? countryByCode(country)?.name || country : "";
+  const locationText = [city, countryName].filter(Boolean).join(", ");
+  const locationTrigger = city || countryName || "Worldwide";
 
   return (
     <div className="royal-home">
       <header className="royal-topbar">
-        <div className="royal-location">
-          <CountrySelect value={country} onChange={setCountry} allowEmpty emptyLabel="Worldwide" hideFlags />
-          <input
-            aria-label="City, town, or region"
-            placeholder="City or region"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-          />
+        <div className="royal-location" ref={locationRef}>
+          <button
+            className="royal-location-trigger"
+            type="button"
+            aria-expanded={locationOpen}
+            aria-haspopup="dialog"
+            onClick={() => setLocationOpen((open) => !open)}
+          >
+            {locationTrigger}
+          </button>
+          {locationOpen ? (
+            <div className="royal-location-pop" role="dialog" aria-label="Choose location">
+              <CountrySelect value={country} onChange={setCountry} allowEmpty emptyLabel="Worldwide" hideFlags />
+              <input
+                aria-label="City, town, or region"
+                placeholder="City or region"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+            </div>
+          ) : null}
         </div>
         <nav className="royal-desktop-nav" aria-label="Primary">
           <Link to="/job-board">Jobs</Link>
@@ -273,47 +330,33 @@ export function HomePage() {
         </div>
       </header>
 
-      <RoyalShowpiece />
+      <RoyalShowpiece subtitle={locationText || "Jobs & Dating"} />
 
       <form className="royal-search" onSubmit={(e) => void runSearch(e)}>
         <input
           ref={searchInputRef}
           aria-label="Search jobs, helpers, or services"
-          placeholder="Search Bunny..."
+          placeholder="Search..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <button className="royal-search-btn" type="submit" aria-label="Search" disabled={searching}>
-          {searching ? "…" : "Search"}
+          {searching ? "…" : <IconSearch />}
         </button>
       </form>
 
       <section className="royal-crests" aria-label="Bunny services">
         <Link className="royal-crest" to="/job-board">
-          <span className="royal-crest-frame">
-            <span className="royal-crest-emblem">
-              <AvatarRing />
-              <IconBriefcase />
-              <span className="royal-crest-gem" aria-hidden="true" />
-            </span>
-            <span>Jobs</span>
-          </span>
+          <img src="/ornaments/crest-jobs.png" alt="" />
+          <span>Jobs</span>
         </Link>
         <Link className="royal-crest" to="/marketplace">
-          <span className="royal-crest-frame">
-            <span className="royal-crest-emblem">
-              <AvatarRing />
-              <IconBag />
-              <span className="royal-crest-gem" aria-hidden="true" />
-            </span>
-            <span>Marketplace</span>
-          </span>
+          <img src="/ornaments/crest-marketplace.png" alt="" />
+          <span>Marketplace</span>
         </Link>
         <Link className="royal-crest" to="/dating">
-          <span className="royal-crest-frame">
-            <HeartCrest />
-            <span>Dating</span>
-          </span>
+          <img src="/ornaments/crest-dating.png" alt="" />
+          <span>Dating</span>
         </Link>
       </section>
 
@@ -471,16 +514,20 @@ export function HomePage() {
                   return (
                     <Link key={card.id} className="royal-listing" to={`/marketplace/${listing.id}`}>
                       <div className="royal-listing-photo">
-                        {cover ? <MarketplacePhoto src={cover} alt={listing.title} /> : <div className="royal-listing-fallback">Marketplace</div>}
+                        <EditorialPhoto
+                          src={cover}
+                          fallback={editorialForKind("listing", listing.category)}
+                          alt={listing.title}
+                        />
                       </div>
                       <div className="royal-listing-body">
-                        <h3>{listing.title}</h3>
-                        <p className="royal-price">{formatMarketplacePrice(listing.priceCents)}</p>
-                        <div className="royal-listing-member">
-                          <MemberAvatar name={listing.seller.name} />
-                          <span>{listing.seller.name}</span>
+                        <div>
+                          <h3>{listing.title}</h3>
+                          <p className="royal-price">{formatMarketplacePrice(listing.priceCents)}</p>
                         </div>
+                        <MemberAvatar name={listing.seller.name} />
                       </div>
+                      <ListingCorners />
                     </Link>
                   );
                 }
@@ -490,19 +537,22 @@ export function HomePage() {
                   return (
                     <Link key={card.id} className="royal-listing" to={href}>
                       <div className="royal-listing-photo">
-                        <div className="royal-listing-fallback">{job.category}</div>
+                        <EditorialPhoto
+                          fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`)}
+                          alt={job.title}
+                        />
                       </div>
                       <div className="royal-listing-body">
-                        <h3>{job.title}</h3>
-                        <p className="royal-price">
-                          {formatMoney(job.budgetAmount, job.currency, localeForCountry(job.country))}
-                          {job.budgetType === "hourly" ? "/hr" : ""}
-                        </p>
-                        <div className="royal-listing-member">
-                          <MemberAvatar name={job.poster.name} />
-                          <span>{job.poster.name}</span>
+                        <div>
+                          <h3>{job.title}</h3>
+                          <p className="royal-price">
+                            {formatMoney(job.budgetAmount, job.currency, localeForCountry(job.country))}
+                            {job.budgetType === "hourly" ? "/hr" : ""}
+                          </p>
                         </div>
+                        <MemberAvatar name={job.poster.name} />
                       </div>
+                      <ListingCorners />
                     </Link>
                   );
                 }
@@ -511,16 +561,16 @@ export function HomePage() {
                 return (
                   <Link key={card.id} className="royal-listing" to={`/dating/${profile.userId}`}>
                     <div className="royal-listing-photo">
-                      {photo ? <MarketplacePhoto src={photo} alt={profile.name} /> : <div className="royal-listing-fallback">Dating</div>}
+                      <EditorialPhoto src={photo} fallback={editorialForKind("dating")} alt={profile.name} />
                     </div>
                     <div className="royal-listing-body">
-                      <h3>{profile.age ? `${profile.name}, ${profile.age}` : profile.name}</h3>
-                      <p className="royal-price">{profile.city || "Nearby"}</p>
-                      <div className="royal-listing-member">
-                        <MemberAvatar name={profile.name} photoUrl={photo} />
-                        <span>{profile.activityLabel || "Nearby"}</span>
+                      <div>
+                        <h3>{profile.age ? `${profile.name}, ${profile.age}` : profile.name}</h3>
+                        <p className="royal-price">{profile.city || "Nearby"}</p>
                       </div>
+                      <MemberAvatar name={profile.name} photoUrl={photo} />
                     </div>
+                    <ListingCorners />
                   </Link>
                 );
               })}
@@ -544,7 +594,7 @@ export function HomePage() {
           <Link className="btn secondary" to="/job-board">Open Job Board</Link>
         </div>
 
-        {(q || customServices.length > 0) && !searched && (
+        {q && !searched && (
           <section className="category-group">
             <h2>Custom services</h2>
             <div className="grid jobs">
@@ -569,35 +619,38 @@ export function HomePage() {
         )}
 
         <div id="categories" />
-        {loading && categories.length === 0 ? <p className="muted">Loading categories…</p> : null}
-        {error && categories.length === 0 ? (
-          <div className="error">
-            {error}{" "}
-            <button className="btn secondary" type="button" onClick={() => void load()}>Try again</button>
-          </div>
-        ) : null}
-        {grouped.map((entry) => (
-          <section key={entry.group} className="category-group royal-category-group">
-            <h2>{entry.group}</h2>
-            <div className="royal-category-links">
-              {entry.categories.map((category) => (
-                <Link
-                  key={category.slug}
-                  className="royal-category-link"
-                  to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${new URLSearchParams({
-                    ...(country ? { country } : {}),
-                    ...(city ? { city } : {}),
-                  }).toString()}`}
-                >
-                  {category.name}
-                </Link>
-              ))}
+        <details className="royal-browse">
+          <summary>Browse all categories</summary>
+          {loading && categories.length === 0 ? <p className="muted">Loading categories…</p> : null}
+          {error && categories.length === 0 ? (
+            <div className="error">
+              {error}{" "}
+              <button className="btn secondary" type="button" onClick={() => void load()}>Try again</button>
             </div>
-          </section>
-        ))}
-        {!loading && !error && categories.length === 0 && !searched && (
-          <p className="muted">{q || country || city ? "No categories match that search." : "No categories are available right now."}</p>
-        )}
+          ) : null}
+          {grouped.map((entry) => (
+            <section key={entry.group} className="category-group royal-category-group">
+              <h2>{entry.group}</h2>
+              <div className="royal-category-links">
+                {entry.categories.map((category) => (
+                  <Link
+                    key={category.slug}
+                    className="royal-category-link"
+                    to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${new URLSearchParams({
+                      ...(country ? { country } : {}),
+                      ...(city ? { city } : {}),
+                    }).toString()}`}
+                  >
+                    {category.name}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ))}
+          {!loading && !error && categories.length === 0 && !searched && (
+            <p className="muted">{q || country || city ? "No categories match that search." : "No categories are available right now."}</p>
+          )}
+        </details>
         {user ? (
           <button className="btn secondary" type="button" onClick={() => logout()}>Sign out</button>
         ) : (
