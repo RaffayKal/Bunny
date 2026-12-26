@@ -52,7 +52,6 @@ export function JobDetailPage() {
   const [issueFiles, setIssueFiles] = useState<FileList | null>(null);
 
   async function load() {
-    if (!user) return;
     const data = await api<{
       job: JobSummary;
       reviews: ReviewDto[];
@@ -63,6 +62,11 @@ export function JobDetailPage() {
     }>(`/api/jobs/${id}`);
     if (data.redirectTo) {
       navigate(data.redirectTo, { replace: true });
+      return;
+    }
+    if (!user) {
+      setJob(null);
+      setError("Sign in to view this booking");
       return;
     }
     setJob(data.job);
@@ -81,12 +85,14 @@ export function JobDetailPage() {
   }
 
   useEffect(() => {
-    if (!user) {
-      setJob(null);
-      setError("Sign in to view this booking");
-      return;
-    }
-    void load().catch((err) => setError(err.message));
+    void load().catch((err) => {
+      if (!user) {
+        setJob(null);
+        setError("Sign in to view this booking");
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Could not load this booking");
+    });
   }, [id, user?.id]);
 
   if (!job) {
@@ -98,8 +104,17 @@ export function JobDetailPage() {
     );
   }
 
-  const isPoster = user?.id === job.poster.id;
-  const isHelper = user?.id === job.hiredHelper?.id;
+  if (!user) {
+    return (
+      <div className="card">
+        <p>Sign in to view this booking</p>
+        <Link className="btn" to="/login">Sign in</Link>
+      </div>
+    );
+  }
+
+  const isPoster = user.id === job.poster.id;
+  const isHelper = user.id === job.hiredHelper?.id;
   const preHire = !job.hiredHelper || job.status === "open" || job.status === "pending_acceptance";
   const completionPhotos = photos.filter((photo) => photo.kind === "completion");
   const disputePhotos = photos.filter((photo) => photo.kind === "dispute");

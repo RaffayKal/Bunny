@@ -119,8 +119,8 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className={datingRoute ? "footer dating-footer" : "footer"}>
-        Bunny — Need someone? · {priceUsdWithTax} membership
-        <div>
+        <p className="footer-brand">Bunny — Need someone? · {priceUsdWithTax} membership</p>
+        <div className="footer-links">
           <Link to="/terms">Terms</Link>
           <Link to="/guidelines">Guidelines</Link>
           <Link to="/privacy">Privacy</Link>

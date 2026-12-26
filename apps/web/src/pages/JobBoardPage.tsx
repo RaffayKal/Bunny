@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, type CategorySummary, type JobSummary } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -11,12 +11,13 @@ import { withReturnTo } from "../lib/drafts";
 export function JobBoardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(search.get("q") || "");
   const [county, setCounty] = useState("");
-  const [country, setCountry] = useState("");
-  const [city, setCity] = useState("");
+  const [country, setCountry] = useState(search.get("country") || "");
+  const [city, setCity] = useState(search.get("city") || "");
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState("newest");
   const [catalog, setCatalog] = useState<CategorySummary[]>([]);
@@ -130,7 +131,7 @@ export function JobBoardPage() {
           <option value="highest_budget">Highest budget</option>
           <option value="lowest_budget">Lowest budget</option>
         </select>
-        <button className="btn" type="submit">Show {openJobs.length} jobs</button>
+        <button className="btn job-search-submit" type="submit">Show {openJobs.length} jobs</button>
       </form>
       <div className="marketplace-pills" aria-label="Job categories">
         <button type="button" className={!category ? "active" : ""} onClick={() => { setCategory(""); void load().catch((err) => setError(err.message)); }}>All categories</button>
@@ -179,7 +180,7 @@ export function JobBoardPage() {
               {` · ${job.poster.name}`}
             </p>
             <div className="row">
-              <Link className="btn secondary" to={`/custom-requests/${job.id}`}>View job</Link>
+              <Link className="btn secondary" to={`/jobs/${job.id}`}>View job</Link>
               {user && !user.membershipActive ? (
                 <button
                   className="btn"

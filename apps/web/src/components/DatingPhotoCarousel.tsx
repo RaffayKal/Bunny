@@ -42,7 +42,11 @@ export function DatingPhotoCarousel({
   if (!current) {
     return (
       <div className={`dating-photo empty mesh ${tall ? "tall" : ""}`}>
-        <span>{initialsFor(name || alt) || "B"}</span>
+        <div className="dating-monogram" aria-hidden="true">
+          <span className="dating-crest">◆</span>
+          <span className="dating-monogram-letters">{initialsFor(name || alt) || "B"}</span>
+          <span className="dating-crest-caption">Bunny</span>
+        </div>
       </div>
     );
   }

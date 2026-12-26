@@ -35,6 +35,13 @@ export function consumeReturnTo(search = window.location.search) {
 
 export function withReturnTo(path: string, returnTo: string) {
   rememberReturnTo(returnTo);
-  const join = path.includes("?") ? "&" : "?";
-  return `${path}${join}returnTo=${encodeURIComponent(returnTo)}`;
+  const hashIndex = path.indexOf("#");
+  const hash = hashIndex >= 0 ? path.slice(hashIndex) : "";
+  const base = hashIndex >= 0 ? path.slice(0, hashIndex) : path;
+  const join = base.includes("?") ? "&" : "?";
+  return `${base}${join}returnTo=${encodeURIComponent(returnTo)}${hash}`;
+}
+
+export function verificationHref(returnTo = "/dating") {
+  return withReturnTo("/profile#verification", returnTo);
 }

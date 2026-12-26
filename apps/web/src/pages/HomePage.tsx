@@ -1,6 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, type CategorySummary, type CustomServiceListing } from "@bunny/shared";
+import {
+  CATEGORY_GROUPS,
+  formatMarketplacePrice,
+  formatMoney,
+  localeForCountry,
+  locationLabel,
+  type CategorySummary,
+  type CustomServiceListing,
+  type JobSummary,
+  type MarketplaceListingDto,
+} from "@bunny/shared";
 import { api } from "../lib/api";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { CountrySelect } from "../components/CountrySelect";
@@ -8,6 +18,11 @@ import { CountrySelect } from "../components/CountrySelect";
 type CategoryCacheEntry = {
   categories: CategorySummary[];
   customServices: CustomServiceListing[];
+};
+
+type SearchBundle = {
+  jobs: JobSummary[];
+  listings: MarketplaceListingDto[];
 };
 
 const categoryCache = new Map<string, CategoryCacheEntry>();
@@ -20,6 +35,14 @@ function readCategoryCache(q: string, country: string, city: string) {
   return categoryCache.get(categoryCacheKey(q, country, city)) || null;
 }
 
+function searchParams(q: string, country: string, city: string) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (country) params.set("country", country);
+  if (city) params.set("city", city);
+  return params;
+}
+
 export function HomePage() {
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
@@ -27,10 +50,15 @@ export function HomePage() {
   const cached = readCategoryCache(q, country, city);
   const [categories, setCategories] = useState<CategorySummary[]>(cached?.categories || []);
   const [customServices, setCustomServices] = useState<CustomServiceListing[]>(cached?.customServices || []);
+  const [jobs, setJobs] = useState<JobSummary[]>([]);
+  const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
   const [loading, setLoading] = useState(!cached);
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
   const { priceMo } = useMembershipPrice();
   const requestIdRef = useRef(0);
+  const resultsRef = useRef<HTMLElement>(null);
 
   async function load(nextQ = q, nextCountry = country, nextCity = city) {
     const requestId = ++requestIdRef.current;
@@ -45,10 +73,7 @@ export function HomePage() {
     }
     setError("");
 
-    const params = new URLSearchParams();
-    if (nextQ) params.set("q", nextQ);
-    if (nextCountry) params.set("country", nextCountry);
-    if (nextCity) params.set("city", nextCity);
+    const params = searchParams(nextQ, nextCountry, nextCity);
 
     const apply = (data: { categories?: CategorySummary[]; customServices?: CustomServiceListing[] }) => {
       const nextCategories = Array.isArray(data.categories) ? data.categories : [];
@@ -80,12 +105,45 @@ export function HomePage() {
     }
   }
 
+  async function loadSearchExtras(nextQ = q, nextCountry = country, nextCity = city): Promise<SearchBundle> {
+    const params = searchParams(nextQ, nextCountry, nextCity);
+    const qs = params.toString();
+    const [board, market] = await Promise.allSettled([
+      api<{ jobs: JobSummary[] }>(`/api/jobs/board?${qs}`),
+      api<{ listings: MarketplaceListingDto[] }>(`/api/marketplace/listings?${qs}`),
+    ]);
+    return {
+      jobs: board.status === "fulfilled" && Array.isArray(board.value.jobs) ? board.value.jobs : [],
+      listings: market.status === "fulfilled" && Array.isArray(market.value.listings) ? market.value.listings : [],
+    };
+  }
+
   useEffect(() => {
     void load(q, country, city);
     return () => {
       requestIdRef.current += 1;
     };
   }, [q, country, city]);
+
+  async function runSearch(event?: FormEvent) {
+    event?.preventDefault();
+    setSearching(true);
+    setSearched(true);
+    setError("");
+    try {
+      await load(q, country, city);
+      const extras = await loadSearchExtras(q, country, city);
+      setJobs(extras.jobs);
+      setListings(extras.listings);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not search Bunny");
+    } finally {
+      setSearching(false);
+      window.requestAnimationFrame(() => {
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }
 
   const grouped = useMemo(() => {
     const groups = [...new Set([...CATEGORY_GROUPS, ...categories.map((category) => category.group)])];
@@ -96,6 +154,11 @@ export function HomePage() {
       }))
       .filter((entry) => entry.categories.length > 0);
   }, [categories]);
+
+  const jobBoardHref = `/job-board?${searchParams(q, country, city).toString()}`;
+  const postJobHref = `/custom-requests/new?${searchParams(q, country, city).toString()}`;
+  const marketplaceHref = `/marketplace?${searchParams(q, country, city).toString()}`;
+  const hasAnyResults = jobs.length > 0 || categories.length > 0 || customServices.length > 0 || listings.length > 0;
 
   return (
     <div className="stack home-page">
@@ -109,16 +172,10 @@ export function HomePage() {
           <span className="badge trust">No spam calls</span>
           <span className="badge trust">No minimum hours</span>
         </div>
-        <form
-          className="pill-search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void load();
-          }}
-        >
+        <form className="pill-search" onSubmit={(e) => void runSearch(e)}>
           <input
-            aria-label="Search categories or custom services"
-            placeholder="Search categories or services"
+            aria-label="Search jobs, helpers, or services"
+            placeholder="Search jobs, helpers, or services..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -129,9 +186,149 @@ export function HomePage() {
             value={city}
             onChange={(e) => setCity(e.target.value)}
           />
-          <button className="pill-search-btn" type="submit" aria-label="Search">⌕</button>
+          <button className="pill-search-btn" type="submit" aria-label="Search" disabled={searching}>
+            {searching ? "…" : "Search"}
+          </button>
         </form>
       </section>
+
+      {searched ? (
+        <section ref={resultsRef} className="search-results" id="search-results" aria-live="polite">
+          <div className="spread search-results-head">
+            <div>
+              <p className="showcase-kicker">Search results</p>
+              <h2>{q ? `Results for “${q}”` : "Nearby matches"}</h2>
+              <p className="muted">
+                Open jobs, helper offers, categories, and Marketplace listings
+                {country || city ? ` · ${[city, country].filter(Boolean).join(", ")}` : ""}.
+              </p>
+            </div>
+            <div className="row">
+              <Link className="btn secondary" to={jobBoardHref}>View all on Job Board</Link>
+              <Link className="btn secondary" to={marketplaceHref}>Marketplace</Link>
+            </div>
+          </div>
+
+          {searching ? <div className="skeleton" style={{ minHeight: 88 }} /> : null}
+
+          <div className="search-results-block">
+            <div className="spread">
+              <h3>Open Jobs / Posts</h3>
+              <Link className="btn secondary" to={jobBoardHref}>View all on Job Board</Link>
+            </div>
+            {jobs.length > 0 ? (
+              <div className="grid jobs">
+                {jobs.slice(0, 6).map((job) => (
+                  <article key={job.id} className="card search-job-card">
+                    <div className="spread">
+                      <span className="badge">{job.categoryGroup || job.category}</span>
+                      <strong className="job-price">
+                        {formatMoney(job.budgetAmount, job.currency, localeForCountry(job.country))}
+                        {job.budgetType === "hourly" ? "/hr" : " flat"}
+                      </strong>
+                    </div>
+                    <h3>{job.title}</h3>
+                    <p className="muted">{locationLabel(job)}</p>
+                    <p>{job.description}</p>
+                    <Link className="btn" to={`/jobs/${job.id}`}>View job</Link>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-state search-empty">
+                <h3>No open jobs matched that search</h3>
+                <p className="muted">Search the Job Board, or post this as a job for free.</p>
+                <div className="row">
+                  <Link className="btn" to={jobBoardHref}>Search Job Board</Link>
+                  <Link className="btn secondary" to={postJobHref}>Post this as a job</Link>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="search-results-block">
+            <h3>Categories</h3>
+            {categories.length > 0 ? (
+              <div className="grid jobs">
+                {categories.slice(0, 6).map((category) => (
+                  <Link
+                    key={category.slug}
+                    className="card"
+                    to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${searchParams("", country, city).toString()}`}
+                  >
+                    <div className="spread">
+                      <span style={{ fontSize: 28 }}>{category.icon}</span>
+                      <span className="badge">{category.helperCount ? `${category.helperCount} helpers` : "Browse"}</span>
+                    </div>
+                    <h3 style={{ marginTop: 12 }}>{category.name}</h3>
+                    <p className="muted">{category.description}</p>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">No categories match that search. Try the Job Board or post a custom job.</p>
+            )}
+          </div>
+
+          <div className="search-results-block">
+            <h3>Helper Offers</h3>
+            {customServices.length > 0 ? (
+              <div className="grid jobs">
+                {customServices.slice(0, 6).map((service) => (
+                  <div key={service.id} className="card">
+                    <div className="spread">
+                      <strong>{service.title}</strong>
+                      <span className="badge">{service.categoryGroup}</span>
+                    </div>
+                    <p className="muted">{service.helper.name} · {locationLabel(service.helper)}</p>
+                    <p>{service.description}</p>
+                    <p>
+                      {formatMoney(service.rateAmount, service.currency, localeForCountry(service.helper.country))}
+                      {service.rateType === "hourly" ? "/hr" : " flat"}
+                    </p>
+                    <Link className="btn" to={`/helpers/${service.helper.id}?service=${service.id}&category=other`}>Book Helper</Link>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">No helper offers match that search.</p>
+            )}
+          </div>
+
+          <div className="search-results-block">
+            <div className="spread">
+              <h3>Marketplace</h3>
+              <Link className="btn secondary" to={marketplaceHref}>Browse Marketplace</Link>
+            </div>
+            {listings.length > 0 ? (
+              <div className="marketplace-grid">
+                {listings.slice(0, 4).map((listing) => (
+                  <Link key={listing.id} className="marketplace-card" to={`/marketplace/${listing.id}`}>
+                    <div className="marketplace-card-body">
+                      <strong>{listing.title}</strong>
+                      <span className="marketplace-price">{formatMarketplacePrice(listing.priceCents)}</span>
+                      <p className="muted">{[listing.city, listing.county].filter(Boolean).join(" · ")}</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">No Marketplace listings match that search.</p>
+            )}
+          </div>
+
+          {!searching && !hasAnyResults ? (
+            <div className="empty-state">
+              <h3>Nothing matched yet</h3>
+              <p className="muted">Search the Job Board, browse helpers, or post this as a job.</p>
+              <div className="row">
+                <Link className="btn" to={jobBoardHref}>Search Job Board</Link>
+                <Link className="btn secondary" to={postJobHref}>Post this as a job</Link>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className="gold-rule" aria-hidden="true"><span>◆</span></div>
 
@@ -180,7 +377,7 @@ export function HomePage() {
         </article>
       </section>
 
-      {(q || customServices.length > 0) && (
+      {(q || customServices.length > 0) && !searched && (
         <section className="category-group">
           <h2>Custom services</h2>
           <div className="grid jobs">
@@ -251,7 +448,7 @@ export function HomePage() {
           </div>
         </section>
       ))}
-      {!loading && !error && categories.length === 0 && (
+      {!loading && !error && categories.length === 0 && !searched && (
         <p className="muted">{q || country || city ? "No categories match that search." : "No categories are available right now."}</p>
       )}
     </div>
