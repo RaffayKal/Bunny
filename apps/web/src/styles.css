@@ -2216,6 +2216,10 @@ body:has(.royal-route) {
   box-shadow: none;
   color: #fff;
 }
+.shell.royal-route .btn.danger {
+  background: var(--danger);
+  color: #fff;
+}
 .shell.royal-route .btn.secondary,
 .shell.royal-route .btn.gold,
 .shell.royal-route .btn.prestige {

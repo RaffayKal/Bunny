@@ -86,6 +86,11 @@ export function AdminVerificationQueue({
         method: "POST",
         body: JSON.stringify(action === "reject" ? { reason: reasons[id] || "" } : {}),
       });
+      setReasons((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update that verification");
