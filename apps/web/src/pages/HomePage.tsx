@@ -17,7 +17,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useRoyalLocation } from "../lib/location";
 import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
-import { CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
+import { BRAND_TAGLINE, CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
 import { IconSearch } from "../components/RoyalIcons";
 import { HomeHeroActions, HomeHeroIntro, HomeProtectStrip } from "../components/HomeHeroIntro";
 import { DistancePill } from "../components/DistancePill";
@@ -262,7 +262,7 @@ export function HomePage() {
 
   return (
     <div className="royal-home">
-      <RoyalShowpiece subtitle={locationText || "Jobs & Dating"} />
+      <RoyalShowpiece subtitle={locationText || BRAND_TAGLINE} />
 
       <HomeHeroIntro />
 

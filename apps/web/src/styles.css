@@ -1422,7 +1422,7 @@ body:has(.home-route) {
   left: 50%;
   bottom: 6%;
   z-index: 2;
-  width: 68%;
+  width: 78%;
   transform: translateX(-50%);
 }
 .royal-wordmark {
@@ -1437,6 +1437,8 @@ body:has(.home-route) {
   margin: 2px 0 0;
   color: var(--royal-muted);
   font-size: 0.86rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .royal-hero-intro {
