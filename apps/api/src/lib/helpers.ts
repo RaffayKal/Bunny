@@ -4,7 +4,6 @@ import {
   CUSTOM_CATEGORY_NAME,
   categoryByName,
   customServiceVisibleOnCategory,
-  distanceForPoint,
 } from "@bunny/shared";
 import { prisma } from "../db.js";
 import { isMembershipActive, toPublicUser } from "./users.js";
@@ -258,26 +257,10 @@ export async function listBoardServices(opts: {
     return right.createdAt.getTime() - left.createdAt.getTime();
   });
   const viewerGeo = parseViewerGeo({ lat: opts.lat, lng: opts.lng, radiusMiles: opts.radiusMiles });
-  const withDistance = listings.map((item) => ({
-    ...item,
-    distanceMiles: distanceForPoint(viewerGeo.point, pointFromRecord(item.helperRecord)),
-  }));
-  const visible =
-    viewerGeo.point && viewerGeo.radiusMiles
-      ? withDistance.filter(
-          (item) => item.distanceMiles == null || item.distanceMiles <= viewerGeo.radiusMiles!,
-        )
-      : withDistance;
-  const ordered = viewerGeo.point
-    ? [...visible].sort((left, right) => {
-        if (left.distanceMiles == null && right.distanceMiles == null) return 0;
-        if (left.distanceMiles == null) return 1;
-        if (right.distanceMiles == null) return -1;
-        return left.distanceMiles - right.distanceMiles;
-      })
-    : visible;
-  return ordered.map(({ helperRecord: _helperRecord, createdAt: _createdAt, ...item }) => ({
-    ...item,
-    helper: { ...item.helper, distanceMiles: item.distanceMiles },
-  }));
+  return applyDistance(listings, viewerGeo, (item) => pointFromRecord(item.helperRecord)).map(
+    ({ helperRecord: _helperRecord, createdAt: _createdAt, ...item }) => ({
+      ...item,
+      helper: { ...item.helper, distanceMiles: item.distanceMiles },
+    }),
+  );
 }

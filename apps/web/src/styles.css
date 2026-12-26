@@ -1348,6 +1348,7 @@ body:has(.home-route) {
 .location-toggle:disabled { opacity: 0.72; cursor: wait; }
 .location-radius { margin: 0; min-width: 140px; }
 .location-radius select { min-height: 44px; }
+.location-radius-notice { flex-basis: 100%; }
 .distance-pill {
   display: inline-flex;
   align-items: center;

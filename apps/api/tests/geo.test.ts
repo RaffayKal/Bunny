@@ -140,7 +140,8 @@ describe("geolocation distance discovery", () => {
     const ranked = closest.body.jobs.filter((job: { distanceMiles?: number | null }) => job.distanceMiles != null);
     expect(ranked[0].id).toBe(nearJob.body.request.id);
     expect(ranked[0].distanceMiles).toBeLessThan(ranked[1].distanceMiles);
-    expect(closest.body.jobs.at(-1).distanceMiles == null || closest.body.jobs.at(-1).id === noCoordJob.body.job.id).toBe(true);
+    const houston = closest.body.jobs.find((job: { id: string }) => job.id === noCoordJob.body.job.id);
+    expect(houston.distanceMiles).toBeGreaterThan(100);
 
     const radius = await request(app).get(`/api/jobs/board?lat=${austin.latitude}&lng=${austin.longitude}&radiusMiles=25`);
     expect(radius.status).toBe(200);

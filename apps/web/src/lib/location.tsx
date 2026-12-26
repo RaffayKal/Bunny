@@ -24,6 +24,7 @@ type LocationState = {
   locating: boolean;
   locationEnabled: boolean;
   locationError: string;
+  radiusNotice: string;
   setCountry: (value: string) => void;
   setCity: (value: string) => void;
   setRadiusMiles: (value: number | null) => void;
@@ -36,6 +37,11 @@ type LocationState = {
 
 const LocationContext = createContext<LocationState | null>(null);
 
+export function radiusLocationNotice(radiusMiles: number | null) {
+  if (!radiusMiles) return "Turn on Use my location to filter by distance";
+  return `Turn on Use my location to filter within ${radiusMiles} miles`;
+}
+
 async function persistUserLocation(coords: BrowserGeo | null) {
   if (!getToken()) return;
   await api("/api/users/me/location", {
@@ -46,6 +52,19 @@ async function persistUserLocation(coords: BrowserGeo | null) {
         : { latitude: null, longitude: null, enabled: false },
     ),
   });
+}
+
+async function readSavedProfileCoords(): Promise<BrowserGeo | null> {
+  if (!getToken()) return null;
+  try {
+    const data = await api<{ latitude: number | null; longitude: number | null; enabled: boolean }>("/api/users/me/location");
+    if (data.enabled && data.latitude != null && data.longitude != null) {
+      return { latitude: data.latitude, longitude: data.longitude };
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export function LocationProvider({ children }: { children: ReactNode }) {
@@ -61,8 +80,10 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   );
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
+  const [radiusNotice, setRadiusNotice] = useState("");
   const lastCoordsRef = useRef<BrowserGeo | null>(storedCoords);
   const locatingRef = useRef(false);
+  const pendingRadiusRef = useRef<number | null>(null);
 
   function applyCoords(coords: BrowserGeo) {
     lastCoordsRef.current = coords;
@@ -70,12 +91,20 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     setLongitude(coords.longitude);
     writeStoredCoords(coords);
     writeLocationEnabled(true);
+    setRadiusNotice("");
+    if (pendingRadiusRef.current) {
+      setRadiusState(pendingRadiusRef.current);
+      writeStored(LOCATION_RADIUS_KEY, String(pendingRadiusRef.current));
+      pendingRadiusRef.current = null;
+    }
   }
 
   function clearClientLocation() {
+    lastCoordsRef.current = null;
     setLatitude(null);
     setLongitude(null);
     setRadiusState(null);
+    pendingRadiusRef.current = null;
     clearStoredLocation();
   }
 
@@ -107,12 +136,19 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       setLocating(true);
       setLocationError("");
       try {
-        const coords = lastCoordsRef.current ?? (await requestBrowserLocation());
+        const coords = lastCoordsRef.current ?? (await readSavedProfileCoords()) ?? (await requestBrowserLocation());
         applyCoords(coords);
         await persistUserLocation(coords).catch(() => undefined);
       } catch (error) {
+        const pendingRadius = pendingRadiusRef.current;
         clearClientLocation();
         setLocationError(error instanceof Error ? error.message : "Could not read your location");
+        if (pendingRadius) {
+          pendingRadiusRef.current = pendingRadius;
+          setRadiusState(pendingRadius);
+          writeStored(LOCATION_RADIUS_KEY, String(pendingRadius));
+          setRadiusNotice(radiusLocationNotice(pendingRadius));
+        }
       } finally {
         locatingRef.current = false;
         setLocating(false);
@@ -121,11 +157,42 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 
     async function disableLocation() {
       setLocationError("");
+      setRadiusNotice("");
       clearClientLocation();
       try {
         await persistUserLocation(null);
       } catch (error) {
         setLocationError(error instanceof Error ? error.message : "Location is off on this device");
+      }
+    }
+
+    async function chooseRadius(next: number | null) {
+      if (!next) {
+        pendingRadiusRef.current = null;
+        setRadiusState(null);
+        setRadiusNotice("");
+        writeStored(LOCATION_RADIUS_KEY, "");
+        return;
+      }
+      if (latitude != null && longitude != null) {
+        pendingRadiusRef.current = null;
+        setRadiusState(next);
+        setRadiusNotice("");
+        writeStored(LOCATION_RADIUS_KEY, String(next));
+        return;
+      }
+      pendingRadiusRef.current = next;
+      setRadiusState(next);
+      writeStored(LOCATION_RADIUS_KEY, String(next));
+      const saved = lastCoordsRef.current ?? (await readSavedProfileCoords());
+      if (saved) {
+        applyCoords(saved);
+        await persistUserLocation(saved).catch(() => undefined);
+        return;
+      }
+      await locate();
+      if (!(lastCoordsRef.current?.latitude != null && lastCoordsRef.current?.longitude != null)) {
+        setRadiusNotice(radiusLocationNotice(next));
       }
     }
 
@@ -138,6 +205,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       locating,
       locationEnabled,
       locationError,
+      radiusNotice,
       setCountry: (next) => {
         setCountryState(next);
         writeStored("bunny_country", next);
@@ -147,8 +215,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
         writeStored("bunny_city", next);
       },
       setRadiusMiles: (next) => {
-        setRadiusState(next);
-        writeStored(LOCATION_RADIUS_KEY, next ? String(next) : "");
+        void chooseRadius(next);
       },
       locate,
       disableLocation,
@@ -159,7 +226,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       locationText: [city, countryName].filter(Boolean).join(", "),
       locationTrigger: city || countryName || (locationEnabled ? "Near me" : "Worldwide"),
     };
-  }, [city, country, latitude, longitude, radiusMiles, locating, locationError]);
+  }, [city, country, latitude, longitude, radiusMiles, locating, locationError, radiusNotice]);
 
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;
 }

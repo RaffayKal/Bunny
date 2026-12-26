@@ -28,7 +28,7 @@ import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { assertNoContactInfo, isPreHireJob } from "../lib/contactFilter.js";
 import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
 import { isMembershipActive } from "../lib/users.js";
-import { parseOptionalGeoInput } from "../lib/geo.js";
+import { parseOptionalGeoInput, storedCoordinates } from "../lib/geo.js";
 import { optionalAuth, requireAuth, requireMember, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 
 export const jobsRouter = Router();
@@ -341,7 +341,13 @@ jobsRouter.post(
     }
     const currency = (body.currency || currencyForCountry(body.country)).toUpperCase();
     if (!(CURRENCIES as readonly string[]).includes(currency)) throw new HttpError(400, "Unknown currency");
-    const geo = parseOptionalGeoInput(body.latitude, body.longitude);
+    const geo = storedCoordinates({
+      ...parseOptionalGeoInput(body.latitude, body.longitude),
+      postalCode: body.postalCode.trim(),
+      city: body.city.trim(),
+      country: body.country.toUpperCase(),
+      county: body.county?.trim() || "",
+    });
     const job = await prisma.job.create({
       data: {
         posterId: user.id,

@@ -25,7 +25,7 @@ import { deleteStoredPhoto, storePhotoObject } from "./storage.js";
 import { notifyUsers } from "./email.js";
 import { isMembershipActive } from "./users.js";
 import { datingAgeRestrictedError } from "./datingAge.js";
-import { applyDistance, parseOptionalGeoInput, parseViewerGeo, pointFromRecord } from "./geo.js";
+import { applyDistance, parseViewerGeo, pointFromRecord, storedCoordinates } from "./geo.js";
 import { writeSecurityAudit } from "./security.js";
 
 const DATA_URL = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/i;
@@ -312,7 +312,18 @@ async function serializeDatingLiker(
 }
 
 const profileInclude = {
-  user: { select: { name: true, verifiedBadge: true, suspended: true, latitude: true, longitude: true } },
+  user: {
+    select: {
+      name: true,
+      verifiedBadge: true,
+      suspended: true,
+      latitude: true,
+      longitude: true,
+      postalCode: true,
+      city: true,
+      country: true,
+    },
+  },
   photos: true,
 } as const;
 
@@ -394,7 +405,14 @@ export async function listDatingProfiles(opts: {
     profiles: applyDistance(
       serialized.map((profile, index) => ({ profile, record: filtered[index]! })),
       viewerGeo,
-      (item) => pointFromRecord(item.record) || pointFromRecord(item.record.user),
+      (item) =>
+        pointFromRecord(item.record) ||
+        pointFromRecord({
+          ...item.record.user,
+          city: item.record.city || item.record.user.city,
+          country: item.record.country || item.record.user.country,
+          county: item.record.county,
+        }),
     ).map((item) => ({ ...item.profile, distanceMiles: item.distanceMiles })),
   };
 }
@@ -448,6 +466,10 @@ export async function upsertDatingProfile(
     throw datingAgeRestrictedError();
   }
   const { gender, interestedIn } = requireDatingGenderFields(body);
+  const existing = await prisma.datingProfile.findUnique({
+    where: { userId: user.id },
+    select: { latitude: true, longitude: true },
+  });
   const data = {
     bio: (body.bio ?? user.bio ?? "").trim(),
     age,
@@ -463,7 +485,14 @@ export async function upsertDatingProfile(
     country: (body.country || user.country || "US").toUpperCase(),
     city: (body.city || user.city || "").trim(),
     county: (body.county || "").trim(),
-    ...parseOptionalGeoInput(body.latitude, body.longitude),
+    ...storedCoordinates({
+      latitude: body.latitude ?? existing?.latitude,
+      longitude: body.longitude ?? existing?.longitude,
+      city: (body.city || user.city || "").trim(),
+      country: (body.country || user.country || "US").toUpperCase(),
+      county: (body.county || "").trim(),
+      postalCode: user.postalCode,
+    }),
     active: body.active ?? true,
     lastActiveAt: new Date(),
   };
