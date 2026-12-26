@@ -13,7 +13,9 @@ import {
 } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { MarketplacePhoto } from "../components/MarketplacePhoto";
+import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { RoyalHeartSave, RoyalMember } from "../components/RoyalChrome";
+import { DividerGem } from "../components/Ornaments";
 import { withReturnTo } from "../lib/drafts";
 
 export function MarketplaceDetailPage() {
@@ -116,9 +118,9 @@ export function MarketplaceDetailPage() {
     <div className="stack marketplace-detail">
       <div className="spread">
         <Link to="/marketplace">← Marketplace</Link>
-        <button
-          type="button"
-          className={`marketplace-heart ${listing.saved ? "saved" : ""}`}
+        <RoyalHeartSave
+          saved={listing.saved}
+          label={listing.saved ? "Unsave item" : "Save item"}
           onClick={() => {
             if (!user) {
               navigate("/login");
@@ -131,13 +133,15 @@ export function MarketplaceDetailPage() {
               .then((data) => setListing(data.listing))
               .catch((err) => setError(err instanceof Error ? err.message : "Could not update saved listing"));
           }}
-        >
-          {listing.saved ? "♥ Saved" : "♡ Save"}
-        </button>
+        />
       </div>
 
-      <section className="marketplace-gallery card">
-        {current ? <MarketplacePhoto src={current.url} alt={listing.title} className="marketplace-gallery-main" /> : <div className="marketplace-photo-fallback marketplace-gallery-main" />}
+      <section className="marketplace-gallery card royal-hero-photo">
+        {current ? (
+          <EditorialPhoto src={current.url} fallback={editorialForKind("listing", listing.category, listing.title)} alt={listing.title} />
+        ) : (
+          <EditorialPhoto fallback={editorialForKind("listing", listing.category, listing.title)} alt={listing.title} />
+        )}
         <div className="marketplace-gallery-nav">
           <button type="button" className="btn secondary" onClick={() => setPhotoIndex((index) => (index - 1 + photos.length) % Math.max(photos.length, 1))}>Prev</button>
           <span className="muted">{photos.length ? `${photoIndex + 1} / ${photos.length}` : "No photos"}</span>
@@ -146,7 +150,7 @@ export function MarketplaceDetailPage() {
         <div className="marketplace-thumbs">
           {photos.map((photo, index) => (
             <button key={photo.id} type="button" className={index === photoIndex ? "active" : ""} onClick={() => setPhotoIndex(index)}>
-              <MarketplacePhoto src={photo.url} alt={`${listing.title} photo ${index + 1}`} />
+              <EditorialPhoto src={photo.url} fallback={editorialForKind("listing", listing.category, listing.title)} alt={`${listing.title} photo ${index + 1}`} />
             </button>
           ))}
         </div>
@@ -168,7 +172,11 @@ export function MarketplaceDetailPage() {
         {listing.sellerNote ? <p className="muted">{listing.sellerNote}</p> : null}
         <p className="muted">{[listing.city, listing.county, listing.state, listing.country].filter(Boolean).join(" · ")}</p>
         <p className="muted">{marketplaceListedRecently(listing.createdAt)}</p>
-        <p>Seller: <Link to={`/people/${listing.seller.id}`}>{listing.seller.name}</Link> · {listing.seller.city}</p>
+        <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
+        <div className="royal-seller-card">
+          <RoyalMember name={listing.seller.name} />
+          <p>Seller: <Link to={`/people/${listing.seller.id}`}>{listing.seller.name}</Link> · {listing.seller.city}</p>
+        </div>
       </section>
 
       {error ? <div className="error">{error}</div> : null}

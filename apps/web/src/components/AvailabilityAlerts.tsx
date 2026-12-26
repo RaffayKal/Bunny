@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { withReturnTo } from "../lib/drafts";
+import { IconBell } from "./RoyalIcons";
 
 export type AvailabilityNotice = {
   id: string;
@@ -179,7 +180,7 @@ export function NotificationCenter({
   return (
     <div className="notification-center">
       <button ref={bellRef} className="notification-bell" type="button" aria-label="Notifications" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <span className="notification-bell-icon" aria-hidden="true">◉</span>
+        <span className="notification-bell-icon" aria-hidden="true"><IconBell /></span>
         <span className="notification-bell-label">Alerts</span>
         {count > 0 ? <span className="badge warn">{count}</span> : null}
       </button>

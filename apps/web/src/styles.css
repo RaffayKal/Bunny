@@ -970,3 +970,808 @@ button.linkish { background: none; border: 0; color: var(--pink-dark); cursor: p
 .field .country-select { min-width: 0; width: 100%; }
 .shell, .topbar, .nav, .hero, .card, .showcase-card, .how-card { max-width: 100%; min-width: 0; }
 img, video { max-width: 100%; }
+
+/* Royal Jewelry House tokens */
+:root {
+  --royal-ivory: #FFFBF7;
+  --royal-card: #FFFFFF;
+  --royal-blush: #FBE8EF;
+  --royal-gold-deep: #8C6A2F;
+  --royal-gold: #D4B483;
+  --royal-gold-light: #F3E3C0;
+  --royal-gold-mid: #B8924F;
+  --royal-gold-metal: linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%);
+  --royal-pink: #E11D74;
+  --royal-pink-text: #B8155C;
+  --royal-ink: #2A1520;
+  --royal-muted: #6E5A64;
+  --royal-gold-text: #7A5C2E;
+  --royal-font-wordmark: "Cinzel", serif;
+  --royal-font-display: "Cormorant Garamond", serif;
+  --royal-font-ui: "Manrope", sans-serif;
+}
+
+.ornament { display: block; max-width: 100%; height: auto; pointer-events: none; }
+.notification-bell-icon svg { width: 18px; height: 18px; display: block; }
+
+.shell.home-route,
+.shell.home-route body,
+.home-route {
+  background: var(--royal-ivory);
+}
+html:has(.home-route),
+body:has(.home-route) {
+  background: var(--royal-ivory);
+}
+.shell.home-route .assistant-fab { display: none; }
+.shell.home-route {
+  background: var(--royal-ivory);
+  color: var(--royal-ink);
+  font-family: var(--royal-font-ui);
+}
+.shell.home-route .page.home-main {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.shell.home-route .footer {
+  background: var(--royal-ivory);
+  color: var(--royal-muted);
+  font-family: var(--royal-font-ui);
+}
+.shell.home-route.has-assistant .page.home-main,
+.shell.home-route.has-assistant .footer {
+  padding-right: 0;
+}
+
+.royal-home {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  background: var(--royal-ivory);
+  color: var(--royal-ink);
+  font-family: var(--royal-font-ui);
+}
+.royal-home h1, .royal-home h2, .royal-home h3, .royal-price {
+  font-family: var(--royal-font-display);
+  color: var(--royal-ink);
+}
+.royal-home .muted { color: var(--royal-muted); }
+.royal-home a { color: inherit; }
+.royal-kicker {
+  margin: 0 0 6px;
+  color: var(--royal-gold-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.royal-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px 4px;
+  background: var(--royal-ivory);
+  position: relative;
+  z-index: 40;
+  flex-wrap: nowrap;
+}
+.royal-location {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.royal-location-trigger {
+  min-height: 48px;
+  max-width: min(180px, 46vw);
+  border: 0;
+  background: transparent;
+  color: var(--royal-ink);
+  padding: 0 4px;
+  font-family: var(--royal-font-ui);
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.royal-location-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  display: grid;
+  gap: 8px;
+  width: min(280px, calc(100vw - 32px));
+  padding: 12px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  box-shadow: 0 16px 36px rgba(42, 21, 32, 0.12);
+}
+.royal-location .country-select { min-width: 0; width: 100%; }
+.royal-location .country-select-button,
+.royal-location input {
+  min-height: 48px;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  color: var(--royal-ink);
+  padding: 0 12px;
+  font-family: var(--royal-font-ui);
+}
+.royal-desktop-nav { display: none; }
+.royal-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.royal-icon-btn,
+.royal-home .notification-bell,
+.royal-account {
+  min-width: 48px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  color: var(--royal-ink);
+  padding: 0 12px;
+  font-weight: 700;
+}
+.royal-icon-btn svg { width: 22px; height: 22px; }
+.royal-home .notification-bell-label { display: none; }
+.royal-home .notification-bell-icon { display: inline-flex; }
+.royal-account { color: var(--royal-pink-text); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.royal-showpiece {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 0 12px;
+  text-align: center;
+}
+.royal-showpiece-crown {
+  position: relative;
+  width: min(420px, 94vw);
+}
+.royal-showpiece-arch {
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+.royal-showpiece-copy {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  z-index: 2;
+  width: 68%;
+  transform: translateX(-50%);
+}
+.royal-wordmark {
+  margin: 0;
+  font-family: var(--royal-font-wordmark);
+  font-size: clamp(1.85rem, 7vw, 2.7rem);
+  letter-spacing: 0.22em;
+  color: var(--royal-gold-text);
+  font-weight: 600;
+}
+.royal-wordmark-sub {
+  margin: 2px 0 0;
+  color: var(--royal-muted);
+  font-size: 0.86rem;
+}
+
+.royal-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, calc(100% - 32px));
+  height: 48px;
+  margin: 8px auto 10px;
+  padding: 3px 3px 3px 16px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  box-shadow: 0 8px 22px rgba(140, 106, 47, 0.08);
+}
+.royal-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--royal-ink);
+  font-family: var(--royal-font-ui);
+}
+.royal-search-btn,
+.royal-cta,
+.royal-home .btn {
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 18px;
+  background: var(--royal-pink);
+  color: #fff;
+  font-weight: 800;
+  font-family: var(--royal-font-ui);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.royal-search-btn {
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+.royal-search-btn svg { width: 20px; height: 20px; }
+.royal-home .btn.secondary {
+  background: #fff;
+  color: var(--royal-pink-text);
+  border: 1px solid var(--royal-gold);
+}
+
+.royal-crests {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: min(560px, calc(100% - 28px));
+  margin: 4px auto 2px;
+}
+.royal-crest {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+.royal-crest img {
+  width: min(92px, 24vw);
+  height: auto;
+}
+.royal-crest span {
+  font-family: var(--royal-font-display);
+  font-size: 1.28rem;
+  color: var(--royal-ink);
+  font-weight: 600;
+}
+
+.royal-divider {
+  display: grid;
+  place-items: center;
+  padding: 4px 16px 2px;
+}
+.royal-divider img { width: min(520px, 92vw); }
+
+.royal-search-results {
+  width: min(920px, calc(100% - 24px));
+  margin: 12px auto 20px;
+}
+
+.royal-near {
+  background: var(--royal-blush);
+  padding: 12px 16px 28px;
+  margin-top: 4px;
+}
+.royal-near-inner { width: min(920px, 100%); margin: 0 auto; }
+.royal-near h2 {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 1.7rem;
+}
+.royal-near-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.royal-listing {
+  position: relative;
+  display: grid;
+  background: var(--royal-card);
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  min-width: 0;
+}
+.royal-listing-photo {
+  aspect-ratio: 4 / 5;
+  background: #fff;
+  overflow: hidden;
+}
+.royal-listing-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.royal-listing-body {
+  padding: 12px 14px 22px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.royal-listing-body h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+.royal-price {
+  margin: 4px 0 0;
+  color: var(--royal-gold-text);
+  font-size: 1.28rem;
+  font-weight: 700;
+}
+.royal-listing-corner {
+  position: absolute;
+  bottom: 3px;
+  width: 28px;
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+}
+.royal-listing-corner.left { left: 4px; }
+.royal-listing-corner.right { right: 4px; transform: scaleX(-1); }
+.royal-browse {
+  background: #fff;
+  border-radius: 18px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  padding: 4px 14px 8px;
+}
+.royal-browse summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-family: var(--royal-font-display);
+  font-size: 1.35rem;
+  color: var(--royal-ink);
+  font-weight: 600;
+}
+.royal-browse[open] { padding-bottom: 16px; }
+.royal-browse .royal-category-group { margin-top: 12px; }
+.royal-avatar {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+.royal-avatar > img:not(.royal-avatar-ring),
+.royal-avatar .marketplace-photo-fallback,
+.royal-avatar-fallback {
+  position: absolute;
+  inset: 11px;
+  width: calc(100% - 22px);
+  height: calc(100% - 22px);
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--royal-blush);
+  color: var(--royal-ink);
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+.royal-avatar-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  z-index: 1;
+}
+
+.royal-empty {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  text-align: center;
+  padding: 28px 16px;
+  background: #fff;
+  border-radius: 18px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+}
+.royal-empty h3 { margin: 0; }
+.royal-empty p { margin: 0; color: var(--royal-muted); max-width: 36ch; }
+
+.royal-more {
+  width: min(920px, calc(100% - 24px));
+  margin: 22px auto 28px;
+  display: grid;
+  gap: 18px;
+}
+.royal-more-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.royal-category-group h2 { font-size: 1.45rem; }
+.royal-category-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.royal-category-link {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--royal-gold);
+  color: var(--royal-ink);
+  font-weight: 600;
+}
+
+.bottom-tabs a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+}
+.bottom-tabs svg { width: 22px; height: 22px; }
+.bottom-tabs a.active {
+  color: #E11D74;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  .royal-near-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .royal-showpiece-crown { width: min(480px, 56vw); }
+  .royal-crests { width: min(680px, calc(100% - 48px)); gap: 18px; }
+  .royal-crest img { width: 128px; }
+  .royal-location-trigger { max-width: 220px; }
+}
+
+@media (min-width: 901px) {
+  .royal-desktop-nav {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+  }
+  .royal-desktop-nav a {
+    color: var(--royal-muted);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .royal-desktop-nav a:hover { color: var(--royal-pink-text); }
+  .royal-near-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .royal-topbar { padding: 10px 28px 4px; }
+  .royal-showpiece-crown { width: min(500px, 40vw); }
+}
+
+@media (max-width: 860px) {
+  .bottom-tabs a {
+    color: var(--royal-muted, #6E5A64);
+    font-family: var(--royal-font-ui, "Manrope", sans-serif);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 6px 2px;
+  }
+  .bottom-tabs a.active {
+    color: #E11D74;
+    background: transparent;
+    box-shadow: none;
+  }
+  .royal-topbar { flex-wrap: nowrap; padding: 8px 14px 2px; }
+  .royal-account { max-width: 120px; }
+  .royal-topbar-actions { margin-left: auto; }
+  .royal-showpiece { padding-top: 0; }
+  .royal-showpiece-crown { width: min(308px, 84vw); }
+  .royal-crest img { width: min(80px, 21vw); }
+  .royal-search { margin: 4px auto 6px; }
+  .royal-near { padding-top: 8px; }
+  .royal-near h2 { margin-bottom: 8px; font-size: 1.55rem; }
+  .royal-divider img { width: min(300px, 78vw); }
+  .shell.home-route .assistant-fab { display: none; }
+}
+
+/* Royal Jewelry House rollout across every remaining screen */
+html:has(.royal-route),
+body:has(.royal-route) {
+  background: #FFFBF7;
+  color: #2A1520;
+  font-family: "Manrope", sans-serif;
+}
+.shell.royal-route {
+  background: #FFFBF7;
+  color: #2A1520;
+  font-family: "Manrope", sans-serif;
+}
+.shell.royal-route .page {
+  width: min(1120px, calc(100% - 28px));
+  margin: 18px auto 88px;
+}
+.shell.royal-route .page.home-main { width: 100%; margin: 0; }
+.shell.royal-route h1,
+.shell.royal-route h2,
+.shell.royal-route h3,
+.shell.royal-route .royal-price,
+.shell.royal-route .job-price,
+.shell.royal-route .marketplace-price {
+  font-family: "Cormorant Garamond", serif;
+  color: #2A1520;
+}
+.shell.royal-route .royal-price,
+.shell.royal-route .job-price,
+.shell.royal-route .marketplace-price {
+  color: #7A5C2E;
+}
+.shell.royal-route .marketplace-detail .marketplace-price {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  color: #7A5C2E;
+  font-size: 1.6rem;
+}
+.shell.royal-route .muted { color: #6E5A64; }
+.shell.royal-route a { color: inherit; }
+.shell.royal-route .card,
+.shell.royal-route .legal,
+.shell.royal-route .empty-state,
+.shell.royal-route .marketplace-card,
+.shell.royal-route .dating-deck-card,
+.shell.royal-route .dating-grid-card {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+  border: 1.5px solid transparent;
+  border-radius: 20px;
+  box-shadow: none;
+}
+.shell.royal-route .btn {
+  min-height: 48px;
+  background: #E11D74;
+  box-shadow: none;
+  color: #fff;
+}
+.shell.royal-route .btn.secondary,
+.shell.royal-route .btn.gold,
+.shell.royal-route .btn.prestige {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+  color: #B8155C;
+  border: 1.5px solid transparent;
+}
+.shell.royal-route .field input,
+.shell.royal-route .field select,
+.shell.royal-route .field textarea,
+.shell.royal-route input,
+.shell.royal-route select,
+.shell.royal-route textarea,
+.shell.royal-route .country-select-button,
+.shell.royal-route .marketplace-pill-input,
+.shell.royal-route .marketplace-search {
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+  color: #2A1520;
+  min-height: 48px;
+}
+.shell.royal-route .badge {
+  background: #FBE8EF;
+  color: #B8155C;
+  border-color: #D4B483;
+}
+.shell.royal-route .footer {
+  background: #FFFBF7;
+  color: #6E5A64;
+  font-family: "Manrope", sans-serif;
+}
+.shell.royal-route .skeleton {
+  position: relative;
+  background: #FBE8EF;
+  animation: none;
+}
+.shell.royal-route .skeleton::after {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 52px;
+  margin: 24px auto;
+  background: url("/ornaments/heart-crest.png") center / contain no-repeat;
+  animation: royal-pulse 1.4s ease-in-out infinite;
+}
+@keyframes royal-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+.shell.royal-route .assistant-fab { display: none !important; }
+.shell.royal-route .bubble { background: #FBE8EF; color: #2A1520; }
+.shell.royal-route .bubble.me { background: #E11D74; color: #fff; }
+.shell.royal-route .bubble.me strong { color: #fff; }
+.shell.royal-route .dating-shell,
+.shell.royal-route.dating-shell { background: #FFFBF7; }
+.shell.royal-route .dating-toolbar,
+.shell.royal-route .booking-tabs,
+.shell.royal-route .mode-switch {
+  background: #FFFBF7;
+}
+.shell.royal-route .dating-deck-card {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+}
+.shell.royal-route .dating-dock-btn.like img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.royal-page-crest {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 8px 8px 0;
+}
+.royal-page-crest img { width: min(108px, 28vw); }
+.royal-page-crest h1 { margin: 0; font-size: clamp(2rem, 5vw, 2.8rem); }
+.royal-feed-band {
+  background: #FBE8EF;
+  margin: 8px -14px 0;
+  padding: 16px 14px 24px;
+  border-radius: 24px;
+}
+.royal-listing-actions { padding: 0 12px 16px; display: grid; gap: 10px; }
+.royal-listing-side { display: grid; justify-items: center; gap: 8px; }
+.royal-heart-save {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.royal-heart-save img { width: 100%; height: 100%; object-fit: contain; opacity: 0.72; }
+.royal-heart-save.saved img { opacity: 1; filter: drop-shadow(0 0 8px rgba(225, 29, 116, 0.35)); }
+.royal-hero-photo {
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  max-height: 640px;
+}
+.royal-hero-photo img,
+.royal-hero-photo .marketplace-gallery-main {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.royal-seller-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.royal-atelier { max-width: 720px; margin: 0 auto; }
+.royal-sanctuary {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px 0 24px;
+}
+.royal-sanctuary-crown {
+  position: relative;
+  width: min(360px, 88vw);
+}
+.royal-sanctuary-crown img { width: 100%; display: block; }
+.royal-sanctuary-crown .royal-wordmark {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.royal-sanctuary-card {
+  position: relative;
+  width: min(460px, 100%);
+  margin-top: 8px;
+}
+.royal-sanctuary-card .card { width: 100%; padding-top: 28px; }
+.royal-sanctuary-corner {
+  position: absolute;
+  width: 42px;
+  z-index: 2;
+  pointer-events: none;
+}
+.royal-sanctuary-corner.tl { top: -6px; left: -6px; transform: rotate(180deg); }
+.royal-sanctuary-corner.tr { top: -6px; right: -6px; transform: rotate(180deg) scaleX(-1); }
+.royal-sanctuary-corner.bl { bottom: -6px; left: -6px; }
+.royal-sanctuary-corner.br { bottom: -6px; right: -6px; transform: scaleX(-1); }
+
+.royal-paywall {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 4px 0 12px;
+}
+.royal-paywall-crown { width: min(420px, 92vw); }
+.royal-paywall-frame {
+  position: relative;
+  width: min(560px, 100%);
+  margin-top: -28px;
+  padding: 36px 28px 28px;
+  text-align: center;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #8C6A2F 0%, #D4B483 38%, #F3E3C0 68%, #B8924F 100%) border-box;
+  border: 1.5px solid transparent;
+  border-radius: 24px;
+}
+.royal-paywall-heart {
+  width: 78px;
+  margin: 0 auto 8px;
+  filter: drop-shadow(0 0 12px rgba(225, 29, 116, 0.28));
+}
+.royal-paywall-price {
+  margin: 0;
+  font-family: "Cormorant Garamond", serif;
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  color: #7A5C2E;
+  font-weight: 700;
+}
+.royal-paywall-benefits {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 6px;
+  color: #2A1520;
+}
+.royal-paywall-corner {
+  position: absolute;
+  width: 48px;
+  pointer-events: none;
+}
+.royal-paywall-corner.tl { top: 8px; left: 8px; transform: rotate(180deg); }
+.royal-paywall-corner.tr { top: 8px; right: 8px; transform: rotate(180deg) scaleX(-1); }
+.royal-paywall-corner.bl { bottom: 8px; left: 8px; }
+.royal-paywall-corner.br { bottom: 8px; right: 8px; transform: scaleX(-1); }
+.royal-paywall .btn { min-width: 220px; }
+.royal-job-card { overflow: hidden; padding: 0 0 16px; }
+.royal-job-card .royal-listing-photo { margin-bottom: 12px; }
+.royal-job-card .spread,
+.royal-job-card h3,
+.royal-job-card p,
+.royal-job-card .trust-pills,
+.royal-job-card .row { padding-left: 14px; padding-right: 14px; }
+.shell.royal-route .legal h1,
+.shell.royal-route .legal h2 { font-family: "Cormorant Garamond", serif; }
+
+@media (max-width: 860px) {
+  .shell.royal-route .page { width: min(100% - 20px, 1120px); }
+  .royal-feed-band { margin-left: -10px; margin-right: -10px; }
+}

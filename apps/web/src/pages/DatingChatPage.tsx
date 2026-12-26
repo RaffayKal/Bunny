@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth";
 import { withReturnTo } from "../lib/drafts";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { DatingPhotoCarousel } from "../components/DatingPhotoCarousel";
+import { RoyalMember } from "../components/RoyalChrome";
 
 export function DatingChatPage() {
   const { userId } = useParams();
@@ -81,9 +82,12 @@ export function DatingChatPage() {
     <div className="dating-chat-room card">
       <p className="muted"><Link to="/dating">Back to Dating</Link></p>
       <div className="spread">
-        <div>
-          <h1>Private chat with {chat.otherUser.name}</h1>
-          <p className="muted">This match stays in Dating. It is not a job booking.</p>
+        <div className="royal-seller-card">
+          <RoyalMember name={chat.otherUser.name} />
+          <div>
+            <h1>Private chat with {chat.otherUser.name}</h1>
+            <p className="muted">This match stays in Dating. It is not a job booking.</p>
+          </div>
         </div>
         <div className="row">
           <Link className="btn secondary" to={`/dating/${chat.otherUser.userId}`}>View profile</Link>

@@ -20,6 +20,7 @@ import { useMembershipPrice } from "../lib/membershipPrice";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
+import { DividerGem } from "../components/Ornaments";
 
 export function CustomRequestFormPage() {
   const { id } = useParams();
@@ -181,9 +182,10 @@ export function CustomRequestFormPage() {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit}>
+    <form className="card royal-atelier" onSubmit={onSubmit}>
       <p className="muted"><Link to="/custom-requests">Custom Requests</Link></p>
       <h1>{id ? "Edit custom job" : "Post Custom Job"}</h1>
+      <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
       {!user && <p className="notice">Sign in to post a custom job for free. <Link to={withReturnTo("/login", returnTo)}>Sign in</Link></p>}
       {user && !user.membershipActive && <p className="notice">Posting is free. An active {priceLabel} membership is required later to hire a helper.</p>}
       {error && <div className="error">{error}</div>}

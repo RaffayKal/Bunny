@@ -15,6 +15,7 @@ import {
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
+import { DividerGem } from "../components/Ornaments";
 
 async function filesToDataUrls(files: File[]) {
   return Promise.all(
@@ -149,7 +150,7 @@ export function MarketplaceSellPage() {
   }
 
   return (
-    <form className="card stack marketplace-sell" onSubmit={(event) => void onSubmit(event)}>
+    <form className="card stack marketplace-sell royal-atelier" onSubmit={(event) => void onSubmit(event)}>
       <div className="spread">
         <div>
           <h1>Sell an Item</h1>
@@ -157,6 +158,7 @@ export function MarketplaceSellPage() {
         </div>
         <Link className="btn secondary" to="/marketplace">Back to Marketplace</Link>
       </div>
+      <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
       <div className="mode-switch" role="tablist" aria-label="Sell steps">
         {["Photos", "Details", "Price", "Publish"].map((label, index) => (
           <button key={label} type="button" className={step === index ? "active" : ""} onClick={() => setStep(index)}>{label}</button>

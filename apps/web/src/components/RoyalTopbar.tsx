@@ -1,0 +1,86 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../lib/auth";
+import { useRoyalLocation } from "../lib/location";
+import { CountrySelect } from "./CountrySelect";
+import { NotificationCenter, useAvailabilityAlerts } from "./AvailabilityAlerts";
+import { IconBell } from "./RoyalIcons";
+
+export function RoyalTopbar() {
+  const { user } = useAuth();
+  const { country, city, setCountry, setCity, locationTrigger } = useRoyalLocation();
+  const { count: alertCount, items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
+  const locationRef = useRef<HTMLDivElement>(null);
+  const [locationOpen, setLocationOpen] = useState(false);
+
+  useEffect(() => {
+    if (!locationOpen) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!locationRef.current?.contains(event.target as Node)) setLocationOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setLocationOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [locationOpen]);
+
+  return (
+    <header className="royal-topbar">
+      <div className="royal-location" ref={locationRef}>
+        <button
+          className="royal-location-trigger"
+          type="button"
+          aria-expanded={locationOpen}
+          aria-haspopup="dialog"
+          onClick={() => setLocationOpen((open) => !open)}
+        >
+          {locationTrigger}
+        </button>
+        {locationOpen ? (
+          <div className="royal-location-pop" role="dialog" aria-label="Choose location">
+            <CountrySelect value={country} onChange={setCountry} allowEmpty emptyLabel="Worldwide" hideFlags />
+            <input
+              aria-label="City, town, or region"
+              placeholder="City or region"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
+          </div>
+        ) : null}
+      </div>
+      <nav className="royal-desktop-nav" aria-label="Primary">
+        <Link to="/job-board">Jobs</Link>
+        <Link to="/marketplace">Marketplace</Link>
+        <Link to="/dating">Dating</Link>
+        <Link to="/custom-requests">Requests</Link>
+        <Link to="/membership">Membership</Link>
+      </nav>
+      <div className="royal-topbar-actions">
+        {user ? (
+          <NotificationCenter
+            items={alerts}
+            count={alertCount}
+            membershipActive={user.membershipActive}
+            onDismiss={(id) => void dismiss(id)}
+            onDismissAll={() => void dismissAll()}
+            error={alertError}
+          />
+        ) : (
+          <Link className="royal-icon-btn" to="/login" aria-label="Notifications">
+            <IconBell />
+          </Link>
+        )}
+        {user ? (
+          <Link className="royal-account" to="/profile">{user.name}</Link>
+        ) : (
+          <Link className="royal-account" to="/login">Sign in</Link>
+        )}
+      </div>
+    </header>
+  );
+}

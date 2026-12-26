@@ -5,6 +5,8 @@ import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { RoyalCorners, RoyalMember, RoyalPageCrest } from "../components/RoyalChrome";
 import { contactInfoError } from "@bunny/shared";
 import { withReturnTo } from "../lib/drafts";
 
@@ -89,14 +91,13 @@ export function JobBoardPage() {
   }
 
   return (
-    <div className="stack job-board-page">
-      <div className="spread page-heading">
-        <div>
-          <h1>Job Board</h1>
-          <p className="muted">Workers can browse open jobs hirers are seeking help with, then filter by any county, country, city, or category.</p>
-        </div>
-        <Link className="btn" to="/custom-requests/new">Post a job</Link>
-      </div>
+    <div className="stack job-board-page royal-feed-page">
+      <RoyalPageCrest
+        crest="/ornaments/crest-jobs.png"
+        title="Job Board"
+        subtitle="Browse open jobs, then filter by county, country, city, or category."
+        action={<Link className="btn" to="/custom-requests/new">Post a job</Link>}
+      />
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
       <form
@@ -155,30 +156,25 @@ export function JobBoardPage() {
         ))}
       </div>
 
-      <div className="grid jobs">
+      <div className="royal-feed-band">
+      <div className="royal-near-grid">
         {openJobs.map((job) => (
-          <article key={job.id} className="card">
-            <div className="spread">
-              <span className="badge">{job.categoryGroup || job.category}</span>
-              <strong className="job-price">
-                {formatMoney(job.budgetAmount, job.currency, localeForCountry(job.country))}
-                {job.budgetType === "hourly" ? "/hr" : " flat"}
-              </strong>
+          <article key={job.id} className="royal-listing">
+            <Link className="royal-listing-photo" to={`/jobs/${job.id}`}>
+              <EditorialPhoto fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)} alt={job.title} />
+            </Link>
+            <div className="royal-listing-body">
+              <div>
+                <h3>{job.title}</h3>
+                <p className="royal-price">
+                  {formatMoney(job.budgetAmount, job.currency, localeForCountry(job.country))}
+                  {job.budgetType === "hourly" ? "/hr" : ""}
+                </p>
+                <p className="muted">{locationLabel(job)}</p>
+              </div>
+              <RoyalMember name={job.poster.name} />
             </div>
-            <h3 style={{ marginTop: 12 }}>{job.title}</h3>
-            <p className="muted">{locationLabel(job)}</p>
-            <div className="trust-pills">
-              <span className="badge trust">$0 lead fees</span>
-              <span className="badge trust">$0 hidden fees</span>
-              <span className="badge trust">No spam calls</span>
-              <span className="badge trust">No minimum hours</span>
-            </div>
-            <p>{job.description}</p>
-            <p className="muted">
-              {job.preferredDate || "Flexible date"}
-              {job.preferredTime ? ` · ${job.preferredTime}` : ""}
-              {` · ${job.poster.name}`}
-            </p>
+            <div className="royal-listing-actions">
             <div className="row">
               <Link className="btn secondary" to={`/jobs/${job.id}`}>View job</Link>
               {user && !user.membershipActive ? (
@@ -222,8 +218,11 @@ export function JobBoardPage() {
                 <button className="btn" type="submit">Send offer</button>
               </form>
             )}
+            </div>
+            <RoyalCorners />
           </article>
         ))}
+      </div>
       </div>
       {openJobs.length === 0 && (
         <div className="empty-state">

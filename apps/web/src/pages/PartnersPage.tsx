@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { RoyalPageCrest } from "../components/RoyalChrome";
 
 export function PartnersPage() {
   const { user } = useAuth();
@@ -29,21 +30,19 @@ export function PartnersPage() {
 
   return (
     <div className="stack partners-page">
-      <section className="hero">
-        <div>
-          <p className="badge gold">Advertise with Bunny</p>
-          <h1>Partners & advertising</h1>
-          <p className="hero-subhead">Bunny — Need someone?</p>
-          <p>
-            Bunny at <a href="https://playbunny.app">https://playbunny.app</a> is open for advertising and brand or local partnerships.
-            Reach people looking for local help, Dating, and Marketplace listings. Job, lead, listing, and seller fees stay $0.
-          </p>
-        </div>
-        <div className="hero-card">
-          <h3>What partners can do</h3>
-          <p>Sponsor a local campaign, feature a neighborhood business, or talk with us about a brand partnership.</p>
-          <p>Membership stays a flat $0.99 USD/month + applicable taxes. There are no minimum hours.</p>
-        </div>
+      <RoyalPageCrest
+        crest="/ornaments/crest-marketplace.png"
+        title="Partners & advertising"
+        subtitle="Bunny — Need someone?"
+      />
+      <section className="card">
+        <p>
+          Bunny at <a href="https://playbunny.app">https://playbunny.app</a> is open for advertising and brand or local partnerships.
+          Reach people looking for local help, Dating, and Marketplace listings. Job, lead, listing, and seller fees stay $0.
+        </p>
+        <h3>What partners can do</h3>
+        <p>Sponsor a local campaign, feature a neighborhood business, or talk with us about a brand partnership.</p>
+        <p>Membership stays a flat $0.99 USD/month + applicable taxes. There are no minimum hours.</p>
       </section>
 
       <form className="card" onSubmit={(e) => void onSubmit(e)}>

@@ -4,6 +4,7 @@ import type { JobSummary } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { JobCard } from "../components/JobCard";
+import { RoyalPageCrest } from "../components/RoyalChrome";
 
 type BookingTab = "posts" | "active" | "completed" | "canceled";
 
@@ -54,10 +55,11 @@ export function MyJobsPage() {
 
   return (
     <div className="stack">
-      <div className="page-header">
-        <h1>My bookings</h1>
-        <p className="muted">Open posts, upcoming work, completed jobs, and canceled bookings stay in one place. $0 lead fees and no minimum hours.</p>
-      </div>
+      <RoyalPageCrest
+        crest="/ornaments/crest-jobs.png"
+        title="My bookings"
+        subtitle="Open posts, upcoming work, completed jobs, and canceled bookings stay in one place. $0 lead fees and no minimum hours."
+      />
       {error ? <div className="error">{error}</div> : null}
       {loading ? <div className="skeleton" style={{ minHeight: 120 }} /> : null}
       <div className="mode-switch booking-tabs" role="tablist" aria-label="My bookings sections">

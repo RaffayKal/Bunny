@@ -1,10 +1,18 @@
 import { Link } from "react-router-dom";
 import { formatMoney, localeForCountry, locationLabel, type JobSummary } from "@bunny/shared";
+import { EditorialPhoto, editorialForKind } from "./EditorialPhoto";
+import { RoyalMember } from "./RoyalChrome";
 
 export function JobCard({ job }: { job: JobSummary }) {
   const href = job.isCustomRequest && job.status === "open" ? `/custom-requests/${job.id}` : `/jobs/${job.id}`;
   return (
-    <Link to={href} className="card">
+    <Link to={href} className="card royal-job-card">
+      <div className="royal-listing-photo">
+        <EditorialPhoto
+          fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)}
+          alt={job.title}
+        />
+      </div>
       <div className="spread">
         <span className="badge">{job.category}</span>
         <strong className="job-price">
@@ -21,7 +29,7 @@ export function JobCard({ job }: { job: JobSummary }) {
       </div>
       <div className="row">
         <span className="badge">{job.status.replaceAll("_", " ")}</span>
-        <span className="muted">{job.hiredHelper?.name || job.poster.name}</span>
+        <RoyalMember name={job.hiredHelper?.name || job.poster.name} />
       </div>
     </Link>
   );

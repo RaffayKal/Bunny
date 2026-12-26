@@ -8,6 +8,8 @@ import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
 import { DeleteAccountCard } from "../components/DeleteAccountCard";
+import { RoyalMember } from "../components/RoyalChrome";
+import { DividerGem } from "../components/Ornaments";
 import { clearDraft, consumeReturnTo, loadDraft, readReturnTo } from "../lib/drafts";
 
 export function ProfilePage() {
@@ -293,9 +295,13 @@ export function ProfilePage() {
     <div className="stack">
       <form className="card" onSubmit={onSubmit}>
         <div className="spread">
-          <h1>{user.name}</h1>
+          <div className="royal-seller-card">
+            <RoyalMember name={user.name} />
+            <h1>{user.name}</h1>
+          </div>
           {user.membershipActive && <span className="badge">Active member</span>}
         </div>
+        <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
         <p><Link to="/settings">Account Settings</Link></p>
         <p className="muted">
           Email {user.emailVerified ? "verified" : "not verified yet"}

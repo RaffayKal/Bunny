@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   CATEGORY_GROUPS,
   formatMarketplacePrice,
@@ -8,12 +8,16 @@ import {
   locationLabel,
   type CategorySummary,
   type CustomServiceListing,
+  type DatingProfileDto,
   type JobSummary,
   type MarketplaceListingDto,
 } from "@bunny/shared";
 import { api } from "../lib/api";
-import { useMembershipPrice } from "../lib/membershipPrice";
-import { CountrySelect } from "../components/CountrySelect";
+import { useAuth } from "../lib/auth";
+import { useRoyalLocation } from "../lib/location";
+import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
+import { CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
+import { IconSearch } from "../components/RoyalIcons";
 
 type CategoryCacheEntry = {
   categories: CategorySummary[];
@@ -24,6 +28,11 @@ type SearchBundle = {
   jobs: JobSummary[];
   listings: MarketplaceListingDto[];
 };
+
+type NearbyCard =
+  | { kind: "job"; id: string; job: JobSummary }
+  | { kind: "listing"; id: string; listing: MarketplaceListingDto }
+  | { kind: "dating"; id: string; profile: DatingProfileDto };
 
 const categoryCache = new Map<string, CategoryCacheEntry>();
 
@@ -43,22 +52,68 @@ function searchParams(q: string, country: string, city: string) {
   return params;
 }
 
+function initialsFor(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
+
+function MemberAvatar({ name, photoUrl }: { name: string; photoUrl?: string }) {
+  const [realPhoto, setRealPhoto] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setRealPhoto(false);
+    if (!photoUrl) return;
+    void photoLooksReal(photoUrl).then((ok) => {
+      if (!cancelled) setRealPhoto(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [photoUrl]);
+
+  return (
+    <span className="royal-avatar">
+      {realPhoto && photoUrl ? <EditorialPhoto src={photoUrl} fallback="/editorial/dating.jpg" alt="" /> : <span className="royal-avatar-fallback">{initialsFor(name) || "B"}</span>}
+      <img className="royal-avatar-ring" src="/ornaments/avatar-ring.png" alt="" />
+    </span>
+  );
+}
+
+function ListingCorners() {
+  return (
+    <>
+      <CardCorner className="royal-listing-corner left" />
+      <CardCorner className="royal-listing-corner right" />
+    </>
+  );
+}
+
 export function HomePage() {
+  const { user, logout } = useAuth();
+  const [params] = useSearchParams();
+  const { country, city } = useRoyalLocation();
   const [q, setQ] = useState("");
-  const [country, setCountry] = useState("");
-  const [city, setCity] = useState("");
   const cached = readCategoryCache(q, country, city);
   const [categories, setCategories] = useState<CategorySummary[]>(cached?.categories || []);
   const [customServices, setCustomServices] = useState<CustomServiceListing[]>(cached?.customServices || []);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
+  const [nearbyJobs, setNearbyJobs] = useState<JobSummary[]>([]);
+  const [nearbyListings, setNearbyListings] = useState<MarketplaceListingDto[]>([]);
+  const [nearbyDating, setNearbyDating] = useState<DatingProfileDto[]>([]);
+  const [nearbyLoading, setNearbyLoading] = useState(true);
   const [loading, setLoading] = useState(!cached);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
-  const { priceMo } = useMembershipPrice();
   const requestIdRef = useRef(0);
   const resultsRef = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   async function load(nextQ = q, nextCountry = country, nextCity = city) {
     const requestId = ++requestIdRef.current;
@@ -73,7 +128,7 @@ export function HomePage() {
     }
     setError("");
 
-    const params = searchParams(nextQ, nextCountry, nextCity);
+    const nextParams = searchParams(nextQ, nextCountry, nextCity);
 
     const apply = (data: { categories?: CategorySummary[]; customServices?: CustomServiceListing[] }) => {
       const nextCategories = Array.isArray(data.categories) ? data.categories : [];
@@ -86,11 +141,11 @@ export function HomePage() {
     };
 
     try {
-      const data = await api<{ categories: CategorySummary[]; customServices: CustomServiceListing[] }>(`/api/categories?${params.toString()}`);
+      const data = await api<{ categories: CategorySummary[]; customServices: CustomServiceListing[] }>(`/api/categories?${nextParams.toString()}`);
       apply(data);
     } catch (firstError) {
       try {
-        const data = await api<{ categories: CategorySummary[]; customServices: CustomServiceListing[] }>(`/api/categories?${params.toString()}`);
+        const data = await api<{ categories: CategorySummary[]; customServices: CustomServiceListing[] }>(`/api/categories?${nextParams.toString()}`);
         apply(data);
       } catch (retryError) {
         if (requestId !== requestIdRef.current) return;
@@ -106,8 +161,8 @@ export function HomePage() {
   }
 
   async function loadSearchExtras(nextQ = q, nextCountry = country, nextCity = city): Promise<SearchBundle> {
-    const params = searchParams(nextQ, nextCountry, nextCity);
-    const qs = params.toString();
+    const nextParams = searchParams(nextQ, nextCountry, nextCity);
+    const qs = nextParams.toString();
     const [board, market] = await Promise.allSettled([
       api<{ jobs: JobSummary[] }>(`/api/jobs/board?${qs}`),
       api<{ listings: MarketplaceListingDto[] }>(`/api/marketplace/listings?${qs}`),
@@ -118,12 +173,38 @@ export function HomePage() {
     };
   }
 
+  async function loadNearby(nextCountry = country, nextCity = city) {
+    setNearbyLoading(true);
+    const nextParams = searchParams("", nextCountry, nextCity);
+    const qs = nextParams.toString();
+    const [board, market, dating] = await Promise.allSettled([
+      api<{ jobs: JobSummary[] }>(`/api/jobs/board?${qs}`),
+      api<{ listings: MarketplaceListingDto[] }>(`/api/marketplace/listings?${qs}`),
+      user ? api<{ profiles: DatingProfileDto[] }>(`/api/dating?${qs}`) : Promise.resolve({ profiles: [] as DatingProfileDto[] }),
+    ]);
+    setNearbyJobs(board.status === "fulfilled" && Array.isArray(board.value.jobs) ? board.value.jobs : []);
+    setNearbyListings(market.status === "fulfilled" && Array.isArray(market.value.listings) ? market.value.listings : []);
+    setNearbyDating(dating.status === "fulfilled" && Array.isArray(dating.value.profiles) ? dating.value.profiles : []);
+    setNearbyLoading(false);
+  }
+
   useEffect(() => {
     void load(q, country, city);
     return () => {
       requestIdRef.current += 1;
     };
   }, [q, country, city]);
+
+  useEffect(() => {
+    void loadNearby(country, city);
+  }, [country, city, user?.id]);
+
+  useEffect(() => {
+    if (params.get("search") === "1") {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [params]);
 
   async function runSearch(event?: FormEvent) {
     event?.preventDefault();
@@ -155,52 +236,66 @@ export function HomePage() {
       .filter((entry) => entry.categories.length > 0);
   }, [categories]);
 
+  const nearbyCards = useMemo<NearbyCard[]>(() => {
+    const cards: NearbyCard[] = [
+      ...nearbyListings.slice(0, 4).map((listing) => ({ kind: "listing" as const, id: `listing-${listing.id}`, listing })),
+      ...nearbyJobs.slice(0, 4).map((job) => ({ kind: "job" as const, id: `job-${job.id}`, job })),
+      ...nearbyDating.slice(0, 4).map((profile) => ({ kind: "dating" as const, id: `dating-${profile.userId}`, profile })),
+    ];
+    return cards.slice(0, 8);
+  }, [nearbyDating, nearbyJobs, nearbyListings]);
+
   const jobBoardHref = `/job-board?${searchParams(q, country, city).toString()}`;
   const postJobHref = `/custom-requests/new?${searchParams(q, country, city).toString()}`;
   const marketplaceHref = `/marketplace?${searchParams(q, country, city).toString()}`;
   const hasAnyResults = jobs.length > 0 || categories.length > 0 || customServices.length > 0 || listings.length > 0;
+  const { locationText } = useRoyalLocation();
 
   return (
-    <div className="stack home-page">
-      <section className="hero">
-        <p className="hero-kicker">Bunny — Need someone?</p>
-        <h1>Need someone?</h1>
-        <p className="hero-subhead">Book local help or meet someone nearby — $0 job fees, $0 lead fees, flat {priceMo} messaging.</p>
-        <div className="trust-pills">
-          <span className="badge trust">$0 lead fees</span>
-          <span className="badge trust">$0 hidden fees</span>
-          <span className="badge trust">No spam calls</span>
-          <span className="badge trust">No minimum hours</span>
-        </div>
-        <form className="pill-search" onSubmit={(e) => void runSearch(e)}>
-          <input
-            aria-label="Search jobs, helpers, or services"
-            placeholder="Search jobs, helpers, or services..."
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <CountrySelect value={country} onChange={setCountry} allowEmpty />
-          <input
-            aria-label="City, town, or region"
-            placeholder="City, town, or region"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-          />
-          <button className="pill-search-btn" type="submit" aria-label="Search" disabled={searching}>
-            {searching ? "…" : "Search"}
-          </button>
-        </form>
+    <div className="royal-home">
+      <RoyalShowpiece subtitle={locationText || "Jobs & Dating"} />
+
+      <form className="royal-search" onSubmit={(e) => void runSearch(e)}>
+        <input
+          ref={searchInputRef}
+          aria-label="Search jobs, helpers, or services"
+          placeholder="Search..."
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button className="royal-search-btn" type="submit" aria-label="Search" disabled={searching}>
+          {searching ? "…" : <IconSearch />}
+        </button>
+      </form>
+
+      <section className="royal-crests" aria-label="Bunny services">
+        <Link className="royal-crest" to="/job-board">
+          <img src="/ornaments/crest-jobs.png" alt="" />
+          <span>Jobs</span>
+        </Link>
+        <Link className="royal-crest" to="/marketplace">
+          <img src="/ornaments/crest-marketplace.png" alt="" />
+          <span>Marketplace</span>
+        </Link>
+        <Link className="royal-crest" to="/dating">
+          <img src="/ornaments/crest-dating.png" alt="" />
+          <span>Dating</span>
+        </Link>
       </section>
 
+      <div className="royal-divider" aria-hidden="true">
+        <DividerGem />
+      </div>
+
       {searched ? (
-        <section ref={resultsRef} className="search-results" id="search-results" aria-live="polite">
+        <section ref={resultsRef} className="search-results royal-search-results" id="search-results" aria-live="polite">
           <div className="spread search-results-head">
             <div>
-              <p className="showcase-kicker">Search results</p>
+              <p className="royal-kicker">Search results</p>
               <h2>{q ? `Results for “${q}”` : "Nearby matches"}</h2>
               <p className="muted">
                 Open jobs, helper offers, categories, and Marketplace listings
-                {country || city ? ` · ${[city, country].filter(Boolean).join(", ")}` : ""}.
+                {locationText ? ` · ${locationText}` : ""}.
               </p>
             </div>
             <div className="row">
@@ -257,7 +352,6 @@ export function HomePage() {
                     to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${searchParams("", country, city).toString()}`}
                   >
                     <div className="spread">
-                      <span style={{ fontSize: 28 }}>{category.icon}</span>
                       <span className="badge">{category.helperCount ? `${category.helperCount} helpers` : "Browse"}</span>
                     </div>
                     <h3 style={{ marginTop: 12 }}>{category.name}</h3>
@@ -330,127 +424,162 @@ export function HomePage() {
         </section>
       ) : null}
 
-      <div className="gold-rule" aria-hidden="true"><span>◆</span></div>
-
-      <section className="showcase-strip" aria-label="Bunny services">
-        <article className="showcase-card jobs">
-          <p className="showcase-kicker">Local Jobs & Helpers</p>
-          <h2>Hire nearby help</h2>
-          <p>Post a job for free, compare local rates, and book without lead fees or minimum hours.</p>
-          <div className="row">
-            <Link className="btn" to="/job-board">Open Job Board</Link>
-            <Link className="btn secondary" to="/custom-requests/new">Post a job</Link>
-          </div>
-        </article>
-        <article className="showcase-card dating">
-          <p className="showcase-kicker">Bunny Dating</p>
-          <h2>Meet someone nearby</h2>
-          <p>Browse 18+ profiles, like for free, and open a private match chat when you both say yes.</p>
-          <Link className="btn" to="/dating">Open Dating</Link>
-        </article>
-        <article className="showcase-card market">
-          <p className="showcase-kicker">Buy & Sell Marketplace</p>
-          <h2>List it locally</h2>
-          <p>Photo-first listings with $0 listing fees, $0 seller commissions, and always-visible prices.</p>
-          <div className="row">
-            <Link className="btn" to="/marketplace">Browse Marketplace</Link>
-            <Link className="btn secondary" to="/marketplace/sell">Sell an Item</Link>
-          </div>
-        </article>
-      </section>
-
-      <section className="how-strip" aria-label="How Bunny works">
-        <article className="how-card">
-          <span className="how-num">01</span>
-          <h3>Choose nearby help</h3>
-          <p>Pick a category, including Dating, then filter by country or city.</p>
-        </article>
-        <article className="how-card">
-          <span className="how-num">02</span>
-          <h3>Book or match</h3>
-          <p>Hire a helper, or like a Dating profile and open a private match chat.</p>
-        </article>
-        <article className="how-card">
-          <span className="how-num">03</span>
-          <h3>Pay with confidence</h3>
-          <p>For jobs, the helper checks in with a PIN, uploads proof, then you sign off.</p>
-        </article>
-      </section>
-
-      {(q || customServices.length > 0) && !searched && (
-        <section className="category-group">
-          <h2>Custom services</h2>
-          <div className="grid jobs">
-            {customServices.map((service) => (
-              <div key={service.id} className="card">
-                <div className="spread">
-                  <strong>{service.title}</strong>
-                  <span className="badge">{service.categoryGroup}</span>
-                </div>
-                <p className="muted">{service.helper.name} · {locationLabel(service.helper)}</p>
-                <p>{service.description}</p>
-                <p>
-                  {formatMoney(service.rateAmount, service.currency, localeForCountry(service.helper.country))}
-                  {service.rateType === "hourly" ? "/hr" : " flat"}
-                </p>
-                <Link className="btn" to={`/helpers/${service.helper.id}?service=${service.id}&category=other`}>Book Helper</Link>
-              </div>
-            ))}
-          </div>
-          {customServices.length === 0 && q && <p className="muted">No custom services match that search.</p>}
-        </section>
-      )}
-
-      <div className="marketplace-pills" aria-label="Category shortcuts">
-        {categories.slice(0, 10).map((category) => (
-          <Link
-            key={category.slug}
-            className="btn secondary"
-            to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}`}
-          >
-            {category.icon} {category.name}
-          </Link>
-        ))}
-      </div>
-      <div id="categories" />
-      {loading && categories.length === 0 ? <p className="muted">Loading categories…</p> : null}
-      {error && categories.length === 0 ? (
-        <div className="error">
-          {error}{" "}
-          <button className="btn secondary" type="button" onClick={() => void load()}>Try again</button>
+      <section className="royal-near" aria-label="Near you">
+        <div className="royal-near-inner">
+          <h2>Near you</h2>
+          {nearbyLoading ? <div className="skeleton" style={{ minHeight: 180 }} /> : null}
+          {!nearbyLoading && nearbyCards.length > 0 ? (
+            <div className="royal-near-grid">
+              {nearbyCards.map((card) => {
+                if (card.kind === "listing") {
+                  const listing = card.listing;
+                  const cover = listing.coverPhoto?.url || listing.photos[0]?.url;
+                  return (
+                    <Link key={card.id} className="royal-listing" to={`/marketplace/${listing.id}`}>
+                      <div className="royal-listing-photo">
+                        <EditorialPhoto
+                          src={cover}
+                          fallback={editorialForKind("listing", listing.category, listing.title)}
+                          alt={listing.title}
+                        />
+                      </div>
+                      <div className="royal-listing-body">
+                        <div>
+                          <h3>{listing.title}</h3>
+                          <p className="royal-price">{formatMarketplacePrice(listing.priceCents)}</p>
+                        </div>
+                        <MemberAvatar name={listing.seller.name} />
+                      </div>
+                      <ListingCorners />
+                    </Link>
+                  );
+                }
+                if (card.kind === "job") {
+                  const job = card.job;
+                  const href = job.isCustomRequest && job.status === "open" ? `/custom-requests/${job.id}` : `/jobs/${job.id}`;
+                  return (
+                    <Link key={card.id} className="royal-listing" to={href}>
+                      <div className="royal-listing-photo">
+                        <EditorialPhoto
+                          fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)}
+                          alt={job.title}
+                        />
+                      </div>
+                      <div className="royal-listing-body">
+                        <div>
+                          <h3>{job.title}</h3>
+                          <p className="royal-price">
+                            {formatMoney(job.budgetAmount, job.currency, localeForCountry(job.country))}
+                            {job.budgetType === "hourly" ? "/hr" : ""}
+                          </p>
+                        </div>
+                        <MemberAvatar name={job.poster.name} />
+                      </div>
+                      <ListingCorners />
+                    </Link>
+                  );
+                }
+                const profile = card.profile;
+                const photo = profile.photos.find((item) => item.isPrimary)?.url || profile.photos[0]?.url;
+                return (
+                  <Link key={card.id} className="royal-listing" to={`/dating/${profile.userId}`}>
+                    <div className="royal-listing-photo">
+                      <EditorialPhoto src={photo} fallback={editorialForKind("dating")} alt={profile.name} />
+                    </div>
+                    <div className="royal-listing-body">
+                      <div>
+                        <h3>{profile.age ? `${profile.name}, ${profile.age}` : profile.name}</h3>
+                        <p className="royal-price">{profile.city || "Nearby"}</p>
+                      </div>
+                      <MemberAvatar name={profile.name} photoUrl={photo} />
+                    </div>
+                    <ListingCorners />
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
+          {!nearbyLoading && nearbyCards.length === 0 ? (
+            <div className="royal-empty">
+              <h3>Nothing nearby yet</h3>
+              <p>Be the first to post a job, listing, or Dating profile in this area. Posting is free.</p>
+              <Link className="royal-cta" to="/custom-requests/new">Post for free</Link>
+            </div>
+          ) : null}
         </div>
-      ) : null}
-      {grouped.map((entry) => (
-        <section key={entry.group} className="category-group">
-          <h2>{entry.group}</h2>
-          <div className="grid jobs">
-            {entry.categories.map((category) => (
-              <Link
-                key={category.slug}
-                className="card"
-                to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${new URLSearchParams({
-                  ...(country ? { country } : {}),
-                  ...(city ? { city } : {}),
-                }).toString()}`}
-              >
-                <div className="spread">
-                  <span style={{ fontSize: 28 }}>{category.icon}</span>
-                  {category.helperCount ? (
-                    <span className="badge">{category.helperCount} {category.helperCount === 1 ? "helper" : "helpers"}</span>
-                  ) : (
-                    <span className="badge">{category.slug === "dating" ? "Open Dating" : "Browse helpers"}</span>
-                  )}
+      </section>
+
+      <section className="royal-more" aria-label="More on Bunny">
+        <div className="royal-more-actions">
+          <Link className="royal-cta" to="/custom-requests/new">Post a job</Link>
+          <Link className="btn secondary" to="/marketplace/sell">Sell an item</Link>
+          <Link className="btn secondary" to="/custom-requests">Custom requests</Link>
+          <Link className="btn secondary" to="/job-board">Open Job Board</Link>
+        </div>
+
+        {q && !searched && (
+          <section className="category-group">
+            <h2>Custom services</h2>
+            <div className="grid jobs">
+              {customServices.map((service) => (
+                <div key={service.id} className="card">
+                  <div className="spread">
+                    <strong>{service.title}</strong>
+                    <span className="badge">{service.categoryGroup}</span>
+                  </div>
+                  <p className="muted">{service.helper.name} · {locationLabel(service.helper)}</p>
+                  <p>{service.description}</p>
+                  <p>
+                    {formatMoney(service.rateAmount, service.currency, localeForCountry(service.helper.country))}
+                    {service.rateType === "hourly" ? "/hr" : " flat"}
+                  </p>
+                  <Link className="btn" to={`/helpers/${service.helper.id}?service=${service.id}&category=other`}>Book Helper</Link>
                 </div>
-                <h3 style={{ marginTop: 12 }}>{category.name}</h3>
-                <p className="muted">{category.description}</p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      ))}
-      {!loading && !error && categories.length === 0 && !searched && (
-        <p className="muted">{q || country || city ? "No categories match that search." : "No categories are available right now."}</p>
-      )}
+              ))}
+            </div>
+            {customServices.length === 0 && q && <p className="muted">No custom services match that search.</p>}
+          </section>
+        )}
+
+        <div id="categories" />
+        <details className="royal-browse">
+          <summary>Browse all categories</summary>
+          {loading && categories.length === 0 ? <p className="muted">Loading categories…</p> : null}
+          {error && categories.length === 0 ? (
+            <div className="error">
+              {error}{" "}
+              <button className="btn secondary" type="button" onClick={() => void load()}>Try again</button>
+            </div>
+          ) : null}
+          {grouped.map((entry) => (
+            <section key={entry.group} className="category-group royal-category-group">
+              <h2>{entry.group}</h2>
+              <div className="royal-category-links">
+                {entry.categories.map((category) => (
+                  <Link
+                    key={category.slug}
+                    className="royal-category-link"
+                    to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${new URLSearchParams({
+                      ...(country ? { country } : {}),
+                      ...(city ? { city } : {}),
+                    }).toString()}`}
+                  >
+                    {category.name}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ))}
+          {!loading && !error && categories.length === 0 && !searched && (
+            <p className="muted">{q || country || city ? "No categories match that search." : "No categories are available right now."}</p>
+          )}
+        </details>
+        {user ? (
+          <button className="btn secondary" type="button" onClick={() => logout()}>Sign out</button>
+        ) : (
+          <Link className="btn secondary" to="/signup">Join Bunny</Link>
+        )}
+      </section>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { consumeReturnTo, readReturnTo } from "../lib/drafts";
 import { useMembershipPrice } from "../lib/membershipPrice";
+import { CardCorner, CrownArch, DividerGem, HeartCrest } from "../components/Ornaments";
 
 export function MembershipPage() {
   const { user, setUser } = useAuth();
@@ -101,28 +102,57 @@ export function MembershipPage() {
 
   if (!user) {
     return (
-      <div className="card">
-        <h1>Membership</h1>
-        <p>Sign in to pay {priceUsdWithTax} in-app with Stripe. Membership activates immediately after payment.</p>
-        <Link className="btn" to="/login">Sign in</Link>
+      <div className="royal-paywall">
+        <CrownArch className="royal-paywall-crown" />
+        <div className="royal-paywall-frame">
+          <CardCorner className="royal-paywall-corner tl" />
+          <CardCorner className="royal-paywall-corner tr" />
+          <CardCorner className="royal-paywall-corner bl" />
+          <CardCorner className="royal-paywall-corner br" />
+          <HeartCrest className="royal-paywall-heart" />
+          <h1>Membership</h1>
+          <p className="royal-paywall-price">{priceUsdWithTax}</p>
+          <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
+          <p>Sign in to pay {priceUsdWithTax} in-app with Stripe. Membership activates immediately after payment.</p>
+          <Link className="btn" to="/login">Sign in</Link>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="stack">
-      <div className="card featured membership-hero">
-        <div className="spread">
-          <h1>Membership</h1>
-          <span className={`badge ${info?.active ? "gold" : "warn"}`}>
-            {info?.active ? "Active member" : "Not a member"}
-          </span>
+      <div className="royal-paywall">
+        <CrownArch className="royal-paywall-crown" />
+        <div className="royal-paywall-frame">
+          <CardCorner className="royal-paywall-corner tl" />
+          <CardCorner className="royal-paywall-corner tr" />
+          <CardCorner className="royal-paywall-corner bl" />
+          <CardCorner className="royal-paywall-corner br" />
+          <HeartCrest className="royal-paywall-heart" />
+          <div className="spread">
+            <h1>Membership</h1>
+            <span className={`badge ${info?.active ? "gold" : "warn"}`}>
+              {info?.active ? "Active member" : "Not a member"}
+            </span>
+          </div>
+          <p className="royal-paywall-price">{priceUsdWithTax}</p>
+          <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
+          <ul className="royal-paywall-benefits">
+            <li>Post jobs and listings for free</li>
+            <li>Unlock messaging, offers, and hiring</li>
+            <li>Protected Payment on booked jobs</li>
+          </ul>
+          <p className="muted">Every hirer and helper pays {priceUsdWithTax} through Bunny. The {priceUsd} base price does not include taxes or government or regulatory fees. Cards, bank accounts, Apple Pay, Google Pay, and Cash App Pay are handled by Stripe.</p>
+          {info?.expiresAt && <p className="muted">Current period ends {new Date(info.expiresAt).toLocaleDateString()}</p>}
+          {returnTo ? <p><Link className="btn secondary" to={returnTo}>Return to where you left off</Link></p> : null}
+          {error && <div className="error">{error}</div>}
+          {info && !info.active ? (
+            <button className={`btn ${busy ? "loading" : ""}`} disabled={busy} onClick={() => void startCheckout()}>
+              Pay {priceUsdWithTax} in-app
+            </button>
+          ) : null}
         </div>
-        <p><strong>{priceUsdWithTax}</strong></p>
-        <p>Every hirer and helper pays {priceUsdWithTax} through Bunny. The {priceUsd} base price does not include taxes or government or regulatory fees. Cards, bank accounts, Apple Pay, Google Pay, and Cash App Pay are handled by Stripe. International cards and banks convert automatically. Successful payment activates membership immediately.</p>
-        {info?.expiresAt && <p className="muted">Current period ends {new Date(info.expiresAt).toLocaleDateString()}</p>}
-        {returnTo ? <p><Link className="btn secondary" to={returnTo}>Return to where you left off</Link></p> : null}
-        {error && <div className="error">{error}</div>}
       </div>
 
       {info && !info.active && (
@@ -130,7 +160,7 @@ export function MembershipPage() {
           <h2>Pay {priceUsdWithTax} in-app</h2>
           <p>This is the only membership payment path. After Stripe or local checkout succeeds, you become an active member right away.</p>
           <p className="muted">By paying, you agree to the <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>. Membership is {priceUsdWithTax} and renews automatically until you cancel. Stripe Tax is calculated exclusively at checkout and added on top of the {priceUsd} base price.</p>
-          <button className={`btn gold ${busy ? "loading" : ""}`} disabled={busy} onClick={() => void startCheckout()}>
+          <button className={`btn ${busy ? "loading" : ""}`} disabled={busy} onClick={() => void startCheckout()}>
             Pay {priceUsdWithTax} in-app
           </button>
         </div>

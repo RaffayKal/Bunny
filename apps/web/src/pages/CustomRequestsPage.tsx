@@ -4,6 +4,7 @@ import { formatMoney, localeForCountry, locationLabel, type CustomServiceListing
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
+import { RoyalPageCrest } from "../components/RoyalChrome";
 
 export function CustomRequestsPage() {
   const { user } = useAuth();
@@ -46,17 +47,18 @@ export function CustomRequestsPage() {
 
   return (
     <div className="stack">
-      <div className="spread">
-        <div>
-          <h1>Custom Requests</h1>
-          <p className="muted">Request help for a one-off job, or offer help so people can browse and hire you. Posting is free. $0 lead fees, $0 hidden checkout fees, and no minimum hours. You pick who to talk to.</p>
-        </div>
-        {mode === "offer" ? (
-          <Link className="btn" to="/custom-requests/offer">Offer Help</Link>
-        ) : (
-          <Link className="btn" to="/custom-requests/new">Request Help</Link>
-        )}
-      </div>
+      <RoyalPageCrest
+        crest="/ornaments/crest-jobs.png"
+        title="Custom Requests"
+        subtitle="Request help for a one-off job, or offer help so people can browse and hire you. Posting is free. $0 lead fees, $0 hidden checkout fees, and no minimum hours. You pick who to talk to."
+        action={
+          mode === "offer" ? (
+            <Link className="btn" to="/custom-requests/offer">Offer Help</Link>
+          ) : (
+            <Link className="btn" to="/custom-requests/new">Request Help</Link>
+          )
+        }
+      />
       <div className="mode-switch" role="tablist" aria-label="Custom request mode">
         <button type="button" className={mode === "request" ? "active" : ""} onClick={() => setParams({})}>Request Help</button>
         <button type="button" className={mode === "offer" ? "active" : ""} onClick={() => setParams({ mode: "offer" })}>Offer Help</button>

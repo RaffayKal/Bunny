@@ -16,6 +16,7 @@ import { CountrySelect } from "../components/CountrySelect";
 import { DatingPhotoCarousel } from "../components/DatingPhotoCarousel";
 import { DatingSwipeCard } from "../components/DatingSwipeCard";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { RoyalPageCrest } from "../components/RoyalChrome";
 import { verificationHref, withReturnTo } from "../lib/drafts";
 import { useToast } from "../lib/toast";
 
@@ -448,6 +449,7 @@ export function DatingPage() {
 
   return (
     <div className="dating-app">
+      <RoyalPageCrest crest="/ornaments/crest-dating.png" title="Dating" subtitle="Meet local people for coffee, dinner, and conversation." />
       <div className="dating-toolbar">
         <nav className="dating-tabs" aria-label="Dating">
           <button type="button" className={tab === "discover" ? "active" : ""} onClick={() => setTab("discover")}>Discover</button>
@@ -826,7 +828,9 @@ export function DatingPage() {
               <div className="dating-dock">
                 <button type="button" className="dating-dock-btn rewind" onClick={() => void rewind()} aria-label="Rewind last pass" title="Rewind last pass">↺</button>
                 <button type="button" className="dating-dock-btn pass" disabled={busyAction} onClick={() => void act("pass")} aria-label="Pass" title="Pass">✕</button>
-                <button type="button" className="dating-dock-btn like" disabled={busyAction} onClick={() => void act("interested")} aria-label="Like" title="Like">♥</button>
+                <button type="button" className="dating-dock-btn like" disabled={busyAction} onClick={() => void act("interested")} aria-label="Like" title="Like">
+                  <img src="/ornaments/heart-crest.png" alt="" />
+                </button>
                 <button type="button" className="dating-dock-btn report" onClick={() => current && void reportAndBlock(current.userId)} aria-label="Report and block" title="Report & Block">⚑</button>
               </div>
               <p className="dating-hint">← Pass · → Like · Z Rewind · Matches never expire</p>

@@ -14,6 +14,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { readReturnTo } from "../lib/drafts";
 import { CountrySelect } from "../components/CountrySelect";
+import { DividerGem } from "../components/Ornaments";
 
 function methodLabel(method: SavedPaymentMethod) {
   if (method.type === "bank_account" || method.type === "us_bank_account") {
@@ -248,6 +249,7 @@ export function WalletPage() {
     <div className="stack wallet-page">
       <div className="card wallet-hero">
         <h1>Wallet</h1>
+        <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
         <p>Hirers can pay with a card or a linked local bank account. Helpers can receive payouts to a bank account or debit card. Job funds stay in Protected Payment, held until you approve after arrival PIN, completion proof, and hirer sign-off.</p>
         {returnTo ? <p><Link className="btn secondary" to={returnTo}>Return to your booking</Link></p> : null}
       </div>

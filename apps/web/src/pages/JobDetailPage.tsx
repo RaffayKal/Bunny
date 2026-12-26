@@ -18,6 +18,9 @@ import { useAuth } from "../lib/auth";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { AuthImage, filesToDataUrls } from "../components/AuthImage";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { RoyalMember } from "../components/RoyalChrome";
+import { DividerGem } from "../components/Ornaments";
 import { contactInfoError } from "@bunny/shared";
 
 type DisputeInfo = {
@@ -132,11 +135,14 @@ export function JobDetailPage() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack royal-detail">
+      <div className="royal-hero-photo card">
+        <EditorialPhoto fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)} alt={job.title} />
+      </div>
       <div className="card">
         <div className="spread">
           <span className="badge">{job.category}</span>
-          <strong>{formatMoney(job.agreedAmount || job.budgetAmount, job.currency, localeForCountry(job.country))}</strong>
+          <strong className="royal-price">{formatMoney(job.agreedAmount || job.budgetAmount, job.currency, localeForCountry(job.country))}</strong>
         </div>
         <h1>{job.title}</h1>
         <p>{job.description}</p>
@@ -145,10 +151,14 @@ export function JobDetailPage() {
           {job.preferredDate ? ` · ${job.preferredDate}` : ""}
           {job.preferredTime ? ` ${job.preferredTime}` : ""}
         </p>
-        <p>
-          Hirer <Link to={`/people/${job.poster.id}`}>{job.poster.name}</Link>
-          {job.hiredHelper ? <> · Helper <Link to={`/helpers/${job.hiredHelper.id}`}>{job.hiredHelper.name}</Link></> : null}
-        </p>
+        <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
+        <div className="royal-seller-card">
+          <RoyalMember name={job.poster.name} />
+          <p>
+            Hirer <Link to={`/people/${job.poster.id}`}>{job.poster.name}</Link>
+            {job.hiredHelper ? <> · Helper <Link to={`/helpers/${job.hiredHelper.id}`}>{job.hiredHelper.name}</Link></> : null}
+          </p>
+        </div>
         <p className="muted">Status: {job.status.replaceAll("_", " ")}</p>
         {error && <div className="error">{error}</div>}
         {payment && (
