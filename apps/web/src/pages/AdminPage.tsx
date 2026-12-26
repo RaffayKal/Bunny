@@ -281,6 +281,15 @@ export function AdminPage() {
     if (user?.isAdmin) void loadTab(tab);
   }, [user?.id, tab, userPage]);
 
+  async function runAdminAction(work: () => Promise<void>, fallback = "Could not complete that admin action") {
+    setError("");
+    try {
+      await work();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : fallback);
+    }
+  }
+
   const bookingTotalLabel = useMemo(() => {
     if (!overview) return "";
     const b = overview.totals.bookings;
@@ -422,16 +431,16 @@ export function AdminPage() {
               <p>Membership {selectedUser.membershipStatus} · payout {selectedUser.payoutAccountStatus}</p>
               <p>{selectedUser.reliabilityPercent}% reliable · {selectedUser.completedJobsCount} completed · {selectedUser.noShowCount} no-shows · {selectedUser.helperCancelCount} cancels</p>
               <div className="row">
-                <button className="btn" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/membership/grant`, { method: "POST" }); await loadTab("users"); }}>Grant / Extend Membership (30d)</button>
-                <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/membership/revoke`, { method: "POST" }); await loadTab("users"); }}>Revoke Membership</button>
-                <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !selectedUser.verifiedBadge }) }); await loadTab("users"); }}>Toggle Top Bunny / Verified Badge</button>
-                <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/background-checked`, { method: "POST", body: JSON.stringify({ backgroundChecked: !selectedUser.backgroundCheckedBadge }) }); await loadTab("users"); }}>Toggle Background Checked Badge</button>
+                <button className="btn" onClick={() => void runAdminAction(async () => { await api(`/api/admin/users/${selectedUser.id}/membership/grant`, { method: "POST" }); await loadTab("users"); })}>Grant / Extend Membership (30d)</button>
+                <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/users/${selectedUser.id}/membership/revoke`, { method: "POST" }); await loadTab("users"); })}>Revoke Membership</button>
+                <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/users/${selectedUser.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !selectedUser.verifiedBadge }) }); await loadTab("users"); })}>Toggle Top Bunny / Verified Badge</button>
+                <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/users/${selectedUser.id}/background-checked`, { method: "POST", body: JSON.stringify({ backgroundChecked: !selectedUser.backgroundCheckedBadge }) }); await loadTab("users"); })}>Toggle Background Checked Badge</button>
                 {selectedUser.suspended ? (
-                  <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/unsuspend`, { method: "POST" }); await loadTab("users"); }}>Unsuspend Account</button>
+                  <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/users/${selectedUser.id}/unsuspend`, { method: "POST" }); await loadTab("users"); })}>Unsuspend Account</button>
                 ) : (
-                  <button className="btn danger" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/suspend`, { method: "POST", body: JSON.stringify({ reason: "Suspended by owner" }) }); await loadTab("users"); }}>Suspend Account</button>
+                  <button className="btn danger" onClick={() => void runAdminAction(async () => { await api(`/api/admin/users/${selectedUser.id}/suspend`, { method: "POST", body: JSON.stringify({ reason: "Suspended by owner" }) }); await loadTab("users"); })}>Suspend Account</button>
                 )}
-                <button className="btn secondary" onClick={async () => { await api(`/api/admin/users/${selectedUser.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !selectedUser.isAdmin }) }); await loadTab("users"); }}>Toggle Admin Role</button>
+                <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/users/${selectedUser.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !selectedUser.isAdmin }) }); await loadTab("users"); })}>Toggle Admin Role</button>
                 {!selectedUser.isAdmin && selectedUser.id !== user.id && (
                   <button className="btn danger" type="button" onClick={() => { setDeleteConfirmOpen(true); setDeleteConfirmation(""); setUserActionError(""); setUserActionNotice(""); }}>Delete account</button>
                 )}
@@ -493,10 +502,10 @@ export function AdminPage() {
             <button className="btn" type="submit">Filter</button>
           </form>
           {bookings.map((item) => (
-            <button key={item.id} className="card" style={{ width: "100%", textAlign: "left", marginTop: 8 }} onClick={async () => {
+            <button key={item.id} className="card" style={{ width: "100%", textAlign: "left", marginTop: 8 }} onClick={() => void runAdminAction(async () => {
               const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${item.id}`);
               setBooking(data.booking);
-            }}>
+            })}>
               <strong>{item.title}</strong>
               <div className="muted">{item.hirerName} → {item.helperName} · {item.status.replaceAll("_", " ")} · {formatMoney(item.amount, item.currency)} · {paymentStatusLabel(item.paymentStatus)}</div>
             </button>
@@ -557,12 +566,12 @@ export function AdminPage() {
                 </div>
               ))}
               <div className="row">
-                <button className="btn secondary" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/freeze`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Freeze Payment</button>
-                <button className="btn" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/release`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Force-Release Payment to Helper</button>
-                <button className="btn danger" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/refund`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Full Refund</button>
+                <button className="btn secondary" onClick={() => void runAdminAction(async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/freeze`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); })}>Freeze Payment</button>
+                <button className="btn" onClick={() => void runAdminAction(async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/release`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); })}>Force-Release Payment to Helper</button>
+                <button className="btn danger" onClick={() => void runAdminAction(async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/refund`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); })}>Full Refund</button>
                 <input placeholder="Partial refund amount" value={partial} onChange={(e) => setPartial(e.target.value)} />
-                <button className="btn secondary" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/partial-refund`, { method: "POST" , body: JSON.stringify({ refundAmount: Number(partial) }) }); setBooking(data.booking); await loadTab("bookings"); }}>Partial Refund</button>
-                <button className="btn danger" onClick={async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/cancel`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); }}>Cancel Booking</button>
+                <button className="btn secondary" onClick={() => void runAdminAction(async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/partial-refund`, { method: "POST" , body: JSON.stringify({ refundAmount: Number(partial) }) }); setBooking(data.booking); await loadTab("bookings"); })}>Partial Refund</button>
+                <button className="btn danger" onClick={() => void runAdminAction(async () => { const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${booking.id}/cancel`, { method: "POST" }); setBooking(data.booking); await loadTab("bookings"); })}>Cancel Booking</button>
                 <button className="btn danger" type="button" onClick={() => setPendingDelete({
                   title: "Permanently delete this job?",
                   warning: `This permanently deletes ${booking.title} and its offers, messages, reviews, photos, payment, and dispute records.`,
@@ -593,11 +602,11 @@ export function AdminPage() {
               <option value="past_retention">Past Retention</option>
             </select>
             <button className="btn" type="submit">Filter</button>
-            <button className="btn danger" type="button" onClick={async () => {
+            <button className="btn danger" type="button" onClick={() => void runAdminAction(async () => {
               const data = await api<{ purged: number; skippedLegalHold: number; skippedUnexpired: number }>("/api/admin/photos/purge-expired", { method: "POST" });
               setPurgeMessage(`Purged ${data.purged} expired photo${data.purged === 1 ? "" : "s"}. Skipped ${data.skippedLegalHold} on legal hold and ${data.skippedUnexpired} still inside retention.`);
               await loadTab("photos");
-            }}>Purge Expired Photos</button>
+            })}>Purge Expired Photos</button>
           </form>
           {purgeMessage && <p className="notice">{purgeMessage}</p>}
           {photos.length === 0 && <p className="muted">No uploaded photos yet.</p>}
@@ -615,13 +624,13 @@ export function AdminPage() {
                 {photo.legalHold && photo.legalHoldReason && <div className="muted">{photo.legalHoldReason}</div>}
                 <input placeholder="Optional legal hold reason" value={holdReason[photo.id] || ""} onChange={(e) => setHoldReason({ ...holdReason, [photo.id]: e.target.value })} />
                 <div className="row">
-                  <button className="btn" onClick={async () => { await api(`/api/admin/photos/${photo.id}/release`, { method: "POST" }); await loadTab("photos"); }}>Approve & Release</button>
-                  <button className="btn secondary" onClick={async () => { await api(`/api/admin/photos/${photo.id}/freeze`, { method: "POST" }); await loadTab("photos"); }}>Freeze Payment</button>
-                  <button className="btn secondary" onClick={async () => {
+                  <button className="btn" onClick={() => void runAdminAction(async () => { await api(`/api/admin/photos/${photo.id}/release`, { method: "POST" }); await loadTab("photos"); })}>Approve & Release</button>
+                  <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/photos/${photo.id}/freeze`, { method: "POST" }); await loadTab("photos"); })}>Freeze Payment</button>
+                  <button className="btn secondary" onClick={() => void runAdminAction(async () => {
                     await api(`/api/admin/photos/${photo.id}/legal-hold`, { method: "POST", body: JSON.stringify({ legalHold: !photo.legalHold, reason: holdReason[photo.id] || undefined }) });
                     await loadTab("photos");
-                  }}>{photo.legalHold ? "Release Legal Hold" : "Enable Legal Hold"}</button>
-                  <button className="btn danger" disabled={photo.hiddenFromUsers} onClick={async () => { await api(`/api/admin/photos/${photo.id}`, { method: "DELETE" }); await loadTab("photos"); }}>{photo.hiddenFromUsers ? "Hidden from users" : "Hide from users"}</button>
+                  })}>{photo.legalHold ? "Release Legal Hold" : "Enable Legal Hold"}</button>
+                  <button className="btn danger" disabled={photo.hiddenFromUsers} onClick={() => void runAdminAction(async () => { await api(`/api/admin/photos/${photo.id}`, { method: "DELETE" }); await loadTab("photos"); })}>{photo.hiddenFromUsers ? "Hidden from users" : "Hide from users"}</button>
                   <button className="btn danger" type="button" onClick={() => setPendingDelete({
                     title: "Permanently delete this photo?",
                     warning: `This permanently deletes the ${photo.kindLabel.toLowerCase()} uploaded by ${photo.uploadedBy.name} for ${photo.job.title}.`,
@@ -631,11 +640,11 @@ export function AdminPage() {
                       await loadTab("photos");
                     },
                   })}>Permanently delete photo</button>
-                  <button className="btn secondary" onClick={async () => {
+                  <button className="btn secondary" onClick={() => void runAdminAction(async () => {
                     const data = await api<{ booking: BookingDetail }>(`/api/admin/bookings/${photo.jobId}`);
                     setBooking(data.booking);
                     setTab("bookings");
-                  }}>Open booking</button>
+                  })}>Open booking</button>
                 </div>
               </div>
             ))}
@@ -671,10 +680,10 @@ export function AdminPage() {
                 <div className="stack">
                   <input placeholder="Resolution note" value={resolutionNote[dispute.id] || ""} onChange={(e) => setResolutionNote({ ...resolutionNote, [dispute.id]: e.target.value })} />
                   <div className="row">
-                    <button className="btn" onClick={async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "release", resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); }}>Release to Helper</button>
+                    <button className="btn" onClick={() => void runAdminAction(async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "release", resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); })}>Release to Helper</button>
                     <input placeholder="Partial refund amount" value={disputePartial[dispute.id] || ""} onChange={(e) => setDisputePartial({ ...disputePartial, [dispute.id]: e.target.value })} />
-                    <button className="btn secondary" onClick={async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "partial_refund", refundAmount: Number(disputePartial[dispute.id]), resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); }}>Partial Refund</button>
-                    <button className="btn danger" onClick={async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "full_refund", resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); }}>Full Refund to Hirer</button>
+                    <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "partial_refund", refundAmount: Number(disputePartial[dispute.id]), resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); })}>Partial Refund</button>
+                    <button className="btn danger" onClick={() => void runAdminAction(async () => { await api(`/api/admin/disputes/${dispute.id}/resolve`, { method: "POST", body: JSON.stringify({ action: "full_refund", resolutionNote: resolutionNote[dispute.id] }) }); await loadTab("disputes"); })}>Full Refund to Hirer</button>
                   </div>
                 </div>
               ) : (
@@ -788,7 +797,7 @@ export function AdminPage() {
       {tab === "settings" && !ownerPayouts && <div className="card"><p className="muted">Loading live settings…</p></div>}
       {tab === "settings" && ownerPayouts && (
         <div className="stack">
-          <form className="card" onSubmit={async (e) => {
+          <form className="card" onSubmit={(e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
             const next = {
@@ -798,9 +807,11 @@ export function AdminPage() {
               announcementBanner: String(form.get("announcementBanner") || ""),
               photoRetentionDays: Number(form.get("photoRetentionDays")),
             };
-            await api("/api/admin/settings", { method: "PUT", body: JSON.stringify(next) });
-            window.dispatchEvent(new Event("bunny-meta"));
-            await loadTab("settings");
+            void runAdminAction(async () => {
+              await api("/api/admin/settings", { method: "PUT", body: JSON.stringify(next) });
+              window.dispatchEvent(new Event("bunny-meta"));
+              await loadTab("settings");
+            });
           }}>
             <h2>Live Platform Settings</h2>
             <label className="field">Membership Price (USD cents)<input name="membershipPriceCents" type="number" min={1} value={settings.membershipPriceCents} onChange={(e) => setSettings({ ...settings, membershipPriceCents: Number(e.target.value) })} /></label>
@@ -813,11 +824,13 @@ export function AdminPage() {
           </form>
           <div className="card">
             <h2>Job Categories Manager</h2>
-            <form className="filters" onSubmit={async (e) => {
+            <form className="filters" onSubmit={(e) => {
               e.preventDefault();
-              await api("/api/admin/categories", { method: "POST", body: JSON.stringify(newCategory) });
-              setNewCategory({ name: "", group: "Home & Repairs", icon: "⭐", description: "" });
-              await loadTab("settings");
+              void runAdminAction(async () => {
+                await api("/api/admin/categories", { method: "POST", body: JSON.stringify(newCategory) });
+                setNewCategory({ name: "", group: "Home & Repairs", icon: "⭐", description: "" });
+                await loadTab("settings");
+              });
             }}>
               <input required placeholder="Category name" value={newCategory.name} onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })} />
               <input placeholder="Group" value={newCategory.group} onChange={(e) => setNewCategory({ ...newCategory, group: e.target.value })} />
@@ -828,7 +841,7 @@ export function AdminPage() {
             {categories.map((category) => (
               <div key={category.id} className="spread" style={{ marginTop: 8 }}>
                 <span>{category.icon} {category.name} · {category.group} · {category.active ? "Active" : "Hidden"}</span>
-                <button className="btn secondary" onClick={async () => { await api(`/api/admin/categories/${category.id}`, { method: "PATCH", body: JSON.stringify({ active: !category.active }) }); await loadTab("settings"); }}>
+                <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/categories/${category.id}`, { method: "PATCH", body: JSON.stringify({ active: !category.active }) }); await loadTab("settings"); })}>
                   {category.active ? "Hide" : "Show"}
                 </button>
                 <button className="btn danger" type="button" onClick={() => setPendingDelete({
@@ -871,16 +884,16 @@ export function AdminPage() {
                 </label>
                 <p className="muted">{ownerPayouts.vault.holdLocked ? "Hold stays on until a primary bank account is connected." : ownerPayouts.vault.holdPayoutsInVault ? "Membership revenue stays in the vault until you withdraw it." : "New membership payments withdraw automatically to the primary bank."}</p>
                 <div className="row">
-                  <button className="btn" disabled={ownerPayouts.vault.heldInVault <= 0 || !ownerPayouts.vault.hasPrimaryBank} onClick={async () => {
+                  <button className="btn" disabled={ownerPayouts.vault.heldInVault <= 0 || !ownerPayouts.vault.hasPrimaryBank} onClick={() => void runAdminAction(async () => {
                     try {
                       await api("/api/admin/vault/withdraw", { method: "POST", body: JSON.stringify({}) });
                       await loadTab("settings");
                     } catch (err) {
                       setError(err instanceof Error ? err.message : "Could not withdraw the holding balance");
                     }
-                  }}>Withdraw Full Holding Balance</button>
+                  })}>Withdraw Full Holding Balance</button>
                   <input placeholder="Custom amount" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} />
-                  <button className="btn secondary" disabled={ownerPayouts.vault.heldInVault <= 0 || !ownerPayouts.vault.hasPrimaryBank || !(Number(withdrawAmount) > 0)} onClick={async () => {
+                  <button className="btn secondary" disabled={ownerPayouts.vault.heldInVault <= 0 || !ownerPayouts.vault.hasPrimaryBank || !(Number(withdrawAmount) > 0)} onClick={() => void runAdminAction(async () => {
                     try {
                       await api("/api/admin/vault/withdraw", { method: "POST", body: JSON.stringify({ amount: Number(withdrawAmount) }) });
                       setWithdrawAmount("");
@@ -888,7 +901,7 @@ export function AdminPage() {
                     } catch (err) {
                       setError(err instanceof Error ? err.message : "Could not withdraw the custom amount");
                     }
-                  }}>Withdraw Custom Amount</button>
+                  })}>Withdraw Custom Amount</button>
                 </div>
                 <h3>Holding Vault Ledger</h3>
                 {ownerPayouts.vault.ledger.length === 0 && <p className="muted">No vault activity yet.</p>}
@@ -910,14 +923,14 @@ export function AdminPage() {
                   <div className="stat-card"><span className="muted">Paid out</span><strong>{formatMoney(ownerPayouts.payouts.totalPaidOut, "USD", "en-US")}</strong></div>
                   <div className="stat-card"><span className="muted">Available balance</span><strong>{formatMoney(ownerPayouts.payouts.availableBalance, "USD", "en-US")}</strong></div>
                 </div>
-                <button className="btn" disabled={ownerPayouts.payouts.availableBalance <= 0 || !ownerPayouts.banks.some((bank) => bank.isPrimary)} onClick={async () => {
+                <button className="btn" disabled={ownerPayouts.payouts.availableBalance <= 0 || !ownerPayouts.banks.some((bank) => bank.isPrimary)} onClick={() => void runAdminAction(async () => {
                   try {
                     await api("/api/admin/vault/withdraw", { method: "POST", body: JSON.stringify({}) });
                     await loadTab("settings");
                   } catch (err) {
                     setError(err instanceof Error ? err.message : "Could not transfer membership revenue");
                   }
-                }}>Transfer to Primary Bank</button>
+                })}>Transfer to Primary Bank</button>
                 {ownerPayouts.banks.length === 0 && <p className="muted">No owner bank accounts linked yet.</p>}
                 {ownerPayouts.banks.map((bank) => (
                   <div key={bank.id} className="spread" style={{ marginTop: 10 }}>
@@ -926,7 +939,7 @@ export function AdminPage() {
                       {bank.isPrimary ? <span className="badge"> Primary</span> : null}
                     </span>
                     <div className="row">
-                      {!bank.isPrimary && <button className="btn secondary" onClick={async () => { await api(`/api/admin/owner-banks/${bank.id}/primary`, { method: "POST" }); await loadTab("settings"); }}>Set as Primary</button>}
+                      {!bank.isPrimary && <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api(`/api/admin/owner-banks/${bank.id}/primary`, { method: "POST" }); await loadTab("settings"); })}>Set as Primary</button>}
                       <button className="btn danger" type="button" onClick={() => setPendingDelete({
                         title: "Permanently delete this owner bank?",
                         warning: `This permanently removes ${bank.bankName} •••• ${bank.last4}.`,
@@ -941,11 +954,11 @@ export function AdminPage() {
                 ))}
                 {ownerPayouts.stripeEnabled && (
                   <div className="row" style={{ marginTop: 12 }}>
-                    <button className="btn secondary" onClick={async () => {
+                    <button className="btn secondary" onClick={() => void runAdminAction(async () => {
                       const data = await api<{ url: string }>("/api/admin/owner-banks/stripe", { method: "POST" });
                       window.open(data.url, "_blank", "noopener,noreferrer");
-                    }}>Open Stripe payout bank setup</button>
-                    <button className="btn secondary" onClick={async () => { await api("/api/admin/owner-banks/stripe/refresh", { method: "POST" }); await loadTab("settings"); }}>Refresh Stripe banks</button>
+                    })}>Open Stripe payout bank setup</button>
+                    <button className="btn secondary" onClick={() => void runAdminAction(async () => { await api("/api/admin/owner-banks/stripe/refresh", { method: "POST" }); await loadTab("settings"); })}>Refresh Stripe banks</button>
                   </div>
                 )}
                 {ownerPayouts.demoEnabled && (

@@ -1650,24 +1650,21 @@ describe("Bunny API", () => {
 
   it("deletes a clean account and blocks unsafe or unconfirmed deletions", async () => {
     const clean = await signup("delete-clean@example.com", "Delete Clean");
-    const wrongPassword = await request(app)
-      .post("/api/auth/delete-account")
-      .set("Authorization", `Bearer ${clean.token}`)
-      .send({ password: "wrong-password", confirmation: "DELETE" });
-    expect([400, 401]).toContain(wrongPassword.status);
-
     const missingConfirm = await request(app)
-      .post("/api/auth/delete-account")
+      .delete("/api/auth/account")
       .set("Authorization", `Bearer ${clean.token}`)
-      .send({ password: "password123" });
+      .send({ confirmed: false });
     expect(missingConfirm.status).toBe(400);
+
+    const unauthenticated = await request(app).delete("/api/auth/account").send({ confirmed: true });
+    expect(unauthenticated.status).toBe(401);
 
     const admin = await signup("delete-admin@example.com", "Delete Admin");
     await prisma.user.update({ where: { id: admin.user.id }, data: { isAdmin: true } });
     const adminDelete = await request(app)
-      .post("/api/auth/delete-account")
+      .delete("/api/auth/account")
       .set("Authorization", `Bearer ${admin.token}`)
-      .send({ password: "password123", confirmation: "DELETE" });
+      .send({ confirmed: true });
     expect(adminDelete.status).toBe(409);
 
     const hirer = await signup("delete-hirer@example.com", "Delete Hirer");
@@ -1703,9 +1700,9 @@ describe("Bunny API", () => {
     expect(booking.status).toBe(201);
 
     const activeJobDelete = await request(app)
-      .post("/api/auth/delete-account")
+      .delete("/api/auth/account")
       .set("Authorization", `Bearer ${hirer.token}`)
-      .send({ password: "password123", confirmation: "DELETE" });
+      .send({ confirmed: true });
     expect(activeJobDelete.status).toBe(409);
 
     await prisma.job.update({ where: { id: booking.body.job.id }, data: { status: "disputed" } });
@@ -1719,17 +1716,24 @@ describe("Bunny API", () => {
       },
     });
     const disputeDelete = await request(app)
-      .post("/api/auth/delete-account")
+      .delete("/api/auth/account")
       .set("Authorization", `Bearer ${helper.token}`)
-      .send({ password: "password123", confirmation: "DELETE" });
+      .send({ confirmed: true });
     expect(disputeDelete.status).toBe(409);
 
     const deleted = await request(app)
-      .post("/api/auth/delete-account")
+      .delete("/api/auth/account")
       .set("Authorization", `Bearer ${clean.token}`)
-      .send({ password: "password123", confirmation: "DELETE" });
+      .send({ confirmed: true });
     expect(deleted.status).toBe(200);
     expect(deleted.body.ok).toBe(true);
+
+    const legacy = await signup("delete-legacy@example.com", "Delete Legacy");
+    const legacyDeleted = await request(app)
+      .post("/api/auth/delete-account")
+      .set("Authorization", `Bearer ${legacy.token}`)
+      .send({ confirmation: "DELETE" });
+    expect(legacyDeleted.status).toBe(200);
 
     const staleSession = await request(app)
       .get("/api/auth/me")

@@ -20,7 +20,7 @@ export function Layout() {
   const [banner, setBanner] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const accountDeleted = params.get("accountDeleted") === "1";
-  const { count: alertCount, items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
+  const { count: alertCount, items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const jobAlertCount = alerts.filter((item) => item.type === "offer").length;
   const datingRoute = isDatingPath(location.pathname);
 
@@ -107,6 +107,7 @@ export function Layout() {
               membershipActive={user.membershipActive}
               onDismiss={(id) => void dismiss(id)}
               onDismissAll={() => void dismissAll()}
+              error={alertError}
             />
           ) : null}
           <button className="menu-toggle" type="button" aria-label="Open menu" onClick={() => setMenuOpen((value) => !value)}>

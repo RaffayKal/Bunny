@@ -9,7 +9,7 @@ import { DatingPhotoCarousel } from "../components/DatingPhotoCarousel";
 
 export function DatingChatPage() {
   const { userId } = useParams();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [chat, setChat] = useState<DatingChatDto | null>(null);
   const [body, setBody] = useState("");
@@ -23,12 +23,13 @@ export function DatingChatPage() {
   }
 
   useEffect(() => {
+    if (loading) return;
     if (!user) {
       navigate("/login");
       return;
     }
-    void load().catch((err) => setError(err.message));
-  }, [user?.id, userId]);
+    void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load this private chat"));
+  }, [loading, user?.id, userId]);
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -54,6 +55,7 @@ export function DatingChatPage() {
     }
   }
 
+  if (loading) return <p>Loading private chat…</p>;
   if (error && !chat) return <div className="error">{error}</div>;
   if (!chat) return <p>Loading private chat…</p>;
 

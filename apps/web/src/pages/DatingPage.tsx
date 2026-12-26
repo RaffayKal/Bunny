@@ -135,18 +135,22 @@ export function DatingPage() {
       return;
     }
     setError("");
-    const data = await api<{ profile: DatingProfileDto }>("/api/dating/me", {
-      method: "PUT",
-      body: JSON.stringify({
-        ...form,
-        age: Number(form.age),
-        interests: form.interests.split(",").map((item) => item.trim()).filter(Boolean),
-      }),
-    });
-    setMine(data.profile);
-    setNotice("Dating profile saved. You can upload up to 6 photos.");
-    setEditing(false);
-    await load();
+    try {
+      const data = await api<{ profile: DatingProfileDto }>("/api/dating/me", {
+        method: "PUT",
+        body: JSON.stringify({
+          ...form,
+          age: Number(form.age),
+          interests: form.interests.split(",").map((item) => item.trim()).filter(Boolean),
+        }),
+      });
+      setMine(data.profile);
+      setNotice("Dating profile saved. You can upload up to 6 photos.");
+      setEditing(false);
+      await load();
+    } catch (err) {
+      showError(err instanceof Error ? err.message : "Could not save Dating profile");
+    }
   }
 
   function showError(message: string) {
@@ -244,15 +248,20 @@ export function DatingPage() {
       navigate("/login");
       return;
     }
-    await api(`/api/dating/${userId}/report`, {
-      method: "POST",
-      body: JSON.stringify({ reason: "safety", details: "Reported and blocked from Dating.", block: true }),
-    });
-    setNotice("Reported and blocked.");
-    setProfiles((items) => items.filter((item) => item.userId !== userId));
-    setLikes((items) => items.filter((item) => item.userId !== userId));
-    setMatches((items) => items.filter((item) => item.userId !== userId));
-    setExpanded(false);
+    setError("");
+    try {
+      await api(`/api/dating/${userId}/report`, {
+        method: "POST",
+        body: JSON.stringify({ reason: "safety", details: "Reported and blocked from Dating.", block: true }),
+      });
+      setNotice("Reported and blocked.");
+      setProfiles((items) => items.filter((item) => item.userId !== userId));
+      setLikes((items) => items.filter((item) => item.userId !== userId));
+      setMatches((items) => items.filter((item) => item.userId !== userId));
+      setExpanded(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not report that profile");
+    }
   }
 
   function openChat(userId: string) {
@@ -369,10 +378,28 @@ export function DatingPage() {
                   <div key={photo.id} className="card">
                     <img src={photo.url} alt="Dating profile" />
                     <div className="row">
-                      <button className="btn secondary" type="button" onClick={() => void api(`/api/dating/me/photos/${photo.id}`, { method: "PATCH", body: JSON.stringify({ isPrimary: true }) }).then(() => load())}>
+                      <button
+                        className="btn secondary"
+                        type="button"
+                        onClick={() => {
+                          setError("");
+                          void api(`/api/dating/me/photos/${photo.id}`, { method: "PATCH", body: JSON.stringify({ isPrimary: true }) })
+                            .then(() => load())
+                            .catch((err) => setError(err instanceof Error ? err.message : "Could not update the primary photo"));
+                        }}
+                      >
                         {photo.isPrimary ? "Primary photo" : "Make primary"}
                       </button>
-                      <button className="btn danger" type="button" onClick={() => void api(`/api/dating/me/photos/${photo.id}`, { method: "DELETE" }).then(() => load())}>
+                      <button
+                        className="btn danger"
+                        type="button"
+                        onClick={() => {
+                          setError("");
+                          void api(`/api/dating/me/photos/${photo.id}`, { method: "DELETE" })
+                            .then(() => load())
+                            .catch((err) => setError(err instanceof Error ? err.message : "Could not remove that photo"));
+                        }}
+                      >
                         Remove
                       </button>
                     </div>

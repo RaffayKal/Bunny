@@ -163,7 +163,21 @@ membershipRouter.post(
     const current = (req as AuthedRequest).user;
     const stripe = getStripe();
     if (stripe && current.stripeSubscriptionId) {
-      await stripe.subscriptions.cancel(current.stripeSubscriptionId);
+      try {
+        await stripe.subscriptions.cancel(current.stripeSubscriptionId);
+      } catch (error) {
+        const code = typeof error === "object" && error && "code" in error ? String((error as { code?: string }).code) : "";
+        const message = error instanceof Error ? error.message : "";
+        if (
+          code !== "resource_missing" &&
+          !/no such subscription/i.test(message) &&
+          !/already canceled/i.test(message) &&
+          !/already cancelled/i.test(message)
+        ) {
+          console.error("Stripe membership cancel failed", error);
+          throw new HttpError(400, "Could not cancel membership right now. Try again in a moment.");
+        }
+      }
     }
     const user = await prisma.user.update({
       where: { id: current.id },
@@ -186,57 +200,63 @@ membershipRouter.post(
       throw new HttpError(400, "Stripe Checkout is not configured");
     }
     const user = (req as AuthedRequest).user;
-    let customerId = user.stripeCustomerId;
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: user.email,
-        name: user.name,
-        address: user.country ? { country: user.country } : undefined,
-        metadata: { userId: user.id, country: user.country },
-      });
-      customerId = customer.id;
-      await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId: customerId } });
-    }
-    const membershipPriceCents = await getMembershipPriceCents();
-    const catalogPriceId = env.stripePriceId;
-    const useCatalogPrice = Boolean(catalogPriceId) && membershipPriceCents === 99;
-    const returnTo = typeof req.body?.returnTo === "string" && req.body.returnTo.startsWith("/") ? req.body.returnTo : "";
-    const successReturn = returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : "";
-    const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
-      customer: customerId,
-      billing_address_collection: "required",
-      automatic_tax: { enabled: true },
-      customer_update: { address: "auto", name: "auto" },
-      line_items: [
-        useCatalogPrice
-          ? { quantity: 1, price: catalogPriceId }
-          : {
-              quantity: 1,
-              price_data: {
-                currency: "usd",
-                unit_amount: membershipPriceCents,
-                tax_behavior: "exclusive",
-                recurring: { interval: "month" },
-                product_data: {
-                  name: "Bunny membership",
-                  description: `${formatMembershipPrice(membershipPriceCents).replace("/month", " USD/month")} + applicable taxes and any legally required fees. Cards, bank accounts, Apple Pay, Google Pay, and Cash App Pay via Stripe.`,
+    try {
+      let customerId = user.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: user.email,
+          name: user.name,
+          address: user.country ? { country: user.country } : undefined,
+          metadata: { userId: user.id, country: user.country },
+        });
+        customerId = customer.id;
+        await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId: customerId } });
+      }
+      const membershipPriceCents = await getMembershipPriceCents();
+      const catalogPriceId = env.stripePriceId;
+      const useCatalogPrice = Boolean(catalogPriceId) && membershipPriceCents === 99;
+      const returnTo = typeof req.body?.returnTo === "string" && req.body.returnTo.startsWith("/") ? req.body.returnTo : "";
+      const successReturn = returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : "";
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        customer: customerId,
+        billing_address_collection: "required",
+        automatic_tax: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+        line_items: [
+          useCatalogPrice
+            ? { quantity: 1, price: catalogPriceId }
+            : {
+                quantity: 1,
+                price_data: {
+                  currency: "usd",
+                  unit_amount: membershipPriceCents,
+                  tax_behavior: "exclusive",
+                  recurring: { interval: "month" },
+                  product_data: {
+                    name: "Bunny membership",
+                    description: `${formatMembershipPrice(membershipPriceCents).replace("/month", " USD/month")} + applicable taxes and any legally required fees. Cards, bank accounts, Apple Pay, Google Pay, and Cash App Pay via Stripe.`,
+                  },
                 },
               },
-            },
-      ],
-      success_url: `${env.appUrl}/membership?stripe=success&session_id={CHECKOUT_SESSION_ID}${successReturn}`,
-      cancel_url: `${env.appUrl}/membership?stripe=cancel${successReturn}`,
-      metadata: { userId: user.id, currency: "USD" },
-      subscription_data: { metadata: { userId: user.id, currency: "USD" } },
-    });
-    res.json({
-      url: session.url,
-      sessionId: session.id,
-      currency: "USD",
-      unitAmount: membershipPriceCents,
-      priceAmount: await getMembershipPriceMajor(),
-    });
+        ],
+        success_url: `${env.appUrl}/membership?stripe=success&session_id={CHECKOUT_SESSION_ID}${successReturn}`,
+        cancel_url: `${env.appUrl}/membership?stripe=cancel${successReturn}`,
+        metadata: { userId: user.id, currency: "USD" },
+        subscription_data: { metadata: { userId: user.id, currency: "USD" } },
+      });
+      res.json({
+        url: session.url,
+        sessionId: session.id,
+        currency: "USD",
+        unitAmount: membershipPriceCents,
+        priceAmount: await getMembershipPriceMajor(),
+      });
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      console.error("Stripe membership checkout failed", error);
+      throw new HttpError(400, "Could not start Stripe Checkout right now. Try again in a moment.");
+    }
   }),
 );
 
@@ -249,34 +269,40 @@ membershipRouter.get(
     const sessionId = typeof req.query.session_id === "string" ? req.query.session_id : "";
     if (!sessionId) throw new HttpError(400, "session_id is required");
     const user = (req as AuthedRequest).user;
-    const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
-    const sessionUserId = session.metadata?.userId;
-    const sessionCustomer = typeof session.customer === "string" ? session.customer : session.customer?.id;
-    if (sessionUserId && sessionUserId !== user.id) throw new HttpError(403, "This checkout session belongs to another account");
-    if (!sessionUserId && sessionCustomer && user.stripeCustomerId && sessionCustomer !== user.stripeCustomerId) {
-      throw new HttpError(403, "This checkout session belongs to another account");
-    }
-    if (!checkoutSessionIsPaid(session)) throw new HttpError(400, "This checkout session is not paid yet");
+    try {
+      const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
+      const sessionUserId = session.metadata?.userId;
+      const sessionCustomer = typeof session.customer === "string" ? session.customer : session.customer?.id;
+      if (sessionUserId && sessionUserId !== user.id) throw new HttpError(403, "This checkout session belongs to another account");
+      if (!sessionUserId && sessionCustomer && user.stripeCustomerId && sessionCustomer !== user.stripeCustomerId) {
+        throw new HttpError(403, "This checkout session belongs to another account");
+      }
+      if (!checkoutSessionIsPaid(session)) throw new HttpError(400, "This checkout session is not paid yet");
 
-    const subscription =
-      typeof session.subscription === "object" && session.subscription
-        ? session.subscription
-        : typeof session.subscription === "string"
-          ? await stripe.subscriptions.retrieve(session.subscription)
-          : null;
-    const activated = await activatePaidMembership({
-      userId: user.id,
-      source: "stripe",
-      expiresAt: periodEndFromSubscription(subscription),
-      stripeCustomerId: sessionCustomer,
-      stripeSubscriptionId: typeof session.subscription === "string" ? session.subscription : subscription?.id,
-      methodLabel: "Stripe Checkout",
-      stripeSessionId: session.id,
-    });
-    res.json({
-      user: await toSessionUser(activated.user),
-      receipt: activated.payment ? serializeMembershipReceipt(activated.payment) : null,
-      membership: await membershipPayload(activated.user),
-    });
+      const subscription =
+        typeof session.subscription === "object" && session.subscription
+          ? session.subscription
+          : typeof session.subscription === "string"
+            ? await stripe.subscriptions.retrieve(session.subscription)
+            : null;
+      const activated = await activatePaidMembership({
+        userId: user.id,
+        source: "stripe",
+        expiresAt: periodEndFromSubscription(subscription),
+        stripeCustomerId: sessionCustomer,
+        stripeSubscriptionId: typeof session.subscription === "string" ? session.subscription : subscription?.id,
+        methodLabel: "Stripe Checkout",
+        stripeSessionId: session.id,
+      });
+      res.json({
+        user: await toSessionUser(activated.user),
+        receipt: activated.payment ? serializeMembershipReceipt(activated.payment) : null,
+        membership: await membershipPayload(activated.user),
+      });
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      console.error("Stripe membership verify failed", error);
+      throw new HttpError(400, "Could not verify Stripe payment right now. Try again in a moment.");
+    }
   }),
 );

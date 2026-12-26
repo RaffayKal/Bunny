@@ -15,6 +15,7 @@ export function LoginPage() {
   const returnTo = params.get("returnTo") || readReturnTo();
   const showDemoAccounts = import.meta.env.DEV;
   const oauthError = params.get("oauthError") || params.get("error") || "";
+  const accountDeleted = params.get("deleted") === "1";
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -30,6 +31,7 @@ export function LoginPage() {
   return (
     <form className="card" onSubmit={onSubmit} style={{ maxWidth: 460 }}>
       <h1>Sign in</h1>
+      {accountDeleted ? <div className="notice">Your Bunny account was deleted.</div> : null}
       {showDemoAccounts ? <p className="muted">Demo accounts use password123. Try maya@bunny.app, emma@bunny.app, naledi@bunny.app, or admin@bunny.app.</p> : null}
       {(error || oauthError) && <div className="error">{error || oauthError}</div>}
       <OAuthButtons mode="signin" agreedToTerms redirectTo={returnTo || "/"} onError={setError} />

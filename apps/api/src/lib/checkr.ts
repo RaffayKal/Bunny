@@ -1,4 +1,4 @@
-import { checkrApiKey, checkrEnabled, checkrPackage, env, isProduction } from "../env.js";
+import { backgroundCheckSimulationEnabled, checkrApiKey, checkrEnabled, checkrPackage, env, isProduction } from "../env.js";
 import { prisma } from "../db.js";
 import { HttpError } from "./http.js";
 
@@ -39,6 +39,9 @@ export async function startBackgroundCheck(user: {
   checkrCandidateId: string | null;
 }) {
   if (!checkrEnabled()) {
+    if (!backgroundCheckSimulationEnabled()) {
+      throw new HttpError(400, "Background checks are not enabled yet.");
+    }
     return prisma.user.update({
       where: { id: user.id },
       data: {

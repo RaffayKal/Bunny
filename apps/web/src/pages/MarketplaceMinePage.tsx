@@ -15,6 +15,7 @@ export function MarketplaceMinePage() {
   const { user } = useAuth();
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     const data = await api<{ listings: MarketplaceListingDto[] }>("/api/marketplace/mine");
@@ -23,7 +24,10 @@ export function MarketplaceMinePage() {
 
   useEffect(() => {
     if (!user) return;
-    void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load listings"));
+    setLoading(true);
+    void load()
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load listings"))
+      .finally(() => setLoading(false));
   }, [user?.id]);
 
   if (!user) {
@@ -54,6 +58,7 @@ export function MarketplaceMinePage() {
         <Link className="btn" to="/marketplace/sell">Sell an Item</Link>
       </div>
       {error ? <div className="error">{error}</div> : null}
+      {loading ? <p>Loading listings…</p> : null}
       {listings.map((listing) => (
         <article key={listing.id} className="card stack">
           <div className="spread">
@@ -68,7 +73,12 @@ export function MarketplaceMinePage() {
               <button
                 className="btn danger"
                 type="button"
-                onClick={() => void api(`/api/marketplace/listings/${listing.id}`, { method: "DELETE" }).then(() => load())}
+                onClick={() => {
+                  setError("");
+                  void api(`/api/marketplace/listings/${listing.id}`, { method: "DELETE" })
+                    .then(() => load())
+                    .catch((err) => setError(err instanceof Error ? err.message : "Could not delete listing"));
+                }}
               >
                 Delete
               </button>
@@ -82,7 +92,12 @@ export function MarketplaceMinePage() {
                   <button
                     type="button"
                     className="btn secondary"
-                    onClick={() => void api(`/api/marketplace/listings/${listing.id}/photos/${photo.id}/cover`, { method: "POST" }).then(() => load())}
+                    onClick={() => {
+                      setError("");
+                      void api(`/api/marketplace/listings/${listing.id}/photos/${photo.id}/cover`, { method: "POST" })
+                        .then(() => load())
+                        .catch((err) => setError(err instanceof Error ? err.message : "Could not set the cover photo"));
+                    }}
                   >
                     Cover
                   </button>
@@ -112,21 +127,24 @@ export function MarketplaceMinePage() {
               accept="image/*"
               hidden
               onChange={(event) => {
-                void filesToDataUrls(event.target.files).then(async (photos) => {
-                  for (const photo of photos) {
-                    await api(`/api/marketplace/listings/${listing.id}/photos`, {
-                      method: "POST",
-                      body: JSON.stringify({ photo }),
-                    });
-                  }
-                  await load();
-                });
+                setError("");
+                void filesToDataUrls(event.target.files)
+                  .then(async (photos) => {
+                    for (const photo of photos) {
+                      await api(`/api/marketplace/listings/${listing.id}/photos`, {
+                        method: "POST",
+                        body: JSON.stringify({ photo }),
+                      });
+                    }
+                    await load();
+                  })
+                  .catch((err) => setError(err instanceof Error ? err.message : "Could not add that photo"));
               }}
             />
           </label>
         </article>
       ))}
-      {listings.length === 0 ? <p className="muted">You have not listed anything yet.</p> : null}
+      {!loading && listings.length === 0 ? <p className="muted">You have not listed anything yet.</p> : null}
     </div>
   );
 }

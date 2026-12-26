@@ -8,12 +8,19 @@ import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/Availab
 
 export function MyJobsPage() {
   const { user } = useAuth();
-  const { items: alerts, dismiss, dismissAll } = useAvailabilityAlerts();
+  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!user) return;
-    api<{ jobs: JobSummary[] }>("/api/jobs/mine").then((data) => setJobs(data.jobs));
+    setLoading(true);
+    setError("");
+    api<{ jobs: JobSummary[] }>("/api/jobs/mine")
+      .then((data) => setJobs(data.jobs))
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load your bookings"))
+      .finally(() => setLoading(false));
   }, [user?.id]);
 
   if (!user) {
@@ -28,11 +35,14 @@ export function MyJobsPage() {
   return (
     <div>
       <h1>My bookings</h1>
+      {error ? <div className="error">{error}</div> : null}
+      {loading ? <p>Loading bookings…</p> : null}
       <AvailabilityAlerts
         items={alerts.filter((item) => item.type !== "dating_interest" && item.type !== "dating_match")}
         membershipActive={user.membershipActive}
         onDismiss={(id) => void dismiss(id)}
         onDismissAll={() => void dismissAll()}
+        error={alertError}
       />
       <div className="grid jobs">
         {jobs.map((job) => (

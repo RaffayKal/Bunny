@@ -195,6 +195,12 @@ export function checkrEnabled() {
   return Boolean(checkrApiKey());
 }
 
+export function backgroundCheckSimulationEnabled() {
+  if (checkrEnabled()) return false;
+  if (!isProduction()) return true;
+  return process.env.DEMO_MEMBERSHIP === "true";
+}
+
 export function checkrPackage() {
   return process.env.CHECKR_PACKAGE || env.checkrPackage || "tasker_pro";
 }

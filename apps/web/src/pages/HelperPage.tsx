@@ -52,6 +52,8 @@ export function HelperPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [favorited, setFavorited] = useState(false);
+  const [loadingHelper, setLoadingHelper] = useState(true);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
   const draftKey = `bunny_booking_draft_${id || "helper"}`;
   const returnTo = `${location.pathname}${location.search}`;
   const [form, setForm] = useState<BookingDraft>(() => {
@@ -83,38 +85,48 @@ export function HelperPage() {
   }, [draftKey, form]);
 
   useEffect(() => {
-    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => {
-      setCatalog(data.categories);
-      const slug = params.get("category") || "";
-      setCategory(slug ? data.categories.find((item) => item.slug === slug || item.name === slug) : undefined);
-    });
+    void api<{ categories: CategorySummary[] }>("/api/meta")
+      .then((data) => {
+        setCatalog(data.categories);
+        const slug = params.get("category") || "";
+        setCategory(slug ? data.categories.find((item) => item.slug === slug || item.name === slug) : undefined);
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load categories"));
   }, [params]);
 
   useEffect(() => {
     if (!id) return;
-    api<{ helper: HelperListing; reviews: ReviewDto[] }>(`/api/helpers/${id}`).then((data) => {
-      setHelper(data.helper);
-      setReviews(data.reviews);
-      const service =
-        data.helper.services.find((item) => item.id === serviceId) ||
-        data.helper.services.find((item) => item.category === category?.name) ||
-        data.helper.matchedService;
-      if (service) {
-        setForm((current) => ({
-          ...current,
-          city: current.city || data.helper.city,
-          postalCode: current.postalCode || data.helper.postalCode,
-          country: current.country || data.helper.country,
-          agreedAmount: current.customOffer
-            ? current.agreedAmount
-            : String(
-                service.rateType === "hourly" && Number(current.hours) > 0
-                  ? service.rateAmount * Number(current.hours)
-                  : service.rateAmount,
-              ),
-        }));
-      }
-    });
+    setLoadingHelper(true);
+    setError("");
+    api<{ helper: HelperListing; reviews: ReviewDto[] }>(`/api/helpers/${id}`)
+      .then((data) => {
+        setHelper(data.helper);
+        setReviews(data.reviews);
+        const service =
+          data.helper.services.find((item) => item.id === serviceId) ||
+          data.helper.services.find((item) => item.category === category?.name) ||
+          data.helper.matchedService;
+        if (service) {
+          setForm((current) => ({
+            ...current,
+            city: current.city || data.helper.city,
+            postalCode: current.postalCode || data.helper.postalCode,
+            country: current.country || data.helper.country,
+            agreedAmount: current.customOffer
+              ? current.agreedAmount
+              : String(
+                  service.rateType === "hourly" && Number(current.hours) > 0
+                    ? service.rateAmount * Number(current.hours)
+                    : service.rateAmount,
+                ),
+          }));
+        }
+      })
+      .catch((err) => {
+        setHelper(null);
+        setError(err instanceof Error ? err.message : "Could not load this helper");
+      })
+      .finally(() => setLoadingHelper(false));
   }, [id, category?.name, serviceId]);
 
   useEffect(() => {
@@ -155,7 +167,8 @@ export function HelperPage() {
     );
   }
 
-  if (!helper) return <p>Loading helper…</p>;
+  if (loadingHelper && !helper) return <p>Loading helper…</p>;
+  if (!helper) return <div className="error">{error || "Could not load this helper"}</div>;
 
   function goAuth(path: string) {
     saveDraft(draftKey, form);
@@ -219,13 +232,22 @@ export function HelperPage() {
           <button
             className="btn secondary"
             type="button"
+            disabled={favoriteBusy}
             onClick={async () => {
-              if (favorited) await api(`/api/favorites/${helper.id}`, { method: "DELETE" });
-              else await api(`/api/favorites/${helper.id}`, { method: "POST" });
-              setFavorited(!favorited);
+              setError("");
+              setFavoriteBusy(true);
+              try {
+                if (favorited) await api(`/api/favorites/${helper.id}`, { method: "DELETE" });
+                else await api(`/api/favorites/${helper.id}`, { method: "POST" });
+                setFavorited(!favorited);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not update favorite");
+              } finally {
+                setFavoriteBusy(false);
+              }
             }}
           >
-            {favorited ? "Remove favorite" : "Favorite helper"}
+            {favoriteBusy ? "Saving…" : favorited ? "Remove favorite" : "Favorite helper"}
           </button>
         )}
         <div className="row">

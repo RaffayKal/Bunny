@@ -194,4 +194,47 @@ describe("Bunny identity verification", () => {
       process.env.STRIPE_SECRET_KEY = previousKey || "";
     }
   });
+
+  it("does not auto-grant a background check badge in production when Checkr is off", async () => {
+    const helper = await signup("bg-prod-helper@example.com", "Background Helper");
+    await prisma.user.update({
+      where: { id: helper.user.id },
+      data: { offerServices: true },
+    });
+
+    const previousEnv = process.env.NODE_ENV;
+    const previousDemo = process.env.DEMO_MEMBERSHIP;
+    const previousCheckr = process.env.CHECKR_API_KEY;
+    process.env.NODE_ENV = "production";
+    process.env.DEMO_MEMBERSHIP = "false";
+    delete process.env.CHECKR_API_KEY;
+    try {
+      const blocked = await request(app)
+        .post("/api/verification/background-check")
+        .set("Authorization", `Bearer ${helper.token}`);
+      expect(blocked.status).toBe(400);
+      expect(blocked.body.error).toBe("Background checks are not enabled yet.");
+      const stored = await prisma.user.findUniqueOrThrow({ where: { id: helper.user.id } });
+      expect(stored.backgroundCheckedBadge).toBe(false);
+    } finally {
+      process.env.NODE_ENV = previousEnv || "test";
+      process.env.DEMO_MEMBERSHIP = previousDemo || "true";
+      if (previousCheckr) process.env.CHECKR_API_KEY = previousCheckr;
+      else delete process.env.CHECKR_API_KEY;
+    }
+  });
+
+  it("still simulates a clear background check in test mode", async () => {
+    const helper = await signup("bg-demo-helper@example.com", "Demo Background Helper");
+    await prisma.user.update({
+      where: { id: helper.user.id },
+      data: { offerServices: true },
+    });
+    const started = await request(app)
+      .post("/api/verification/background-check")
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(started.status).toBe(200);
+    expect(started.body.simulated).toBe(true);
+    expect(started.body.user.backgroundCheckedBadge).toBe(true);
+  });
 });
