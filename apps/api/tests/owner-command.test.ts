@@ -18,6 +18,7 @@ const { createApp } = await import("../src/app.ts");
 const { prisma } = await import("../src/db.ts");
 const { sentEmails } = await import("../src/lib/email.ts");
 const { writeSetting, SETTING_KEYS } = await import("../src/lib/settings.ts");
+const { enableDatingForTests } = await import("./helpers.ts");
 
 const app = createApp();
 
@@ -54,12 +55,13 @@ async function restoreControls() {
 }
 
 describe("Owner Command Center controls", () => {
-  beforeAll(() => {
+  beforeAll(async () => {
     execSync("npx prisma db push --skip-generate --accept-data-loss", {
       cwd: path.resolve(root, ".."),
       env: { ...process.env, DATABASE_URL: "file:./test.db" },
       stdio: "pipe",
     });
+    await enableDatingForTests();
   });
 
   afterEach(async () => {
@@ -177,7 +179,8 @@ describe("Owner Command Center controls", () => {
     const blockedDating = await request(app)
       .post("/api/dating/someone/pass")
       .set("Authorization", `Bearer ${member.token}`);
-    expect(blockedDating.status).toBe(503);
+    expect(blockedDating.status).toBe(404);
+    expect(blockedDating.body.error).toBe("Dating is not currently available");
 
     const adminJob = await request(app).post("/api/jobs").set("Authorization", `Bearer ${admin.token}`).send(jobPayload);
     expect(adminJob.status).toBe(201);

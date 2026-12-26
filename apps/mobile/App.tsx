@@ -39,6 +39,7 @@ import {
 import { useAvailabilityAlerts } from "./src/screens/AvailabilityAlerts";
 import { BunnyAssistant } from "./src/screens/BunnyAssistant";
 import { navigationRef } from "./src/lib/navigation";
+import { useDatingEnabled } from "./src/lib/platformControls";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -46,6 +47,7 @@ const Stack = createNativeStackNavigator();
 function Tabs() {
   const { user } = useAuth();
   const { items: alerts } = useAvailabilityAlerts();
+  const datingEnabled = useDatingEnabled();
   const jobAlertCount = alerts.filter((item) => item.type === "offer").length;
   const serviceAlertCount = alerts.filter((item) => item.type !== "offer").length;
   return (
@@ -57,7 +59,7 @@ function Tabs() {
       }}
     >
       <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny · Work. Shop. Connect.", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
-      <Tab.Screen name="DatingTab" component={DatingScreen} options={{ title: "Dating" }} />
+      {datingEnabled ? <Tab.Screen name="DatingTab" component={DatingScreen} options={{ title: "Dating" }} /> : null}
       <Tab.Screen name="Marketplace" component={MarketplaceScreen} options={{ title: "Marketplace" }} />
       <Tab.Screen name="JobBoard" component={JobBoardScreen} options={{ title: "Job Board", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
       <Tab.Screen name="Custom" component={CustomRequestsScreen} options={{ title: "Custom Requests", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />

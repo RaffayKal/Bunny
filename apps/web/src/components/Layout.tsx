@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { setDocumentTitle, titleForPath } from "../lib/documentTitle";
 import { useMembershipPrice } from "../lib/membershipPrice";
+import { usePlatformControls } from "../lib/platformControls";
 import { IconHome, IconMessages, IconPost, IconProfile, IconSearch } from "./RoyalIcons";
 import { RoyalTopbar } from "./RoyalTopbar";
 
@@ -16,6 +17,7 @@ export function Layout() {
   const location = useLocation();
   const [params] = useSearchParams();
   const { priceUsdWithTax } = useMembershipPrice();
+  const { datingEnabled } = usePlatformControls();
   const [banner, setBanner] = useState("");
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
@@ -115,10 +117,12 @@ export function Layout() {
           <IconPost />
           <span>Post</span>
         </NavLink>
-        <NavLink to="/dating">
-          <IconMessages />
-          <span>Messages</span>
-        </NavLink>
+        {datingEnabled ? (
+          <NavLink to="/dating">
+            <IconMessages />
+            <span>Messages</span>
+          </NavLink>
+        ) : null}
         <NavLink to={user ? "/profile" : "/login"}>
           <IconProfile />
           <span>Profile</span>

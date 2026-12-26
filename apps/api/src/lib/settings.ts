@@ -103,7 +103,7 @@ export async function getMarketplaceEnabled() {
 }
 
 export async function getDatingEnabled() {
-  return readBooleanSetting(SETTING_KEYS.datingEnabled, true);
+  return readBooleanSetting(SETTING_KEYS.datingEnabled, false);
 }
 
 export async function getPlatformControls() {
@@ -171,11 +171,18 @@ export async function ensurePlatformDefaults() {
     [SETTING_KEYS.maintenanceMode, "false"],
     [SETTING_KEYS.jobsEnabled, "true"],
     [SETTING_KEYS.marketplaceEnabled, "true"],
-    [SETTING_KEYS.datingEnabled, "true"],
+    [SETTING_KEYS.datingEnabled, "false"],
   ];
   for (const [key, value] of defaults) {
     const existing = await prisma.appSetting.findUnique({ where: { key } });
     if (!existing) await prisma.appSetting.create({ data: { key, value } });
+  }
+  // Phase 1: hide Dating until an admin turns it on for Phase 3. Existing
+  // databases were seeded with the previous default of true, so apply this once.
+  const phase1Hide = await prisma.appSetting.findUnique({ where: { key: "datingPhase1Hidden" } });
+  if (!phase1Hide) {
+    await writeSetting(SETTING_KEYS.datingEnabled, "false");
+    await writeSetting("datingPhase1Hidden", "true");
   }
   const retention = await prisma.appSetting.findUnique({ where: { key: SETTING_KEYS.photoRetentionDays } });
   if (retention?.value === "2555") {

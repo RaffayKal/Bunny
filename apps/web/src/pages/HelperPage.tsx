@@ -17,6 +17,7 @@ import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { clearDraft, loadDraft, saveDraft, withReturnTo } from "../lib/drafts";
 import { useMembershipPrice } from "../lib/membershipPrice";
+import { usePlatformControls } from "../lib/platformControls";
 import { CountrySelect } from "../components/CountrySelect";
 import { HelperBadges } from "../components/HelperBadges";
 import { ProtectedPaymentStrip } from "../components/ProtectedPaymentStrip";
@@ -42,6 +43,7 @@ export function HelperPage() {
   const [params] = useSearchParams();
   const location = useLocation();
   const { user } = useAuth();
+  const { datingEnabled } = usePlatformControls();
   const { priceLabel, priceMo, priceUsdWithTax } = useMembershipPrice();
   const navigate = useNavigate();
   const [helper, setHelper] = useState<HelperListing | null>(null);
@@ -160,6 +162,15 @@ export function HelperPage() {
     : lockedAmount;
 
   if (datingCategory) {
+    if (!datingEnabled) {
+      return (
+        <div className="card">
+          <h1>Dating is not currently available</h1>
+          <p className="muted">Bunny is focused on Jobs and Marketplace for now.</p>
+          <Link className="btn" to="/">Back home</Link>
+        </div>
+      );
+    }
     return (
       <div className="card">
         <h1>Dating matches use a private chat</h1>

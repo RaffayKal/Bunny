@@ -15,6 +15,7 @@ process.env.RATE_LIMIT_DISABLED = "true";
 
 const { createApp } = await import("../src/app.ts");
 const { prisma } = await import("../src/db.ts");
+const { enableDatingForTests } = await import("./helpers.ts");
 
 const app = createApp();
 const TINY_PNG =
@@ -113,6 +114,7 @@ describe("Admin permanent content deletion", () => {
       env: { ...process.env, DATABASE_URL: "file:./test.db" },
       stdio: "pipe",
     });
+    await enableDatingForTests();
   });
 
   it("lets an admin permanently delete a job and its offers, messages, and reviews", async () => {

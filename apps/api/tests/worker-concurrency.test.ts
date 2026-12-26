@@ -147,6 +147,28 @@ describe("Cloudflare Worker isolate concurrency", () => {
     expect(elapsed).toBeLessThan(400);
   });
 
+  it("does not reuse a bootstrap promise from a finished request", async () => {
+    let boots = 0;
+    setWorkerBootstrapForTests(async () => {
+      boots += 1;
+    });
+
+    const first = await handleWorkerFetch(
+      request("/api/auth/providers"),
+      workerEnv(),
+      async () => new Response(JSON.stringify({ providers: ["google"] }), { headers: { "content-type": "application/json" } }),
+    );
+    expect(first.status).toBe(200);
+
+    const second = await handleWorkerFetch(
+      request("/api/auth/oauth/exchange", { method: "OPTIONS" }),
+      workerEnv(),
+      async () => new Response(null, { status: 204 }),
+    );
+    expect(second.status).toBe(204);
+    expect(boots).toBe(1);
+  });
+
   it("retries cold-start bootstrap after a transient failure", async () => {
     let attempts = 0;
     setWorkerBootstrapForTests(async () => {

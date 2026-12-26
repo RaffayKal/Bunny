@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { usePlatformControls } from "./lib/platformControls";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
 import { CategoryPage } from "./pages/CategoryPage";
@@ -31,13 +33,36 @@ import { MarketplaceDetailPage } from "./pages/MarketplaceDetailPage";
 import { MarketplaceMinePage } from "./pages/MarketplaceMinePage";
 import { MarketplaceSavedPage } from "./pages/MarketplaceSavedPage";
 
+function DatingGate({ children }: { children: ReactNode }) {
+  const { datingEnabled, loaded } = usePlatformControls();
+  if (!loaded) return null;
+  if (!datingEnabled) return <Navigate to="/" replace />;
+  return children;
+}
+
 function DatingProfileRoute() {
   const { userId } = useParams();
-  return <DatingProfilePage userId={userId || ""} />;
+  return (
+    <DatingGate>
+      <DatingProfilePage userId={userId || ""} />
+    </DatingGate>
+  );
 }
 
 function DatingChatRoute() {
-  return <DatingChatPage />;
+  return (
+    <DatingGate>
+      <DatingChatPage />
+    </DatingGate>
+  );
+}
+
+function DatingHomeRoute() {
+  return (
+    <DatingGate>
+      <DatingPage />
+    </DatingGate>
+  );
 }
 
 export default function App() {
@@ -45,10 +70,10 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/dating" element={<DatingPage />} />
+        <Route path="/dating" element={<DatingHomeRoute />} />
         <Route path="/dating/chat/:userId" element={<DatingChatRoute />} />
         <Route path="/dating/:userId" element={<DatingProfileRoute />} />
-        <Route path="/categories/dating" element={<DatingPage />} />
+        <Route path="/categories/dating" element={<DatingHomeRoute />} />
         <Route path="/categories/:slug" element={<CategoryPage />} />
         <Route path="/helpers/:id" element={<HelperPage />} />
         <Route path="/jobs/:id" element={<JobDetailPage />} />

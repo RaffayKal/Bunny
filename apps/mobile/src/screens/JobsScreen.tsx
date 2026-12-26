@@ -9,6 +9,7 @@ import { CountryPicker } from "./CountryPicker";
 import { AvailabilityAlerts, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { ui } from "./ui";
 import { useAuth } from "../lib/auth";
+import { useDatingEnabled } from "../lib/platformControls";
 
 export function JobsScreen({ navigation }: { navigation: any }) {
   const [categories, setCategories] = useState<CategorySummary[]>([]);
@@ -18,6 +19,7 @@ export function JobsScreen({ navigation }: { navigation: any }) {
   const [city, setCity] = useState("");
   const { priceMoWithTax } = useMembershipPrice();
   const { user } = useAuth();
+  const datingEnabled = useDatingEnabled();
   const { items: alerts } = useAvailabilityAlerts();
   const [accountDeleted, setAccountDeleted] = useState(false);
 
@@ -59,14 +61,16 @@ export function JobsScreen({ navigation }: { navigation: any }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: "#FFF5F8" }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <Text style={ui.title}>Local jobs, helpers, and Dating</Text>
+      <Text style={ui.title}>{datingEnabled ? "Local jobs, helpers, and Dating" : "Local jobs, helpers, and Marketplace"}</Text>
       {accountDeleted ? <Text style={ui.muted}>Your Bunny account was deleted.</Text> : null}
       {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} navigation={navigation} /> : null}
       <Text style={{ fontWeight: "700" }}>Need someone?</Text>
-      <Text style={{ fontWeight: "700" }}>Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99 USD/month + applicable taxes) unlocks messaging, sending or accepting offers, and hiring.</Text>
-      <Pressable style={ui.btn} onPress={() => navigation.navigate("Dating")}>
-        <Text style={ui.btnText}>Open Dating</Text>
-      </Pressable>
+      <Text style={{ fontWeight: "700" }}>{datingEnabled ? "Join and post jobs, services, or a Dating profile for free. A Bunny membership ($0.99 USD/month + applicable taxes) unlocks messaging, sending or accepting offers, and hiring." : "Join and post jobs or services for free. A Bunny membership ($0.99 USD/month + applicable taxes) unlocks messaging, sending or accepting offers, and hiring."}</Text>
+      {datingEnabled ? (
+        <Pressable style={ui.btn} onPress={() => navigation.navigate("Dating")}>
+          <Text style={ui.btnText}>Open Dating</Text>
+        </Pressable>
+      ) : null}
       <Pressable style={ui.btn} onPress={() => navigation.navigate("Marketplace")}>
         <Text style={ui.btnText}>Marketplace</Text>
       </Pressable>

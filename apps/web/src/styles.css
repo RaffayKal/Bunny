@@ -1570,6 +1570,11 @@ body:has(.home-route) {
   width: min(560px, calc(100% - 28px));
   margin: 4px auto 2px;
 }
+.royal-crests.royal-crests-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(420px, calc(100% - 28px));
+  justify-content: center;
+}
 .royal-crest {
   display: grid;
   justify-items: center;
@@ -1775,6 +1780,7 @@ body:has(.home-route) {
   .royal-near-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .royal-showpiece-crown { width: min(480px, 56vw); }
   .royal-crests { width: min(680px, calc(100% - 48px)); gap: 18px; }
+  .royal-crests.royal-crests-two { width: min(480px, calc(100% - 48px)); }
   .royal-crest img { width: 128px; }
   .royal-location-trigger { max-width: 220px; }
 }
@@ -1859,6 +1865,10 @@ body:has(.home-route) {
   .royal-showpiece { padding-top: 0; }
   .royal-showpiece-crown { width: min(308px, 84vw); }
   .royal-crest img { width: min(80px, 21vw); }
+  .royal-crests.royal-crests-two {
+    grid-template-columns: 1fr;
+    width: min(280px, calc(100% - 28px));
+  }
   .royal-hero-intro,
   .royal-hero-actions,
   .royal-protect { width: min(680px, calc(100% - 24px)); }

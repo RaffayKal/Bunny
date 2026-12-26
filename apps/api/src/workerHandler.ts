@@ -35,7 +35,7 @@ export type WorkerHandleOptions = {
   bootstrap?: () => Promise<void>;
 };
 
-let ready: Promise<void> | null = null;
+let initialized = false;
 let serverStarted = false;
 let bootstrapOverride: (() => Promise<void>) | null = null;
 
@@ -58,7 +58,7 @@ export function setWorkerBootstrapForTests(bootstrap: (() => Promise<void>) | nu
 }
 
 export function resetWorkerIsolateStateForTests() {
-  ready = null;
+  initialized = false;
   serverStarted = false;
   bootstrapOverride = null;
 }
@@ -88,14 +88,18 @@ export async function ensureReady(env: WorkerEnv, bootstrap = bootstrapOverride 
   if (!process.env.JWT_SECRET) {
     throw new Error("JWT_SECRET must be set as a Worker secret");
   }
-  if (!ready) {
-    const pending = bootstrap().catch((error) => {
-      if (ready === pending) ready = null;
-      throw error;
-    });
-    ready = pending;
+  // Never share a module-level Promise across Worker requests. Cloudflare's
+  // handle_cross_request_promise_resolution flag binds a promise to the request
+  // that created it, so a later request awaiting that promise 500s after the
+  // first request ends (this broke OAuth preflight and /api/auth/providers).
+  if (initialized) return;
+  try {
+    await bootstrap();
+    initialized = true;
+  } catch (error) {
+    initialized = false;
+    throw error;
   }
-  await ready;
 }
 
 function allowedOrigins(env: WorkerEnv) {

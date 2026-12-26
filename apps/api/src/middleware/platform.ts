@@ -29,12 +29,6 @@ function isMarketplaceListingCreation(path: string, method: string) {
   return method === "POST" && path === "/api/marketplace/listings";
 }
 
-function isDatingAction(path: string, method: string) {
-  if (method !== "POST") return false;
-  if (path === "/api/dating/rewind") return true;
-  return /^\/api\/dating\/[^/]+\/(interested|pass|connect)$/.test(path);
-}
-
 export async function platformControlGuard(req: Request, _res: Response, next: NextFunction) {
   if (SAFE_METHODS.has(req.method.toUpperCase())) return next();
 
@@ -60,9 +54,6 @@ export async function platformControlGuard(req: Request, _res: Response, next: N
     }
     if (!controls.marketplaceEnabled && isMarketplaceListingCreation(path, req.method.toUpperCase())) {
       return next(new HttpError(503, "New Marketplace listings are paused right now.", "MARKETPLACE_PAUSED"));
-    }
-    if (!controls.datingEnabled && isDatingAction(path, req.method.toUpperCase())) {
-      return next(new HttpError(503, "Dating actions are paused right now.", "DATING_PAUSED"));
     }
     return next();
   } catch (error) {
