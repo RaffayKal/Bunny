@@ -49,13 +49,33 @@ export const MARKETPLACE_OFFER_STATUSES = ["pending", "accepted", "declined", "w
 export type MarketplaceOfferStatus = (typeof MARKETPLACE_OFFER_STATUSES)[number];
 
 export const MARKETPLACE_REPORT_REASONS = [
+  "asked_for_prepayment",
+  "counterfeit_or_misrepresented",
+  "no_show_or_bait_and_switch",
   "prohibited_item",
+  "suspected_scam",
   "scam",
   "misleading",
   "offensive",
   "spam",
   "other",
 ] as const;
+
+export const MARKETPLACE_REPORT_REASON_LABELS: Record<(typeof MARKETPLACE_REPORT_REASONS)[number], string> = {
+  asked_for_prepayment: "Asked for prepayment / deposit",
+  counterfeit_or_misrepresented: "Counterfeit or misrepresented item",
+  no_show_or_bait_and_switch: "No-show / bait-and-switch",
+  prohibited_item: "Prohibited item",
+  suspected_scam: "Suspected scam",
+  scam: "Scam",
+  misleading: "Misleading listing",
+  offensive: "Offensive",
+  spam: "Spam",
+  other: "Other",
+};
+
+export const MARKETPLACE_MEETUP_STATUSES = ["reserved", "completed", "cancelled"] as const;
+export type MarketplaceMeetupStatus = (typeof MARKETPLACE_MEETUP_STATUSES)[number];
 export type MarketplaceReportReason = (typeof MARKETPLACE_REPORT_REASONS)[number];
 
 export const MARKETPLACE_PHOTOS_REQUIRED_MESSAGE =
@@ -123,6 +143,9 @@ export type MarketplaceSellerDto = {
   city: string;
   country: string;
   membershipActive: boolean;
+  verifiedBadge: boolean;
+  memberSince: string;
+  verifiedHandoffCount: number;
 };
 
 export type MarketplaceListingDto = {
@@ -149,6 +172,70 @@ export type MarketplaceListingDto = {
   saveCount: number;
   offerCount: number;
   distanceMiles?: number | null;
+  meetup?: MarketplaceMeetupDto | null;
+  order?: MarketplaceOrderDto | null;
+  reviews?: MarketplaceReviewDto[];
+};
+
+export type MarketplaceOrderDto = {
+  id: string;
+  listingId: string;
+  buyerId: string;
+  sellerId: string;
+  amountCents: number;
+  currency: string;
+  fulfillment: string;
+  status: string;
+  handoffPin: string | null;
+  trackingNumber: string;
+  carrier: string;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  handedOffAt: string | null;
+  signOffDeadline: string | null;
+  createdAt: string;
+  buyer: { id: string; name: string };
+  seller: { id: string; name: string; payoutAccountStatus: string };
+  payment: {
+    id: string;
+    status: string;
+    amountCents: number;
+    receiptNumber: string;
+    bunnyFeeCents: number;
+  } | null;
+  dispute: {
+    id: string;
+    reason: string;
+    details: string;
+    status: string;
+    resolution: string;
+  } | null;
+  bunnyFeeCents: number;
+};
+
+export type MarketplaceMeetupDto = {
+  id: string;
+  listingId: string;
+  buyerId: string;
+  sellerId: string;
+  amountCents: number;
+  status: MarketplaceMeetupStatus | string;
+  handoffPin: string | null;
+  handedOffAt: string | null;
+  createdAt: string;
+  buyer: { id: string; name: string };
+  seller: { id: string; name: string };
+};
+
+export type MarketplaceReviewDto = {
+  id: string;
+  meetupId: string | null;
+  listingId: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  reviewer: { id: string; name: string };
+  reviewee: { id: string; name: string };
 };
 
 export type MarketplaceOfferDto = {
@@ -198,6 +285,7 @@ export type AdminMarketplaceReportDto = {
   details: string;
   status: MarketplaceReportStatus | string;
   createdAt: string;
+  legalHold: boolean;
   reporter: { id: string; name: string; email: string };
   listing: { id: string; title: string; status: string; city: string; county: string };
   seller: { id: string; name: string; email: string; suspended: boolean };

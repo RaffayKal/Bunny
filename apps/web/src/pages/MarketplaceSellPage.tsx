@@ -18,6 +18,7 @@ import { CountrySelect } from "../components/CountrySelect";
 import { DividerGem } from "../components/Ornaments";
 import { BunnyListingHelper } from "../components/BunnyListingHelper";
 import { UseCurrentLocationButton } from "../components/UseCurrentLocationButton";
+import { MarketplaceSafetyCallout } from "../components/MarketplaceSafetyCallout";
 
 async function filesToDataUrls(files: File[]) {
   return Promise.all(
@@ -164,6 +165,7 @@ export function MarketplaceSellPage() {
         <Link className="btn secondary" to="/marketplace">Back to Marketplace</Link>
       </div>
       <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
+      <MarketplaceSafetyCallout />
       <BunnyListingHelper
         kind="listing"
         onApply={(draft) => {

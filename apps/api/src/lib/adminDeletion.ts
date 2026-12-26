@@ -47,6 +47,11 @@ export async function permanentlyDeleteMarketplaceListing(adminId: string, listi
     await deleteStoredPhoto(photo.filePath);
   }
 
+  await prisma.marketplaceReview.deleteMany({ where: { listingId: listing.id } });
+  await prisma.marketplaceDispute.deleteMany({ where: { listingId: listing.id } });
+  await prisma.marketplacePayment.deleteMany({ where: { listingId: listing.id } });
+  await prisma.marketplaceOrder.deleteMany({ where: { listingId: listing.id } });
+  await prisma.marketplaceMeetup.deleteMany({ where: { listingId: listing.id } });
   await prisma.marketplaceMessage.deleteMany({ where: { listingId: listing.id } });
   await prisma.marketplaceOffer.deleteMany({ where: { listingId: listing.id } });
   await prisma.marketplaceSave.deleteMany({ where: { listingId: listing.id } });

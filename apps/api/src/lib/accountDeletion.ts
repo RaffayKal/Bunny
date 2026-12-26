@@ -13,7 +13,9 @@ export const DELETED_EMAIL_DOMAIN = "deleted.bunny.invalid";
 export const ACCOUNT_DELETE_CONFIRMATION = "DELETE";
 
 const ACTIVE_JOB_STATUSES = ["pending_acceptance", "hired", "in_progress", "awaiting_signoff", "disputed"];
-const HELD_PAYMENT_STATUSES = ["held", "held_in_escrow", "authorized", "disputed"];
+const HELD_PAYMENT_STATUSES = ["held", "held_in_escrow", "authorized", "pending", "disputed"];
+const ACTIVE_MARKETPLACE_ORDER_STATUSES = ["funded", "shipped", "handed_off", "awaiting_signoff", "disputed"];
+const HELD_MARKETPLACE_PAYMENT_STATUSES = ["held", "held_in_escrow", "authorized", "pending", "disputed"];
 
 export function isDeletedAccount(user: Pick<User, "email">) {
   return user.email.endsWith(`@${DELETED_EMAIL_DOMAIN}`);
@@ -24,7 +26,7 @@ export async function assertAccountCanBeDeleted(user: User) {
     throw new HttpError(409, "Admin accounts cannot be deleted from the app", "ACCOUNT_DELETE_BLOCKED");
   }
 
-  const [activeJobs, openDisputes, heldPayments] = await Promise.all([
+  const [activeJobs, openDisputes, heldPayments, reservedMeetups, openMarketplaceDisputes, heldMarketplacePayments, activeMarketplaceOrders] = await Promise.all([
     prisma.job.count({
       where: {
         status: { in: ACTIVE_JOB_STATUSES },
@@ -43,12 +45,44 @@ export async function assertAccountCanBeDeleted(user: User) {
         OR: [{ hirerId: user.id }, { workerId: user.id }],
       },
     }),
+    prisma.marketplaceMeetup.count({
+      where: {
+        status: "reserved",
+        OR: [{ buyerId: user.id }, { sellerId: user.id }],
+      },
+    }),
+    prisma.marketplaceDispute.count({
+      where: {
+        status: "open",
+        OR: [{ openedById: user.id }, { order: { OR: [{ buyerId: user.id }, { sellerId: user.id }] } }],
+      },
+    }),
+    prisma.marketplacePayment.count({
+      where: {
+        status: { in: HELD_MARKETPLACE_PAYMENT_STATUSES },
+        OR: [{ buyerId: user.id }, { sellerId: user.id }],
+      },
+    }),
+    prisma.marketplaceOrder.count({
+      where: {
+        status: { in: ACTIVE_MARKETPLACE_ORDER_STATUSES },
+        OR: [{ buyerId: user.id }, { sellerId: user.id }],
+      },
+    }),
   ]);
 
-  if (activeJobs || openDisputes || heldPayments) {
+  if (
+    activeJobs ||
+    openDisputes ||
+    heldPayments ||
+    reservedMeetups ||
+    openMarketplaceDisputes ||
+    heldMarketplacePayments ||
+    activeMarketplaceOrders
+  ) {
     throw new HttpError(
       409,
-      "Finish or cancel active jobs, resolve open disputes, and settle Protected Payments before deleting your account",
+      "You cannot delete your account while a payment or payout is still pending to send or receive, or while a payment dispute is open. Resolve those payment issues first.",
       "ACCOUNT_DELETE_BLOCKED",
     );
   }
@@ -76,7 +110,7 @@ async function cancelStripeMembership(user: User) {
 }
 
 async function hasHistoricalRecords(userId: string) {
-  const [payments, photos, disputes, jobs, messages, reviews, marketplaceListings, marketplaceMessages] = await Promise.all([
+  const [payments, photos, disputes, jobs, messages, reviews, marketplaceListings, marketplaceMessages, marketplaceMeetups, marketplaceOrders] = await Promise.all([
     prisma.jobPayment.count({ where: { OR: [{ hirerId: userId }, { workerId: userId }] } }),
     prisma.jobPhoto.count({ where: { uploadedById: userId } }),
     prisma.dispute.count({ where: { OR: [{ hirerId: userId }, { job: { hiredHelperId: userId } }] } }),
@@ -90,8 +124,10 @@ async function hasHistoricalRecords(userId: string) {
     prisma.review.count({ where: { OR: [{ reviewerId: userId }, { revieweeId: userId }] } }),
     prisma.marketplaceListing.count({ where: { sellerId: userId } }),
     prisma.marketplaceMessage.count({ where: { OR: [{ senderId: userId }, { recipientId: userId }] } }),
+    prisma.marketplaceMeetup.count({ where: { OR: [{ buyerId: userId }, { sellerId: userId }] } }),
+    prisma.marketplaceOrder.count({ where: { OR: [{ buyerId: userId }, { sellerId: userId }] } }),
   ]);
-  return payments + photos + disputes + jobs + messages + reviews + marketplaceListings + marketplaceMessages > 0;
+  return payments + photos + disputes + jobs + messages + reviews + marketplaceListings + marketplaceMessages + marketplaceMeetups + marketplaceOrders > 0;
 }
 
 async function removeOpenListings(userId: string) {
@@ -105,6 +141,9 @@ async function removeOpenListings(userId: string) {
   await prisma.marketplaceOffer.deleteMany({ where: { buyerId: userId } });
   await prisma.marketplaceMessage.deleteMany({ where: { OR: [{ senderId: userId }, { recipientId: userId }] } });
   await prisma.marketplaceReport.deleteMany({ where: { reporterId: userId } });
+  await prisma.marketplaceReview.deleteMany({ where: { OR: [{ reviewerId: userId }, { revieweeId: userId }] } });
+  await prisma.marketplaceMeetup.deleteMany({ where: { OR: [{ buyerId: userId }, { sellerId: userId }] } });
+  await prisma.marketplaceBlock.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
   await prisma.marketplaceListing.deleteMany({ where: { sellerId: userId } });
   await prisma.savedPaymentMethod.deleteMany({ where: { userId } });
   await prisma.authToken.deleteMany({ where: { userId } });

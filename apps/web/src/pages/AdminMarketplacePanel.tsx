@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   MARKETPLACE_CATEGORIES,
+  MARKETPLACE_REPORT_REASON_LABELS,
   formatMarketplacePrice,
   type AdminMarketplaceListingDto,
   type AdminMarketplaceReportDto,
@@ -198,7 +199,8 @@ export function AdminMarketplacePanel({
             </div>
             <p>Seller {report.seller.name} ({report.seller.email})</p>
             <p>Reported by {report.reporter.name} ({report.reporter.email})</p>
-            <p>{report.reason.replaceAll("_", " ")}{report.details ? ` · ${report.details}` : ""}</p>
+            <p>{MARKETPLACE_REPORT_REASON_LABELS[report.reason as keyof typeof MARKETPLACE_REPORT_REASON_LABELS] || report.reason.replaceAll("_", " ")}{report.details ? ` · ${report.details}` : ""}</p>
+            {report.legalHold ? <p className="notice">Listing photos are on legal hold while this report is open.</p> : null}
             <p className="muted">
               {report.listing.city}{report.listing.county ? `, ${report.listing.county}` : ""} · {report.listing.status} · {new Date(report.createdAt).toLocaleString()}
             </p>

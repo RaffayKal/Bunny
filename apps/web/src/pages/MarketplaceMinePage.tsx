@@ -69,7 +69,7 @@ export function MarketplaceMinePage() {
             <div className="row">
               <button className="btn secondary" type="button" onClick={() => void setStatus(listing, "active")}>Active</button>
               <button className="btn secondary" type="button" onClick={() => void setStatus(listing, "pending")}>Pending</button>
-              <button className="btn secondary" type="button" onClick={() => void setStatus(listing, "sold")}>Sold</button>
+              <span className="muted">Sold after verified in-person PIN handoff</span>
               <button
                 className="btn danger"
                 type="button"

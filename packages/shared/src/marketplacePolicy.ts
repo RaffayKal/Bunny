@@ -9,6 +9,31 @@ export const DATING_SFW_NOTE =
 
 export const MARKETPLACE_POLICY_NOTE = `${CUSTOM_JOB_POLICY_NOTE} ${PROHIBITED_SERVICES_NOTE}`;
 
+export const MARKETPLACE_PROHIBITED_ITEM_MESSAGE =
+  "Counterfeit, stolen, illegal, or scam items are not allowed on Bunny Marketplace.";
+
+const MARKETPLACE_PROHIBITED_ITEM_PATTERNS: Array<{ reason: string; pattern: RegExp }> = [
+  { reason: "counterfeit", pattern: /\b(?:counterfeit|fake\s+(?:rolex|gucci|louis|nike|jordan|designer)|replica\s+(?:rolex|designer)|knock[- ]?off)\b/i },
+  { reason: "stolen", pattern: /\b(?:stolen\s+(?:goods|item|phone|bike)|no\s+questions\s+asked)\b/i },
+  { reason: "illegal", pattern: /\b(?:illegal\s+(?:item|goods|sale)|unregistered\s+(?:gun|firearm)|ghost\s+gun)\b/i },
+  { reason: "scam listing", pattern: /\b(?:too\s+good\s+to\s+be\s+true|act\s+now\s+or\s+lose|guaranteed\s+profit)\b/i },
+];
+
+export function findMarketplaceProhibitedItem(text: string | null | undefined) {
+  const value = (text || "").trim();
+  if (!value) return { blocked: false, reasons: [] as string[] };
+  const reasons = MARKETPLACE_PROHIBITED_ITEM_PATTERNS.filter((item) => item.pattern.test(value)).map((item) => item.reason);
+  return { blocked: reasons.length > 0, reasons: [...new Set(reasons)] };
+}
+
+export function marketplaceProhibitedItemError(...values: Array<string | null | undefined>) {
+  return values.some((value) => findMarketplaceProhibitedItem(value).blocked) ? MARKETPLACE_PROHIBITED_ITEM_MESSAGE : "";
+}
+
+export function containsMarketplaceProhibitedItem(...values: Array<string | null | undefined>) {
+  return Boolean(marketplaceProhibitedItemError(...values));
+}
+
 export const PROHIBITED_SERVICES_MESSAGE =
   "Adult, erotic, or sexual services and prostitution are not allowed on Bunny. Keep listings, custom jobs, and bookings strictly non-sexual.";
 

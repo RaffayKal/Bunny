@@ -117,3 +117,24 @@ export const paymentRateLimit = createRateLimiter({
   message: "Too many wallet changes. Please wait and try again.",
   keyFor: userOrIpKey,
 });
+
+export const listingRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: "Too many listing changes. Please wait and try again.",
+  keyFor: userOrIpKey,
+});
+
+export const meetupRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: "Too many meetup requests. Please wait and try again.",
+  keyFor: userOrIpKey,
+});
+
+export const pinRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 8,
+  message: "Too many PIN attempts. Please wait and try again.",
+  keyFor: userOrIpKey,
+});

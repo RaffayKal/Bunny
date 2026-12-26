@@ -2,10 +2,12 @@ import {
   CONTACT_INFO_BLOCKED_MESSAGE,
   DATING_CONTACT_INFO_BLOCKED_MESSAGE,
   MARKETPLACE_CONTENT_BLOCKED_MESSAGE,
+  MARKETPLACE_SCAM_BLOCKED_MESSAGE,
   containsContactInfo,
   containsDatingSpam,
   containsMarketplaceContentIssue,
   findAdvertisingSpam,
+  findMarketplaceScam,
 } from "@bunny/shared";
 import { HttpError } from "./http.js";
 
@@ -22,6 +24,9 @@ export function assertNoDatingContactInfo(...values: Array<string | null | undef
 }
 
 export function assertNoMarketplaceContent(...values: Array<string | null | undefined>) {
+  if (values.some((value) => findMarketplaceScam(value).blocked)) {
+    throw new HttpError(400, MARKETPLACE_SCAM_BLOCKED_MESSAGE, "MARKETPLACE_SCAM_BLOCKED");
+  }
   if (containsMarketplaceContentIssue(...values)) {
     throw new HttpError(400, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, "MARKETPLACE_CONTENT_BLOCKED");
   }

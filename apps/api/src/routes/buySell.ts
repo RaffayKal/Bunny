@@ -19,13 +19,39 @@ import {
   saveMarketplaceDataUrl,
   saveMarketplacePhoto,
   serializeMarketplaceListing,
+  enableLegalHoldForListing,
+  listingHasLegalHold,
 } from "../lib/buySell.js";
 import { assertNoMarketplaceContent } from "../lib/contactFilter.js";
+import { assertNoMarketplaceProhibitedItems } from "../lib/marketplacePolicy.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
-import { messageRateLimit, reportRateLimit } from "../lib/rateLimit.js";
+import { listingRateLimit, meetupRateLimit, messageRateLimit, paymentRateLimit, pinRateLimit, reportRateLimit } from "../lib/rateLimit.js";
 import { applyDistance, parseViewerGeo, pointFromRecord } from "../lib/geo.js";
+import {
+  assertMarketplaceNotBlocked,
+  cancelMarketplaceMeetup,
+  completeMarketplaceHandoff,
+  loadActiveMeetupForListing,
+  reserveMarketplaceMeetup,
+  serializeMarketplaceReview,
+  serializeMeetup,
+  verifiedHandoffCounts,
+} from "../lib/marketplaceSafety.js";
+import { writeSecurityAudit } from "../lib/security.js";
+import {
+  cancelProtectedMarketplaceOrder,
+  completeProtectedOrder,
+  createProtectedMarketplaceOrder,
+  loadActiveProtectedOrder,
+  markProtectedOrderDelivered,
+  maybeAutoReleaseMarketplaceOrder,
+  openMarketplaceDispute,
+  serializeMarketplaceOrder,
+  shipProtectedMarketplaceOrder,
+  verifyProtectedHandoff,
+} from "../lib/marketplaceOrders.js";
 
 export const buySellRouter = Router();
 
@@ -128,10 +154,15 @@ buySellRouter.get(
     ].sort();
 
     const serialized = listings.map((listing) => serializeMarketplaceListing(listing, viewerId(req as AuthedRequest)));
+    const counts = await verifiedHandoffCounts(listings.map((listing) => listing.sellerId));
+    const withTrust = serialized.map((listing) => ({
+      ...listing,
+      seller: { ...listing.seller, verifiedHandoffCount: counts.get(listing.seller.id) || 0 },
+    }));
     const viewerGeo = parseViewerGeo(req.query as Record<string, unknown>);
     res.json({
       listings: applyDistance(
-        serialized.map((listing, index) => ({ listing, record: listings[index]! })),
+        withTrust.map((listing, index) => ({ listing, record: listings[index]! })),
         viewerGeo,
         (item) => pointFromRecord(item.record) || pointFromRecord(item.record.seller),
       ).map((item) => ({ ...item.listing, distanceMiles: item.distanceMiles })),
@@ -176,6 +207,7 @@ buySellRouter.get(
 
 buySellRouter.post(
   "/listings",
+  listingRateLimit,
   requireAuth,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
@@ -208,12 +240,36 @@ buySellRouter.get(
     ) {
       throw new HttpError(404, "Listing not found");
     }
-    res.json({ listing: serializeMarketplaceListing(listing, user?.id) });
+    const serialized = serializeMarketplaceListing(listing, user?.id);
+    const counts = await verifiedHandoffCounts([listing.sellerId]);
+    serialized.seller.verifiedHandoffCount = counts.get(listing.sellerId) || 0;
+    const meetup = user ? await loadActiveMeetupForListing(listing.id) : null;
+    const isParty = Boolean(user && meetup && (meetup.buyerId === user.id || meetup.sellerId === user.id || user.isAdmin));
+    let order = user ? await loadActiveProtectedOrder(listing.id) : null;
+    if (order) order = (await maybeAutoReleaseMarketplaceOrder(order.id)) || order;
+    const isOrderParty = Boolean(user && order && (order.buyerId === user.id || order.sellerId === user.id || user.isAdmin));
+    const reviews =
+      meetup?.status === "completed" || order?.status === "completed"
+        ? await prisma.marketplaceReview.findMany({
+            where: { listingId: listing.id },
+            include: { reviewer: true, reviewee: true },
+            orderBy: { createdAt: "desc" },
+          })
+        : [];
+    res.json({
+      listing: {
+        ...serialized,
+        meetup: isParty && meetup ? serializeMeetup(meetup, user?.id) : meetup && user?.isAdmin ? serializeMeetup(meetup, user.id) : null,
+        order: isOrderParty && order ? serializeMarketplaceOrder(order, user?.id) : null,
+        reviews: reviews.map(serializeMarketplaceReview),
+      },
+    });
   }),
 );
 
 buySellRouter.patch(
   "/listings/:id",
+  listingRateLimit,
   requireAuth,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
@@ -246,6 +302,15 @@ buySellRouter.patch(
         throw new HttpError(400, "Status must be active, pending, or sold");
       }
       if (status === "active") await assertCanPublish(existing.id);
+      if (status === "sold") {
+        throw new HttpError(400, "Mark an item sold by verifying the in-person handoff PIN");
+      }
+      if (status === "active") {
+        const reserved = await prisma.marketplaceMeetup.findFirst({
+          where: { listingId: existing.id, status: "reserved" },
+        });
+        if (reserved) throw new HttpError(400, "Cancel the reserved meetup before making this listing active again");
+      }
     }
     const listing = await prisma.marketplaceListing.update({
       where: { id: existing.id },
@@ -258,6 +323,7 @@ buySellRouter.patch(
 
 buySellRouter.post(
   "/listings/:id/publish",
+  listingRateLimit,
   requireAuth,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
@@ -288,6 +354,9 @@ buySellRouter.delete(
     if (!existing) throw new HttpError(404, "Listing not found");
     assertListingOwner(existing, user.id);
     assertListingEditable(existing);
+    if (await listingHasLegalHold(existing.id)) {
+      throw new HttpError(403, "This listing is on legal hold while a scam report is under review", "PHOTO_LEGAL_HOLD");
+    }
     for (const photo of existing.photos) {
       await removeMarketplacePhotoFile(photo.filePath);
     }
@@ -387,7 +456,7 @@ buySellRouter.delete(
     assertListingEditable(existing);
     const photo = existing.photos.find((item) => item.id === routeParam(req.params.photoId));
     if (!photo) throw new HttpError(404, "Photo not found");
-    await assertCanDeletePhoto(existing);
+    await assertCanDeletePhoto(existing, photo);
     await prisma.marketplaceListingPhoto.delete({ where: { id: photo.id } });
     await removeMarketplacePhotoFile(photo.filePath);
     await ensureCoverPhoto(existing.id);
@@ -436,10 +505,12 @@ buySellRouter.post(
     const listing = await loadListing(routeParam(req.params.id));
     if (!listing || listing.status !== "active") throw new HttpError(404, "Listing not found");
     if (listing.sellerId === user.id) throw new HttpError(400, "You cannot make an offer on your own listing");
+    await assertMarketplaceNotBlocked(user.id, listing.sellerId);
     const amountCents = Math.round(Number(req.body?.amountCents ?? Number(req.body?.amount) * 100));
     const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
     if (!Number.isFinite(amountCents) || amountCents < 0) throw new HttpError(400, "Enter an offer amount");
     assertNoMarketplaceContent(message);
+    assertNoMarketplaceProhibitedItems(message);
     const offer = await prisma.marketplaceOffer.upsert({
       where: { listingId_buyerId: { listingId: listing.id, buyerId: user.id } },
       update: { amountCents, message, status: "pending" },
@@ -511,7 +582,15 @@ buySellRouter.post(
       where: { id: offer.listingId },
       data: { status: "pending" },
     });
-    res.json({ ok: true, status: "accepted" });
+    const buyer = await prisma.user.findUnique({ where: { id: offer.buyerId } });
+    if (!buyer) throw new HttpError(404, "Buyer not found");
+    const meetup = await reserveMarketplaceMeetup({
+      listingId: offer.listingId,
+      buyer,
+      amountCents: offer.amountCents,
+      offerId: offer.id,
+    });
+    res.json({ ok: true, status: "accepted", meetup: serializeMeetup(meetup, user.id) });
   }),
 );
 
@@ -573,12 +652,14 @@ buySellRouter.post(
     const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
     if (!body) throw new HttpError(400, "Write a message");
     assertNoMarketplaceContent(body);
+    assertNoMarketplaceProhibitedItems(body);
     let recipientId = listing.sellerId;
     if (user.id === listing.sellerId) {
       recipientId = typeof req.body?.recipientId === "string" ? req.body.recipientId : "";
       if (!recipientId) throw new HttpError(400, "Choose who to reply to");
     }
     if (recipientId === user.id) throw new HttpError(400, "You cannot message yourself");
+    await assertMarketplaceNotBlocked(user.id, recipientId);
     const message = await prisma.marketplaceMessage.create({
       data: {
         listingId: listing.id,
@@ -615,15 +696,334 @@ buySellRouter.post(
       throw new HttpError(400, "Choose a report reason");
     }
     const details = typeof req.body?.details === "string" ? req.body.details.trim() : "";
-    assertNoMarketplaceContent(details);
+    const meetupId = typeof req.body?.meetupId === "string" ? req.body.meetupId : "";
     const report = await prisma.marketplaceReport.create({
       data: {
         listingId: listing.id,
         reporterId: user.id,
+        meetupId: meetupId || null,
         reason,
         details,
       },
     });
+    await enableLegalHoldForListing(listing.id, "Open scam report");
+    await writeSecurityAudit({
+      actorId: user.id,
+      action: "marketplace_scam_report",
+      targetType: "marketplace_listing",
+      targetId: listing.id,
+      details: `Reported ${listing.title} for ${reason}`,
+    });
     res.status(201).json({ report: { id: report.id, status: report.status } });
+  }),
+);
+
+buySellRouter.post(
+  "/listings/:id/reserve",
+  meetupRateLimit,
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const listing = await loadListing(routeParam(req.params.id));
+    if (!listing || listing.status === "draft" || listing.status === "removed") throw new HttpError(404, "Listing not found");
+    const meetup = await reserveMarketplaceMeetup({ listingId: listing.id, buyer: user });
+    await writeSecurityAudit({
+      actorId: user.id,
+      action: "marketplace_meetup_reserved",
+      targetType: "marketplace_meetup",
+      targetId: meetup.id,
+      details: `Reserved in-person meetup for ${listing.title}`,
+    });
+    res.status(201).json({ meetup: serializeMeetup(meetup, user.id) });
+  }),
+);
+
+buySellRouter.get(
+  "/meetups/:id",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const meetup = await prisma.marketplaceMeetup.findUnique({
+      where: { id: routeParam(req.params.id) },
+      include: { buyer: true, seller: true },
+    });
+    if (!meetup) throw new HttpError(404, "Meetup not found");
+    if (user.id !== meetup.buyerId && user.id !== meetup.sellerId && !user.isAdmin) {
+      throw new HttpError(403, "Only the buyer and seller can view this meetup");
+    }
+    res.json({ meetup: serializeMeetup(meetup, user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/meetups/:id/handoff",
+  pinRateLimit,
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const pin = typeof req.body?.pin === "string" ? req.body.pin.trim() : "";
+    if (!/^\d{4}$/.test(pin)) throw new HttpError(400, "Enter the 4-digit handoff PIN");
+    const meetup = await completeMarketplaceHandoff({
+      meetupId: routeParam(req.params.id),
+      seller: user,
+      pin,
+    });
+    await writeSecurityAudit({
+      actorId: user.id,
+      action: "marketplace_handoff_verified",
+      targetType: "marketplace_meetup",
+      targetId: meetup.id,
+      details: "Verified in-person handoff with buyer PIN",
+    });
+    res.json({ meetup: serializeMeetup(meetup, user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/meetups/:id/cancel",
+  meetupRateLimit,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const meetup = await cancelMarketplaceMeetup({
+      meetupId: routeParam(req.params.id),
+      user: (req as AuthedRequest).user,
+    });
+    res.json({ meetup: serializeMeetup(meetup, (req as AuthedRequest).user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/meetups/:id/reviews",
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const meetup = await prisma.marketplaceMeetup.findUnique({ where: { id: routeParam(req.params.id) } });
+    if (!meetup) throw new HttpError(404, "Meetup not found");
+    if (meetup.status !== "completed") throw new HttpError(400, "Reviews open after a verified in-person handoff");
+    if (user.id !== meetup.buyerId && user.id !== meetup.sellerId) {
+      throw new HttpError(403, "Only the buyer and seller can leave a review");
+    }
+    const rating = Number(req.body?.rating);
+    const comment = typeof req.body?.comment === "string" ? req.body.comment.trim() : "";
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, "Choose a rating from 1 to 5");
+    assertNoMarketplaceContent(comment);
+    const revieweeId = user.id === meetup.buyerId ? meetup.sellerId : meetup.buyerId;
+    const review = await prisma.marketplaceReview.upsert({
+      where: { meetupId_reviewerId: { meetupId: meetup.id, reviewerId: user.id } },
+      update: { rating, comment },
+      create: {
+        meetupId: meetup.id,
+        listingId: meetup.listingId,
+        reviewerId: user.id,
+        revieweeId,
+        rating,
+        comment,
+      },
+      include: { reviewer: true, reviewee: true },
+    });
+    res.status(201).json({ review: serializeMarketplaceReview(review) });
+  }),
+);
+
+buySellRouter.post(
+  "/users/:id/block",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const blockedId = routeParam(req.params.id);
+    if (blockedId === user.id) throw new HttpError(400, "You cannot block yourself");
+    const target = await prisma.user.findUnique({ where: { id: blockedId } });
+    if (!target) throw new HttpError(404, "Member not found");
+    await prisma.marketplaceBlock.upsert({
+      where: { blockerId_blockedId: { blockerId: user.id, blockedId } },
+      update: {},
+      create: { blockerId: user.id, blockedId },
+    });
+    res.json({ blocked: true });
+  }),
+);
+
+buySellRouter.delete(
+  "/users/:id/block",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    await prisma.marketplaceBlock.deleteMany({
+      where: { blockerId: user.id, blockedId: routeParam(req.params.id) },
+    });
+    res.json({ blocked: false });
+  }),
+);
+
+buySellRouter.post(
+  "/listings/:id/buy-protected",
+  paymentRateLimit,
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const listing = await loadListing(routeParam(req.params.id));
+    if (!listing || listing.status === "draft" || listing.status === "removed") throw new HttpError(404, "Listing not found");
+    const fulfillment = typeof req.body?.fulfillment === "string" ? req.body.fulfillment : listing.fulfillment;
+    const order = await createProtectedMarketplaceOrder({
+      listingId: listing.id,
+      buyer: user,
+      fulfillment,
+    });
+    await writeSecurityAudit({
+      actorId: user.id,
+      action: "marketplace_protected_purchase",
+      targetType: "marketplace_order",
+      targetId: order.id,
+      details: `Held Protected Payment for ${listing.title}`,
+    });
+    res.status(201).json({ order: serializeMarketplaceOrder(order, user.id) });
+  }),
+);
+
+buySellRouter.get(
+  "/orders/:id",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    let order = await prisma.marketplaceOrder.findUnique({
+      where: { id: routeParam(req.params.id) },
+      include: { buyer: true, seller: true, payment: true, dispute: true, listing: true },
+    });
+    if (!order) throw new HttpError(404, "Order not found");
+    if (user.id !== order.buyerId && user.id !== order.sellerId && !user.isAdmin) {
+      throw new HttpError(403, "Only the buyer and seller can view this order");
+    }
+    order = (await maybeAutoReleaseMarketplaceOrder(order.id)) || order;
+    res.json({ order: serializeMarketplaceOrder(order, user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/orders/:id/ship",
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const trackingNumber = typeof req.body?.trackingNumber === "string" ? req.body.trackingNumber : "";
+    const carrier = typeof req.body?.carrier === "string" ? req.body.carrier : "";
+    const order = await shipProtectedMarketplaceOrder({
+      orderId: routeParam(req.params.id),
+      seller: (req as AuthedRequest).user,
+      trackingNumber,
+      carrier,
+    });
+    res.json({ order: serializeMarketplaceOrder(order, (req as AuthedRequest).user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/orders/:id/delivered",
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const order = await markProtectedOrderDelivered({
+      orderId: routeParam(req.params.id),
+      user: (req as AuthedRequest).user,
+    });
+    res.json({ order: serializeMarketplaceOrder(order, (req as AuthedRequest).user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/orders/:id/handoff",
+  pinRateLimit,
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const pin = typeof req.body?.pin === "string" ? req.body.pin.trim() : "";
+    if (!/^\d{4}$/.test(pin)) throw new HttpError(400, "Enter the 4-digit handoff PIN");
+    const order = await verifyProtectedHandoff({
+      orderId: routeParam(req.params.id),
+      seller: (req as AuthedRequest).user,
+      pin,
+    });
+    res.json({ order: serializeMarketplaceOrder(order, (req as AuthedRequest).user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/orders/:id/sign-off",
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const existing = await prisma.marketplaceOrder.findUnique({ where: { id: routeParam(req.params.id) } });
+    if (!existing) throw new HttpError(404, "Order not found");
+    if (existing.buyerId !== user.id) throw new HttpError(403, "Only the buyer can confirm receipt and release payout");
+    if (existing.status !== "awaiting_signoff") throw new HttpError(400, "Sign-off opens after delivery or verified handoff");
+    if (req.body?.confirmed !== true) throw new HttpError(400, "Confirm that you received the item");
+    const order = await completeProtectedOrder(existing.id);
+    res.json({ order: serializeMarketplaceOrder(order, user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/orders/:id/dispute",
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const reason = typeof req.body?.reason === "string" ? req.body.reason : "other";
+    const details = typeof req.body?.details === "string" ? req.body.details.trim() : "";
+    if (details.length < 8) throw new HttpError(400, "Describe the issue");
+    const order = await openMarketplaceDispute({
+      orderId: routeParam(req.params.id),
+      user: (req as AuthedRequest).user,
+      reason,
+      details,
+    });
+    res.json({ order: serializeMarketplaceOrder(order, (req as AuthedRequest).user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/orders/:id/cancel",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const order = await cancelProtectedMarketplaceOrder({
+      orderId: routeParam(req.params.id),
+      user: (req as AuthedRequest).user,
+    });
+    res.json({ order: serializeMarketplaceOrder(order, (req as AuthedRequest).user.id) });
+  }),
+);
+
+buySellRouter.post(
+  "/orders/:id/reviews",
+  requireAuth,
+  requireMemberToCommunicate,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const order = await prisma.marketplaceOrder.findUnique({ where: { id: routeParam(req.params.id) } });
+    if (!order) throw new HttpError(404, "Order not found");
+    if (order.status !== "completed") throw new HttpError(400, "Reviews open after the Protected Payment is released");
+    if (user.id !== order.buyerId && user.id !== order.sellerId) {
+      throw new HttpError(403, "Only the buyer and seller can leave a review");
+    }
+    const rating = Number(req.body?.rating);
+    const comment = typeof req.body?.comment === "string" ? req.body.comment.trim() : "";
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, "Choose a rating from 1 to 5");
+    const revieweeId = user.id === order.buyerId ? order.sellerId : order.buyerId;
+    const review = await prisma.marketplaceReview.upsert({
+      where: { orderId_reviewerId: { orderId: order.id, reviewerId: user.id } },
+      update: { rating, comment },
+      create: {
+        orderId: order.id,
+        listingId: order.listingId,
+        reviewerId: user.id,
+        revieweeId,
+        rating,
+        comment,
+      },
+      include: { reviewer: true, reviewee: true },
+    });
+    res.status(201).json({ review: serializeMarketplaceReview(review) });
   }),
 );
