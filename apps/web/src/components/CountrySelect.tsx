@@ -17,6 +17,7 @@ export function CountrySelect({
   emptyLabel = "All countries",
   label = "Country",
   labelledBy,
+  hideFlags = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -24,6 +25,7 @@ export function CountrySelect({
   emptyLabel?: string;
   label?: string;
   labelledBy?: string;
+  hideFlags?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -155,7 +157,7 @@ export function CountrySelect({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose(country.code)}
               >
-                <span className="country-select-flag" aria-hidden="true">{country.code ? countryFlag(country.code) : "🌐"}</span>
+                {hideFlags ? null : <span className="country-select-flag" aria-hidden="true">{country.code ? countryFlag(country.code) : "🌐"}</span>}
                 <span className="country-select-name">{country.name}</span>
                 {country.code ? <span className="country-select-code">{country.code}</span> : null}
               </button>
@@ -181,7 +183,7 @@ export function CountrySelect({
         onClick={() => setOpen((current) => !current)}
         onKeyDown={onButtonKey}
       >
-        <span className="country-select-flag" aria-hidden="true">{selected ? countryFlag(selected.code) : "🌐"}</span>
+        {hideFlags ? null : <span className="country-select-flag" aria-hidden="true">{selected ? countryFlag(selected.code) : "🌐"}</span>}
         <span className="country-select-value">
           <span className="country-select-label">{selectedLabel}</span>
           {selectedMeta ? <span className="country-select-code">{selectedMeta}</span> : null}

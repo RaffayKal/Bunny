@@ -6,6 +6,7 @@ import { setDocumentTitle, titleForPath } from "../lib/documentTitle";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { NotificationCenter, useAvailabilityAlerts } from "./AvailabilityAlerts";
 import { BunnyAssistant } from "./BunnyAssistant";
+import { IconHome, IconMessages, IconPost, IconProfile, IconSearch } from "./RoyalIcons";
 
 function isDatingPath(pathname: string) {
   return pathname.startsWith("/dating") || pathname === "/categories/dating";
@@ -23,6 +24,7 @@ export function Layout() {
   const { count: alertCount, items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const jobAlertCount = alerts.filter((item) => item.type === "offer").length;
   const datingRoute = isDatingPath(location.pathname);
+  const homeRoute = location.pathname === "/";
 
   useEffect(() => {
     if (location.pathname.startsWith("/categories/") && location.pathname !== "/categories/dating") return;
@@ -49,9 +51,9 @@ export function Layout() {
   }, [location.pathname]);
 
   return (
-    <div className={`${datingRoute ? "shell dating-shell" : "shell"}${datingRoute ? "" : " has-assistant"} has-tabbar`}>
+    <div className={`${datingRoute ? "shell dating-shell" : "shell"}${datingRoute ? "" : " has-assistant"} has-tabbar${homeRoute ? " home-route" : ""}`}>
       {banner ? <div className="banner">{banner}</div> : null}
-      <header className="topbar">
+      {homeRoute ? null : <header className="topbar">
         <div className="brand-lockup">
           <NavLink to="/" className="brand">
             <span className="brand-mark">B</span>
@@ -113,9 +115,9 @@ export function Layout() {
             Menu
           </button>
         </div>
-      </header>
+      </header>}
       {accountDeleted ? <div className="notice account-deleted-banner">Your Bunny account was deleted.</div> : null}
-      <main className={datingRoute ? "page dating-page" : "page"}>
+      <main className={datingRoute ? "page dating-page" : homeRoute ? "page home-main" : "page"}>
         <Outlet />
       </main>
       <footer className={datingRoute ? "footer dating-footer" : "footer"}>
@@ -129,11 +131,33 @@ export function Layout() {
         </div>
       </footer>
       <nav className="bottom-tabs" aria-label="Primary">
-        <NavLink to="/" end>Home</NavLink>
-        <NavLink to="/dating">Dating</NavLink>
-        <NavLink to="/marketplace">Market</NavLink>
-        <NavLink to="/custom-requests">Requests</NavLink>
-        <NavLink to={user ? "/settings" : "/login"}>{user ? "You" : "Join"}</NavLink>
+        <NavLink
+          to="/"
+          end
+          className={() => (location.pathname === "/" && params.get("search") !== "1" ? "active" : "")}
+        >
+          <IconHome />
+          <span>Home</span>
+        </NavLink>
+        <NavLink
+          to="/?search=1"
+          className={() => (location.pathname === "/" && params.get("search") === "1" ? "active" : "")}
+        >
+          <IconSearch />
+          <span>Search</span>
+        </NavLink>
+        <NavLink to="/custom-requests/new">
+          <IconPost />
+          <span>Post</span>
+        </NavLink>
+        <NavLink to="/dating">
+          <IconMessages />
+          <span>Messages</span>
+        </NavLink>
+        <NavLink to={user ? "/profile" : "/login"}>
+          <IconProfile />
+          <span>Profile</span>
+        </NavLink>
       </nav>
       {datingRoute ? null : <BunnyAssistant />}
     </div>
