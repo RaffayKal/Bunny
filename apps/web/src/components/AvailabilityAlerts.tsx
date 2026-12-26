@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -138,13 +138,51 @@ export function NotificationCenter({
   error?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const bellRef = useRef<HTMLButtonElement>(null);
+  const [sheetStyle, setSheetStyle] = useState<CSSProperties>({});
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    function place() {
+      const bell = bellRef.current;
+      if (!bell) return;
+      const rect = bell.getBoundingClientRect();
+      const margin = 12;
+      const compact = window.innerWidth <= 640;
+      const width = compact ? window.innerWidth - margin * 2 : Math.min(380, window.innerWidth - margin * 2);
+      const alignRight = rect.left + rect.width / 2 >= window.innerWidth / 2;
+      let left = compact ? margin : alignRight ? rect.right - width : rect.left;
+      left = Math.max(margin, Math.min(left, window.innerWidth - margin - width));
+      const top = Math.min(rect.bottom + 8, window.innerHeight - margin);
+      setSheetStyle({
+        position: "fixed",
+        top: compact ? Math.max(top, 72) : top,
+        left,
+        right: "auto",
+        width,
+        maxWidth: "calc(100vw - 24px)",
+        maxHeight: compact
+          ? "calc(100vh - 160px)"
+          : `min(70vh, calc(100vh - ${Math.round(top + margin)}px))`,
+        zIndex: 50,
+      });
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+
   return (
     <div className="notification-center">
-      <button className="notification-bell" type="button" aria-label="Notifications" onClick={() => setOpen((value) => !value)}>
+      <button ref={bellRef} className="notification-bell" type="button" aria-label="Notifications" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         Alerts{count > 0 ? <span className="badge warn">{count}</span> : null}
       </button>
       {open ? (
-        <div className="notification-sheet" role="dialog" aria-label="Notification center">
+        <div className="notification-sheet" role="dialog" aria-label="Notification center" style={sheetStyle}>
           <div className="spread">
             <strong>Notifications</strong>
             <div className="row">
