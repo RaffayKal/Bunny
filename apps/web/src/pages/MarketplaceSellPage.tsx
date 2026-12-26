@@ -16,6 +16,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { DividerGem } from "../components/Ornaments";
+import { BunnyListingHelper } from "../components/BunnyListingHelper";
 
 async function filesToDataUrls(files: File[]) {
   return Promise.all(
@@ -159,6 +160,15 @@ export function MarketplaceSellPage() {
         <Link className="btn secondary" to="/marketplace">Back to Marketplace</Link>
       </div>
       <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
+      <BunnyListingHelper
+        kind="listing"
+        onApply={(draft) => {
+          setTitle(draft.title);
+          setDescription(draft.description);
+          if (draft.suggestedPriceUsd > 0) setPrice(String(draft.suggestedPriceUsd));
+          setStep(1);
+        }}
+      />
       <div className="mode-switch" role="tablist" aria-label="Sell steps">
         {["Photos", "Details", "Price", "Publish"].map((label, index) => (
           <button key={label} type="button" className={step === index ? "active" : ""} onClick={() => setStep(index)}>{label}</button>
