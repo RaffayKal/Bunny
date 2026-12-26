@@ -263,8 +263,8 @@ export function DatingPage() {
         method: "PUT",
         body: JSON.stringify({
           ...form,
-          latitude: form.latitude ?? undefined,
-          longitude: form.longitude ?? undefined,
+          latitude: form.latitude,
+          longitude: form.longitude,
           dateOfBirth: dob || ageStatus?.dateOfBirth,
           interests: form.interests.split(",").map((item) => item.trim()).filter(Boolean),
         }),
@@ -673,7 +673,11 @@ export function DatingPage() {
                 <label className="field">City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></label>
                 <label className="field">County<input value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })} /></label>
               </div>
-              <UseCurrentLocationButton onLocated={(coords) => setForm({ ...form, latitude: coords.latitude, longitude: coords.longitude })} />
+              <UseCurrentLocationButton
+                active={form.latitude != null && form.longitude != null}
+                onLocated={(coords) => setForm({ ...form, latitude: coords.latitude, longitude: coords.longitude })}
+                onCleared={() => setForm({ ...form, latitude: null, longitude: null })}
+              />
             </>
           )}
           {builderStep === 2 && (

@@ -5,6 +5,10 @@ import { CUSTOM_CATEGORY_NAME, formatMoney, localeForCountry, locationLabel, typ
 import { api } from "../lib/api";
 import { CountrySelect } from "../components/CountrySelect";
 import { HelperBadges } from "../components/HelperBadges";
+import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
+import { DistancePill } from "../components/DistancePill";
+import { useRoyalLocation } from "../lib/location";
+import { appendGeoParams } from "../lib/geo";
 
 export function CategoryPage() {
   const { slug } = useParams();
@@ -18,6 +22,7 @@ export function CategoryPage() {
   const [availableToday, setAvailableToday] = useState(params.get("availableToday") === "true");
   const [bringsOwnTools, setBringsOwnTools] = useState(params.get("bringsOwnTools") === "true");
   const [hasTruckVan, setHasTruckVan] = useState(params.get("hasTruckVan") === "true");
+  const { latitude, longitude, radiusMiles } = useRoyalLocation();
 
   async function load(
     nextCountry = country,
@@ -33,6 +38,7 @@ export function CategoryPage() {
     if (nextToday) query.set("availableToday", "true");
     if (nextTools) query.set("bringsOwnTools", "true");
     if (nextTruck) query.set("hasTruckVan", "true");
+    appendGeoParams(query, { latitude, longitude, radiusMiles });
     try {
       const data = await api<{ helpers: HelperListing[]; customServices: CustomServiceListing[]; category: CategorySummary | null }>(`/api/helpers?${query.toString()}`);
       setMissing(false);
@@ -53,7 +59,7 @@ export function CategoryPage() {
 
   useEffect(() => {
     void load();
-  }, [slug]);
+  }, [slug, latitude, longitude, radiusMiles]);
 
   useEffect(() => {
     setDocumentTitle(category?.name ? `${category.name} — Bunny` : "Category — Bunny");
@@ -104,6 +110,7 @@ export function CategoryPage() {
         <label className="row"><input type="checkbox" checked={hasTruckVan} onChange={(e) => setHasTruckVan(e.target.checked)} /> Has truck/van</label>
         <button className="btn" type="submit">Filter</button>
       </form>
+      <LocationDiscoverControls />
       <div className="grid jobs">
         {helpers.map((helper) => {
           const service = helper.matchedService;
@@ -117,6 +124,7 @@ export function CategoryPage() {
                     {helper.verifiedBadge ? <span className="badge verified">Verified</span> : null}
                   </div>
                   <p className="muted">{locationLabel(helper)}</p>
+                  <DistancePill miles={helper.distanceMiles} />
                 </div>
               </div>
               <div className="trust-pills">
@@ -157,6 +165,7 @@ export function CategoryPage() {
                   <span className="badge">{service.categoryGroup}</span>
                 </div>
                 <p className="muted">{service.helper.name} · {locationLabel(service.helper)}</p>
+                <DistancePill miles={service.distanceMiles} />
                 <HelperBadges helper={service.helper} />
                 <p>{service.description}</p>
                 <p>

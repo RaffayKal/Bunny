@@ -1145,8 +1145,70 @@ body:has(.home-route) {
   margin: 8px 0 12px;
 }
 .location-discover.compact { margin: 0; }
-.location-discover .btn,
-.use-current-location .btn { min-height: 44px; }
+.location-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  min-width: min(100%, 248px);
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(92, 83, 99, 0.28);
+  background: #fffefb;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.95);
+}
+.location-toggle.compact { min-width: 0; width: 100%; }
+.location-toggle-copy { display: grid; gap: 1px; min-width: 0; }
+.location-toggle-title { font-weight: 800; font-size: 0.92rem; line-height: 1.2; }
+.location-toggle-status { color: var(--muted); font-size: 0.75rem; font-weight: 700; }
+.location-toggle-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 68px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #d9d1d6;
+  color: #5c5363;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+.location-toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(42, 21, 32, 0.18);
+  transition: transform 0.16s ease;
+}
+.location-toggle-word { margin-left: 28px; }
+.location-toggle.is-on {
+  border-color: transparent;
+  background:
+    linear-gradient(#fff5fa, #ffe8f2) padding-box,
+    var(--gold-metal) border-box;
+  box-shadow: var(--glow);
+}
+.location-toggle.is-on .location-toggle-status { color: var(--pink-dark); }
+.location-toggle.is-on .location-toggle-track {
+  justify-content: flex-end;
+  background: linear-gradient(180deg, #f4a0c4, #d4146a);
+  color: white;
+}
+.location-toggle.is-on .location-toggle-thumb { transform: translateX(36px); }
+.location-toggle.is-on .location-toggle-word { margin-left: 0; margin-right: 28px; }
+.location-toggle:disabled { opacity: 0.72; cursor: wait; }
 .location-radius { margin: 0; min-width: 140px; }
 .location-radius select { min-height: 44px; }
 .distance-pill {
@@ -1161,9 +1223,12 @@ body:has(.home-route) {
   font-weight: 700;
 }
 .use-current-location { display: grid; gap: 6px; grid-column: 1 / -1; }
-.use-current-location .btn { width: fit-content; max-width: 100%; }
+.use-current-location .location-toggle { width: fit-content; max-width: 100%; }
 .filter-sheet .location-discover { margin: 8px 0 20px; padding-bottom: 12px; }
 .filter-sheet .location-discover .muted { display: block; width: 100%; line-height: 1.4; }
+.royal-location-pop .location-discover { display: grid; }
+.royal-location-pop .location-radius { min-width: 0; width: 100%; }
+.royal-home .location-discover { justify-content: center; margin: 4px auto 12px; width: min(680px, calc(100% - 24px)); }
 .filter-sheet .row:last-child { padding-top: 12px; }
 .sr-only {
   position: absolute;

@@ -280,8 +280,8 @@ const openJobSchema = z.object({
   budgetAmount: z.number().positive(),
   currency: z.string().length(3).optional(),
   hours: z.number().positive().optional(),
-  latitude: z.number().min(-90).max(90).optional(),
-  longitude: z.number().min(-180).max(180).optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
 });
 
 jobsRouter.post(

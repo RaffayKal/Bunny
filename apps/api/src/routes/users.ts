@@ -70,6 +70,52 @@ usersRouter.patch(
   }),
 );
 
+usersRouter.get(
+  "/me/location",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    res.json({
+      latitude: user.latitude,
+      longitude: user.longitude,
+      enabled: user.latitude != null && user.longitude != null,
+    });
+  }),
+);
+
+usersRouter.patch(
+  "/me/location",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        latitude: z.number().min(-90).max(90).nullable().optional(),
+        longitude: z.number().min(-180).max(180).nullable().optional(),
+        enabled: z.boolean().optional(),
+      })
+      .parse(req.body ?? {});
+    if (body.enabled === undefined && body.latitude === undefined && body.longitude === undefined) {
+      throw new HttpError(400, "Send latitude and longitude, or set enabled to false");
+    }
+    const clear = body.enabled === false || (body.latitude === null && body.longitude === null);
+    if (!clear && (body.latitude == null || body.longitude == null)) {
+      throw new HttpError(400, "Turn location on with both latitude and longitude");
+    }
+    const geo = clear
+      ? { latitude: null as number | null, longitude: null as number | null }
+      : parseOptionalGeoInput(body.latitude, body.longitude);
+    const user = await prisma.user.update({
+      where: { id: (req as AuthedRequest).user.id },
+      data: { latitude: geo.latitude, longitude: geo.longitude },
+    });
+    res.json({
+      latitude: user.latitude,
+      longitude: user.longitude,
+      enabled: user.latitude != null && user.longitude != null,
+    });
+  }),
+);
+
 usersRouter.patch(
   "/me/settings",
   requireAuth,
