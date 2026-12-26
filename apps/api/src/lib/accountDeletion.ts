@@ -110,6 +110,7 @@ async function removeOpenListings(userId: string) {
   await prisma.socialAccount.deleteMany({ where: { userId } });
   await prisma.notificationDismissal.deleteMany({ where: { userId } });
   await prisma.partnerInquiry.updateMany({ where: { userId }, data: { userId: null } });
+  await prisma.opsEscalation.updateMany({ where: { userId }, data: { userId: null } });
 }
 
 async function anonymizeUser(user: User) {
@@ -290,6 +291,7 @@ export async function permanentlyDeleteUserAccount(user: User) {
     where: { OR: [{ blockerId: user.id }, { blockedId: user.id }] },
   });
   await prisma.datingProfile.deleteMany({ where: { userId: user.id } });
+  await prisma.opsEscalation.updateMany({ where: { userId: user.id }, data: { userId: null } });
 
   await prisma.user.delete({ where: { id: user.id } });
   return { mode: "deleted" as const };

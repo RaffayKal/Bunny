@@ -50,9 +50,16 @@ export async function runAssist(opts: {
   draftKind?: AiDraftKind;
   allowGrok?: boolean;
   forceProvider?: Exclude<AiProviderId, "smart">;
+  systemPrompt?: string;
+  fallbackReply?: string;
 }): Promise<AiAssistResult> {
   const draftKind = inferDraftKind(opts.prompt, opts.draftKind);
-  const messages = buildAssistMessages({ mode: opts.mode, prompt: opts.prompt, draftKind });
+  const messages = buildAssistMessages({
+    mode: opts.mode,
+    prompt: opts.prompt,
+    draftKind,
+    systemPrompt: opts.systemPrompt,
+  });
   const providers = opts.forceProvider
     ? AI_PROVIDER_ORDER.filter((provider) => provider.id === opts.forceProvider)
     : AI_PROVIDER_ORDER;
@@ -98,6 +105,6 @@ export async function runAssist(opts: {
     mode: "chat",
     provider: "smart",
     providerLabel: AI_PROVIDER_LABELS.smart,
-    reply: sanitizeAiText(smartChat(opts.prompt)),
+    reply: sanitizeAiText(opts.fallbackReply || smartChat(opts.prompt)),
   };
 }

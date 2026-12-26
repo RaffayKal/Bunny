@@ -44,6 +44,7 @@ import {
   permanentlyDeleteJobPhoto,
 } from "../lib/adminDeletion.js";
 import { registerAdminCommunityRoutes } from "./adminCommunity.js";
+import { listOpsEscalations, OPS_STATUSES, updateOpsEscalation } from "../lib/ops.js";
 
 export const adminRouter = Router();
 
@@ -1546,6 +1547,45 @@ adminRouter.post(
       details: `Froze payment for ${photo.job.title} from photo review`,
     });
     res.json({ photo: await serializeAdminPhoto(photo.id), booking: await serializeAdminBooking(photo.jobId) });
+  }),
+);
+
+adminRouter.get(
+  "/escalations",
+  asyncHandler(async (req, res) => {
+    const query = req.query as Record<string, unknown>;
+    res.json(
+      await listOpsEscalations({
+        status: typeof query.status === "string" ? query.status : undefined,
+        needsOwner: typeof query.needsOwner === "string" ? query.needsOwner : undefined,
+      }),
+    );
+  }),
+);
+
+adminRouter.patch(
+  "/escalations/:id",
+  asyncHandler(async (req, res) => {
+    const admin = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        status: z.enum(OPS_STATUSES).optional(),
+        resolutionNote: z.string().trim().max(2000).optional(),
+      })
+      .parse(req.body ?? {});
+    if (!body.status && body.resolutionNote === undefined) {
+      throw new HttpError(400, "Choose a status or add a resolution note");
+    }
+    const updated = await updateOpsEscalation(routeParam(req.params.id), body);
+    if (!updated) throw new HttpError(404, "Escalation not found");
+    await writeAuditLog({
+      actorId: admin.id,
+      action: "update_ops_escalation",
+      targetType: "ops_escalation",
+      targetId: updated.id,
+      details: `Updated Bunny Desk escalation ${updated.id} to ${updated.status}`,
+    });
+    res.json({ escalation: updated });
   }),
 );
 

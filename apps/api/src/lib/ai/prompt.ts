@@ -20,12 +20,18 @@ Bunny facts you must follow:
 - Custom jobs may include those same non-sexual dating requests.
 - Adult, erotic, or sexual services and prostitution are prohibited in every category and custom job.`;
 
-export function buildAssistMessages(opts: { mode: AiMode; prompt: string; draftKind: AiDraftKind }) {
+export function buildAssistMessages(opts: {
+  mode: AiMode;
+  prompt: string;
+  draftKind: AiDraftKind;
+  systemPrompt?: string;
+}) {
+  const systemPrompt = opts.systemPrompt?.trim() || BUNNY_SYSTEM_PROMPT;
   if (opts.mode === "draft") {
     return [
       {
         role: "system" as const,
-        content: `${BUNNY_SYSTEM_PROMPT}
+        content: `${systemPrompt}
 Return only JSON with keys title, description, categorySlug, suggestedPriceUsd, tips.
 categorySlug must be one of these slugs:
 ${CATEGORY_LINES}
@@ -36,7 +42,7 @@ Write a ${opts.draftKind === "service" ? "worker service listing" : "hirer job p
     ];
   }
   return [
-    { role: "system" as const, content: BUNNY_SYSTEM_PROMPT },
+    { role: "system" as const, content: systemPrompt },
     { role: "user" as const, content: opts.prompt },
   ];
 }
