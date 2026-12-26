@@ -17,7 +17,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useRoyalLocation } from "../lib/location";
 import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
-import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
 import { BRAND_TAGLINE, CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
 import { IconSearch } from "../components/RoyalIcons";
 import { HomeCrests, HomeHeroActions, HomeHeroIntro, HomeProtectStrip } from "../components/HomeHeroIntro";
@@ -447,6 +447,7 @@ export function HomePage() {
                           src={cover}
                           fallback={editorialForKind("listing", listing.category, listing.title)}
                           alt={listing.title}
+                          fallbackAlt={editorialAltForKind("listing", listing.category, listing.title)}
                         />
                       </div>
                       <div className="royal-listing-body">
@@ -468,8 +469,8 @@ export function HomePage() {
                     <Link key={card.id} className="royal-listing" to={href}>
                       <div className="royal-listing-photo">
                         <EditorialPhoto
-                          fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)}
-                          alt={job.title}
+                          fallback={editorialForKind("job", job.category, job.title)}
+                          alt={editorialAltForKind("job", job.category, job.title)}
                         />
                       </div>
                       <div className="royal-listing-body">
@@ -492,7 +493,12 @@ export function HomePage() {
                 return (
                   <Link key={card.id} className="royal-listing" to={`/dating/${profile.userId}`}>
                     <div className="royal-listing-photo">
-                      <EditorialPhoto src={photo} fallback={editorialForKind("dating")} alt={profile.name} />
+                      <EditorialPhoto
+                        src={photo}
+                        fallback={editorialForKind("dating")}
+                        alt={profile.name}
+                        fallbackAlt={editorialAltForKind("dating")}
+                      />
                     </div>
                     <div className="royal-listing-body">
                       <div>

@@ -6,7 +6,7 @@ import { useAuth } from "../lib/auth";
 import { withReturnTo } from "../lib/drafts";
 import { OfferInterestBanner } from "../components/OfferInterestBanner";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
-import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
 
@@ -76,7 +76,10 @@ export function CustomRequestDetailPage() {
   return (
     <div className="stack royal-detail">
       <div className="royal-hero-photo card">
-        <EditorialPhoto fallback={editorialForKind("job", `${request.category} ${request.categoryGroup}`, request.title)} alt={request.title} />
+        <EditorialPhoto
+          fallback={editorialForKind("job", request.category, request.title)}
+          alt={editorialAltForKind("job", request.category, request.title)}
+        />
       </div>
       <div className="card">
         <p className="muted"><Link to="/custom-requests">Custom Requests</Link></p>

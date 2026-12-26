@@ -18,7 +18,7 @@ import { useAuth } from "../lib/auth";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { AuthImage, filesToDataUrls } from "../components/AuthImage";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
-import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
 import { contactInfoError } from "@bunny/shared";
@@ -137,7 +137,10 @@ export function JobDetailPage() {
   return (
     <div className="stack royal-detail">
       <div className="royal-hero-photo card">
-        <EditorialPhoto fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)} alt={job.title} />
+        <EditorialPhoto
+          fallback={editorialForKind("job", job.category, job.title)}
+          alt={editorialAltForKind("job", job.category, job.title)}
+        />
       </div>
       <div className="card">
         <div className="spread">

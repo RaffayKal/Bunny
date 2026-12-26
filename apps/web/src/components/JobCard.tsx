@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatMoney, localeForCountry, locationLabel, type JobSummary } from "@bunny/shared";
-import { EditorialPhoto, editorialForKind } from "./EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind } from "./EditorialPhoto";
 import { RoyalMember } from "./RoyalChrome";
 
 export function JobCard({ job }: { job: JobSummary }) {
@@ -9,8 +9,8 @@ export function JobCard({ job }: { job: JobSummary }) {
     <Link to={href} className="card royal-job-card">
       <div className="royal-listing-photo">
         <EditorialPhoto
-          fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)}
-          alt={job.title}
+          fallback={editorialForKind("job", job.category, job.title)}
+          alt={editorialAltForKind("job", job.category, job.title)}
         />
       </div>
       <div className="spread">

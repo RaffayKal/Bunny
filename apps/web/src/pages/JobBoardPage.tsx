@@ -5,7 +5,7 @@ import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
-import { EditorialPhoto, editorialForKind } from "../components/EditorialPhoto";
+import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalCorners, RoyalMember, RoyalPageCrest } from "../components/RoyalChrome";
 import { contactInfoError } from "@bunny/shared";
 import { withReturnTo } from "../lib/drafts";
@@ -185,7 +185,10 @@ export function JobBoardPage() {
         {openJobs.map((job) => (
           <article key={job.id} className="royal-listing">
             <Link className="royal-listing-photo" to={`/jobs/${job.id}`}>
-              <EditorialPhoto fallback={editorialForKind("job", `${job.category} ${job.categoryGroup}`, job.title)} alt={job.title} />
+              <EditorialPhoto
+                fallback={editorialForKind("job", job.category, job.title)}
+                alt={editorialAltForKind("job", job.category, job.title)}
+              />
             </Link>
             <div className="royal-listing-body">
               <div>
