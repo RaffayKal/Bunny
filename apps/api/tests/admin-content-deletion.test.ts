@@ -32,6 +32,10 @@ async function signup(email: string, name: string) {
     agreedToTerms: true,
   });
   expect(res.status).toBe(201);
+  await request(app)
+    .post("/api/dating/age-verify")
+    .set("Authorization", `Bearer ${res.body.token}`)
+    .send({ dateOfBirth: "1994-06-15", confirm18: true });
   return res.body as { token: string; user: { id: string; email: string } };
 }
 

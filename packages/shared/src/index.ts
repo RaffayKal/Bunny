@@ -41,6 +41,13 @@ export {
 } from "./marketplacePolicy.js";
 
 export {
+  DATING_MIN_AGE,
+  DATING_MAX_AGE,
+  DATING_AGE_RESTRICTED_CODE,
+  DATING_AGE_RESTRICTED_MESSAGE,
+  parseDateOfBirth,
+  ageFromDateOfBirth,
+  isAdultDateOfBirth,
   DATING_PHOTO_LIMIT,
   DATING_PHOTO_MAX_BYTES,
   DATING_PHOTO_MIME_TYPES,

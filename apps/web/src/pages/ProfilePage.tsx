@@ -7,13 +7,11 @@ import { compressSelfieFile } from "../lib/selfie";
 import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { ProhibitedServicesWarning } from "../components/ProhibitedServicesWarning";
-import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 import { DeleteAccountCard } from "../components/DeleteAccountCard";
 import { clearDraft, loadDraft } from "../lib/drafts";
 
 export function ProfilePage() {
   const { user, loading, setUser } = useAuth();
-  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const [form, setForm] = useState({
     name: user?.name || "",
     country: user?.country || "US",
@@ -64,9 +62,15 @@ export function ProfilePage() {
   const [identityError, setIdentityError] = useState("");
   const [backgroundSaved, setBackgroundSaved] = useState("");
   const [backgroundError, setBackgroundError] = useState("");
+  const [checkrEnabled, setCheckrEnabled] = useState(false);
+  const [checkrReady, setCheckrReady] = useState(false);
 
   useEffect(() => {
-    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+    void api<{ categories: CategorySummary[]; checkrEnabled?: boolean }>("/api/meta").then((data) => {
+      setCatalog(data.categories || []);
+      setCheckrEnabled(Boolean(data.checkrEnabled));
+      setCheckrReady(true);
+    });
   }, []);
 
   useEffect(() => {
@@ -257,7 +261,6 @@ export function ProfilePage() {
 
   return (
     <div className="stack">
-      {user ? <AvailabilityAlerts items={alerts.filter((item) => item.type !== "offer")} membershipActive={user.membershipActive} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} error={alertError} /> : null}
       <form className="card" onSubmit={onSubmit}>
         <div className="spread">
           <h1>{user.name}</h1>
@@ -468,7 +471,7 @@ export function ProfilePage() {
         {identitySaved && <div className="notice">{identitySaved}</div>}
         {identityError && <div className="error">{identityError}</div>}
         {user.verifiedBadge ? (
-          <span className="badge trust">Verified</span>
+          <span className="badge verified">Verified</span>
         ) : (
           <div className="identity-methods">
             <div className="identity-method">
@@ -614,7 +617,7 @@ export function ProfilePage() {
           {refreshingIdentity ? "Refreshing…" : "Refresh verification status"}
         </button>
       </div>
-      {user.offerServices ? (
+      {user.offerServices && checkrReady && (checkrEnabled || import.meta.env.DEV) ? (
       <div className="card">
         <h2>Background check</h2>
         <p>Workers can complete an optional Checkr background check to receive a Background Checked badge. This check is worker-only.</p>

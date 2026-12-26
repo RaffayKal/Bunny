@@ -1044,11 +1044,18 @@ async function main() {
   for (const item of datingSeeds) {
     const person = [...createdHelpers, ...createdHirers].find((entry) => entry.email === item.email);
     if (!person) continue;
+    const dateOfBirth = `${new Date().getFullYear() - item.age}-06-15`;
+    await prisma.user.update({
+      where: { id: person.id },
+      data: { dateOfBirth, ageVerifiedAt: new Date() },
+    });
     const profile = await prisma.datingProfile.create({
       data: {
         userId: person.id,
         bio: item.bio,
         age: item.age,
+        dateOfBirth,
+        ageVerifiedAt: new Date(),
         interests: JSON.stringify(item.interests),
         intentTags: JSON.stringify(item.intentTags),
         lookingFor: item.lookingFor,

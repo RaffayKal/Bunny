@@ -4,7 +4,7 @@ export function HelperBadges({ helper }: { helper: PublicUser }) {
   return (
     <div className="row">
       {helper.topBunny && <span className="badge">Top Bunny</span>}
-      {helper.verifiedBadge && <span className="badge trust">ID Verified</span>}
+      {helper.verifiedBadge && <span className="badge verified">Verified</span>}
       {helper.backgroundCheckedBadge && helper.offerServices && (
         <span className="badge trust-checkr">Background Checked (Checkr, worker-only)</span>
       )}

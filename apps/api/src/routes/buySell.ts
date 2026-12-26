@@ -24,6 +24,7 @@ import { assertNoMarketplaceContent } from "../lib/contactFilter.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { optionalAuth, requireAuth, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
+import { messageRateLimit, reportRateLimit } from "../lib/rateLimit.js";
 
 export const buySellRouter = Router();
 
@@ -553,6 +554,7 @@ buySellRouter.post(
   "/listings/:id/messages",
   requireAuth,
   requireMemberToCommunicate,
+  messageRateLimit,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const listing = await loadListing(routeParam(req.params.id));
@@ -591,6 +593,7 @@ buySellRouter.post(
 buySellRouter.post(
   "/listings/:id/report",
   requireAuth,
+  reportRateLimit,
   asyncHandler(async (req, res) => {
     const user = (req as AuthedRequest).user;
     const listing = await loadListing(routeParam(req.params.id));

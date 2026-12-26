@@ -24,6 +24,8 @@ process.env.REDDIT_CLIENT_ID = "reddit-client";
 process.env.REDDIT_CLIENT_SECRET = "reddit-secret";
 process.env.GITHUB_CLIENT_ID = "github-client";
 process.env.GITHUB_CLIENT_SECRET = "github-secret";
+process.env.DISCORD_CLIENT_ID = "discord-client";
+process.env.DISCORD_CLIENT_SECRET = "discord-secret";
 
 const { createApp } = await import("../src/app.ts");
 const { prisma } = await import("../src/db.ts");
@@ -71,6 +73,10 @@ function installProviderMock(provider: string, mock: MockProfile) {
       mock.userAgentSeen?.push(headers.get("User-Agent") || "");
       if (url.includes("/login/oauth/access_token")) return jsonResponse({ access_token: mock.token || "github-token" });
       if (url.includes("/user/emails")) return jsonResponse(mock.emails || []);
+      return jsonResponse(mock.profile);
+    }
+    if (url.includes("discord.com")) {
+      if (url.includes("/oauth2/token")) return jsonResponse({ access_token: mock.token || "discord-token" });
       return jsonResponse(mock.profile);
     }
     throw new Error(`Unexpected OAuth fetch for ${provider}: ${url}`);
@@ -130,13 +136,13 @@ describe("Social OAuth sign-in", () => {
   it("lists configured providers without exposing secrets", async () => {
     const res = await request(app).get("/api/auth/providers");
     expect(res.status).toBe(200);
-    expect(res.body.providers).toHaveLength(5);
+    expect(res.body.providers).toHaveLength(6);
     expect(res.body.providers.every((item: { enabled: boolean }) => item.enabled)).toBe(true);
     expect(JSON.stringify(res.body)).not.toContain("google-secret");
   });
 
   it("builds start redirects with state for every provider and PKCE for X", async () => {
-    for (const provider of ["google", "x", "facebook", "reddit", "github"] as const) {
+    for (const provider of ["google", "x", "facebook", "reddit", "github", "discord"] as const) {
       const res = await request(app)
         .get(`/api/auth/oauth/${provider}/start`)
         .query({ origin: "http://localhost:5173", redirect: "/membership", agreedToTerms: "true" });
@@ -154,6 +160,7 @@ describe("Social OAuth sign-in", () => {
       if (provider === "facebook") expect(location.hostname).toBe("www.facebook.com");
       if (provider === "reddit") expect(location.hostname).toBe("www.reddit.com");
       if (provider === "github") expect(location.hostname).toBe("github.com");
+      if (provider === "discord") expect(location.hostname).toBe("discord.com");
     }
   });
 
@@ -212,6 +219,20 @@ describe("Social OAuth sign-in", () => {
     });
     expect(exchanged.status).toBe(200);
     expect(exchanged.body.user.email).toBe(`github-${RUN}@example.com`);
+  });
+
+  it("creates a new Discord user and signs them in", async () => {
+    const { exchanged } = await finishOAuth("discord", {
+      profile: {
+        id: `discord-${RUN}`,
+        username: "bunnydiscord",
+        global_name: "Discord User",
+        email: `discord-${RUN}@example.com`,
+        verified: true,
+      },
+    });
+    expect(exchanged.status).toBe(200);
+    expect(exchanged.body.user.email).toBe(`discord-${RUN}@example.com`);
   });
 
   it("links a verified Facebook email to an existing Bunny user", async () => {

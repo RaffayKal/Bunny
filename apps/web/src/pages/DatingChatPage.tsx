@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { DATING_CHAT_MEMBERSHIP_NOTE, datingContactInfoError, prohibitedServicesError, type DatingChatDto } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -9,15 +9,20 @@ import { DatingPhotoCarousel } from "../components/DatingPhotoCarousel";
 
 export function DatingChatPage() {
   const { userId } = useParams();
+  const [params] = useSearchParams();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [chat, setChat] = useState<DatingChatDto | null>(null);
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(params.get("starter") || "");
   const [error, setError] = useState("");
-  const [upgrade, setUpgrade] = useState(false);
 
   async function load() {
     if (!userId) return;
+    const status = await api<{ verified: boolean }>("/api/dating/age-status");
+    if (!status.verified) {
+      navigate("/dating");
+      return;
+    }
     const data = await api<{ chat: DatingChatDto }>(`/api/dating/chats/${userId}`);
     setChat(data.chat);
   }
@@ -33,7 +38,7 @@ export function DatingChatPage() {
 
   async function send(e: FormEvent) {
     e.preventDefault();
-    if (!userId) return;
+    if (!userId || !chat?.canSend) return;
     const blocked = datingContactInfoError(body) || prohibitedServicesError(body);
     if (blocked) {
       setError(blocked);
@@ -43,11 +48,9 @@ export function DatingChatPage() {
     try {
       await api(`/api/dating/chats/${userId}/messages`, { method: "POST", body: JSON.stringify({ body }) });
       setBody("");
-      setUpgrade(false);
       await load();
     } catch (err) {
       if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") {
-        setUpgrade(true);
         setError(err.message);
       } else {
         setError(err instanceof Error ? err.message : "Could not send that message");
@@ -55,9 +58,24 @@ export function DatingChatPage() {
     }
   }
 
-  if (loading) return <p>Loading private chat…</p>;
+  async function unmatch() {
+    if (!chat) return;
+    await api(`/api/dating/matches/${chat.otherUser.userId}/unmatch`, { method: "POST" });
+    navigate("/dating");
+  }
+
+  async function reportUnderage() {
+    if (!chat) return;
+    await api(`/api/dating/${chat.otherUser.userId}/report`, {
+      method: "POST",
+      body: JSON.stringify({ reason: "underage", details: "Reported as underage from Dating chat.", block: true }),
+    });
+    navigate("/dating");
+  }
+
+  if (loading) return <div className="skeleton" style={{ minHeight: 240 }} />;
   if (error && !chat) return <div className="error">{error}</div>;
-  if (!chat) return <p>Loading private chat…</p>;
+  if (!chat) return <div className="skeleton" style={{ minHeight: 240 }} />;
 
   return (
     <div className="dating-chat-room card">
@@ -67,7 +85,17 @@ export function DatingChatPage() {
           <h1>Private chat with {chat.otherUser.name}</h1>
           <p className="muted">This match stays in Dating. It is not a job booking.</p>
         </div>
-        <Link className="btn secondary" to={`/dating/${chat.otherUser.userId}`}>View profile</Link>
+        <div className="row">
+          <Link className="btn secondary" to={`/dating/${chat.otherUser.userId}`}>View profile</Link>
+          <button className="btn secondary" type="button" onClick={() => void unmatch()}>Unmatch</button>
+          <button className="btn danger" type="button" onClick={() => {
+            void api(`/api/dating/${chat.otherUser.userId}/report`, {
+              method: "POST",
+              body: JSON.stringify({ reason: "safety", details: "Reported and blocked from Dating chat.", block: true }),
+            }).then(() => navigate("/dating"));
+          }}>Report & Block</button>
+          <button className="btn secondary" type="button" onClick={() => void reportUnderage()}>Report underage user</button>
+        </div>
       </div>
       <DatingPhotoCarousel photos={chat.otherUser.photos} alt={`${chat.otherUser.name} Dating photos`} name={chat.otherUser.name} />
       {chat.otherUser.introNote ? <p><strong>Intro note:</strong> {chat.otherUser.introNote}</p> : null}
@@ -80,20 +108,30 @@ export function DatingChatPage() {
         ))}
         {chat.messages.length === 0 ? <p className="muted">Say hello when you are ready. You can read this room for free.</p> : null}
       </div>
-      {error ? <div className="error">{error}</div> : null}
-      {upgrade || !chat.canSend ? (
-        <div className="notice">
-          {DATING_CHAT_MEMBERSHIP_NOTE}{" "}
-          <Link to={withReturnTo("/membership", `/dating/chat/${chat.otherUser.userId}`)}>Activate membership</Link>
+      {chat.canSend ? (
+        <div className="marketplace-pills">
+          {["Coffee this weekend?", "What does a perfect Sunday look like for you?", "Want to swap favorite local spots?"].map((chip) => (
+            <button key={chip} type="button" onClick={() => setBody(chip)}>{chip}</button>
+          ))}
         </div>
       ) : null}
-      <form className="stack" onSubmit={(e) => void send(e)}>
-        <label className="field">Message
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} placeholder="Write a respectful hello" />
-        </label>
-        <ContactInfoWarning dating values={[body]} />
-        <button className="btn" type="submit">Send message</button>
-      </form>
+      {error ? <div className="error">{error}</div> : null}
+      {!chat.canSend ? (
+        <div className="locked-composer">
+          <p className="muted">{DATING_CHAT_MEMBERSHIP_NOTE}</p>
+          <Link className="btn" to={withReturnTo("/membership", `/dating/chat/${chat.otherUser.userId}`)}>
+            Upgrade to message ($0.99 USD/month + applicable taxes)
+          </Link>
+        </div>
+      ) : (
+        <form className="stack" onSubmit={(e) => void send(e)}>
+          <label className="field">Message
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} placeholder="Write a respectful hello" />
+          </label>
+          <ContactInfoWarning dating values={[body]} />
+          <button className="btn" type="submit">Send message</button>
+        </form>
+      )}
     </div>
   );
 }

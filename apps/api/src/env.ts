@@ -178,6 +178,12 @@ export const env = {
   get githubClientSecret() {
     return readEnv("GITHUB_CLIENT_SECRET");
   },
+  get discordClientId() {
+    return readEnv("DISCORD_CLIENT_ID");
+  },
+  get discordClientSecret() {
+    return readEnv("DISCORD_CLIENT_SECRET");
+  },
   // Underground / stealth helper flags. Not exposed on public status or marketing surfaces.
   get bunnyAiProjectType() {
     return (process.env.BUNNY_AI_PROJECT_TYPE || "underground").toLowerCase();

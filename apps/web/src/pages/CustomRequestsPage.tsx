@@ -4,19 +4,18 @@ import { formatMoney, localeForCountry, locationLabel, type CustomServiceListing
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
-import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 export function CustomRequestsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const mode = params.get("mode") === "offer" ? "offer" : "request";
-  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const [requests, setRequests] = useState<JobSummary[]>([]);
   const [mine, setMine] = useState<JobSummary[]>([]);
   const [helpOffers, setHelpOffers] = useState<CustomServiceListing[]>([]);
   const [q, setQ] = useState("");
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
+  const [sort, setSort] = useState("newest");
   const [error, setError] = useState("");
   const openRequests = requests.filter((request) => request.poster.id !== user?.id);
 
@@ -25,6 +24,7 @@ export function CustomRequestsPage() {
     if (nextQ) query.set("q", nextQ);
     if (nextCountry) query.set("country", nextCountry);
     if (nextCity) query.set("city", nextCity);
+    if (sort) query.set("sort", sort);
     if (mode === "offer") {
       const data = await api<{ offers: CustomServiceListing[] }>(`/api/custom-requests/help-offers?${query.toString()}`);
       setHelpOffers(data.offers);
@@ -49,7 +49,7 @@ export function CustomRequestsPage() {
       <div className="spread">
         <div>
           <h1>Custom Requests</h1>
-          <p className="muted">Request help for a one-off job, or offer help so people can browse and hire you. Posting is free. $0 job fees and no minimum hours.</p>
+          <p className="muted">Request help for a one-off job, or offer help so people can browse and hire you. Posting is free. $0 lead fees, $0 hidden checkout fees, and no minimum hours. You pick who to talk to.</p>
         </div>
         {mode === "offer" ? (
           <Link className="btn" to="/custom-requests/offer">Offer Help</Link>
@@ -62,15 +62,6 @@ export function CustomRequestsPage() {
         <button type="button" className={mode === "offer" ? "active" : ""} onClick={() => setParams({ mode: "offer" })}>Offer Help</button>
       </div>
       {error && <div className="error">{error}</div>}
-      {user ? (
-        <AvailabilityAlerts
-          items={alerts.filter((item) => item.type === "offer")}
-          membershipActive={user.membershipActive}
-          onDismiss={(id) => void dismiss(id)}
-          onDismissAll={() => void dismissAll()}
-          error={alertError}
-        />
-      ) : null}
       <form
         className="filters"
         onSubmit={(e) => {
@@ -81,6 +72,13 @@ export function CustomRequestsPage() {
         <input aria-label="Search custom requests" placeholder={mode === "offer" ? "Search help offers" : "Search custom requests"} value={q} onChange={(e) => setQ(e.target.value)} />
         <CountrySelect value={country} onChange={setCountry} allowEmpty />
         <input aria-label="City, town, or region" placeholder="City, town, or region" value={city} onChange={(e) => setCity(e.target.value)} />
+        {mode === "request" ? (
+          <select aria-label="Sort requests" value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="newest">Newest</option>
+            <option value="highest_budget">Highest budget</option>
+            <option value="lowest_budget">Lowest budget</option>
+          </select>
+        ) : null}
         <button className="btn" type="submit">Filter</button>
       </form>
 

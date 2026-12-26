@@ -29,6 +29,10 @@ async function signup(email: string, name: string) {
     agreedToTerms: true,
   });
   expect(res.status).toBe(201);
+  await request(app)
+    .post("/api/dating/age-verify")
+    .set("Authorization", `Bearer ${res.body.token}`)
+    .send({ dateOfBirth: "1994-06-15", confirm18: true });
   return res.body as { token: string; user: { id: string } };
 }
 
@@ -106,6 +110,7 @@ describe("Bunny product flows", () => {
     const riley = await signup("chat-riley@example.com", "Chat Riley");
     await saveDating(alex.token, "Looking for a coffee meetup and easy conversation.");
     await saveDating(riley.token, "Looking for a coffee meetup and easy conversation.");
+    await activate(riley.token);
 
     await request(app).post(`/api/dating/${riley.user.id}/interested`).set("Authorization", `Bearer ${alex.token}`).send({});
     const matched = await request(app)

@@ -108,18 +108,29 @@ export function CategoryPage() {
         {helpers.map((helper) => {
           const service = helper.matchedService;
           return (
-            <div key={helper.id} className="card">
-              <div className="spread">
-                <strong>{helper.name}</strong>
-                <span className="badge">
-                  {helper.averageRating ? `${helper.averageRating}★` : "New"}
-                </span>
+            <div key={helper.id} className="card helper-card">
+              <div className="helper-card-head">
+                <span className="helper-avatar" aria-hidden="true">{helper.name.slice(0, 1)}</span>
+                <div>
+                  <div className="spread">
+                    <strong>{helper.name}</strong>
+                    {helper.verifiedBadge ? <span className="badge verified">Verified</span> : null}
+                  </div>
+                  <p className="muted">{locationLabel(helper)}</p>
+                </div>
               </div>
-              <p className="muted">{locationLabel(helper)}</p>
+              <div className="trust-pills">
+                <span className="badge">{helper.averageRating ? `${helper.averageRating}★` : "New"}</span>
+                <span className="badge">{helper.reliabilityPercent}% reliable</span>
+                {helper.avgResponseMinutes != null ? <span className="badge">~{helper.avgResponseMinutes} min reply</span> : null}
+                {helper.availableToday ? <span className="badge trust">Available today</span> : null}
+                {helper.bringsOwnTools ? <span className="badge">Brings own tools</span> : null}
+                {helper.hasTruckVan ? <span className="badge">Has truck/van</span> : null}
+              </div>
               <HelperBadges helper={helper} />
               {service && (
-                <p>
-                  {formatMoney(service.rateAmount, service.currency, localeForCountry(helper.country))}
+                <p className="job-price">
+                  From {formatMoney(service.rateAmount, service.currency, localeForCountry(helper.country))}
                   {service.rateType === "hourly" ? "/hr" : " flat"}
                 </p>
               )}

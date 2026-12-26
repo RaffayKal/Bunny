@@ -7,11 +7,9 @@ import { CountrySelect } from "../components/CountrySelect";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { contactInfoError } from "@bunny/shared";
 import { withReturnTo } from "../lib/drafts";
-import { AvailabilityAlerts, useAvailabilityAlerts } from "../components/AvailabilityAlerts";
 
 export function JobBoardPage() {
   const { user } = useAuth();
-  const { items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
   const navigate = useNavigate();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [counties, setCounties] = useState<string[]>([]);
@@ -20,6 +18,7 @@ export function JobBoardPage() {
   const [country, setCountry] = useState("");
   const [city, setCity] = useState("");
   const [category, setCategory] = useState("");
+  const [sort, setSort] = useState("newest");
   const [catalog, setCatalog] = useState<CategorySummary[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -41,6 +40,7 @@ export function JobBoardPage() {
     if (country) params.set("country", country);
     if (city) params.set("city", city);
     if (category) params.set("category", category);
+    if (sort) params.set("sort", sort);
     const data = await api<{ jobs: JobSummary[]; counties: string[] }>(`/api/jobs/board?${params.toString()}`);
     setJobs(data.jobs);
     setCounties(data.counties || []);
@@ -52,7 +52,7 @@ export function JobBoardPage() {
 
   useEffect(() => {
     void load().catch((err) => setError(err.message));
-  }, [user?.id]);
+  }, [user?.id, sort, category]);
 
   function applyCounty(nextCounty: string) {
     setCounty(nextCounty);
@@ -88,8 +88,8 @@ export function JobBoardPage() {
   }
 
   return (
-    <div className="stack">
-      <div className="spread">
+    <div className="stack job-board-page">
+      <div className="spread page-heading">
         <div>
           <h1>Job Board</h1>
           <p className="muted">Workers can browse open jobs hirers are seeking help with, then filter by any county, country, city, or category.</p>
@@ -98,9 +98,8 @@ export function JobBoardPage() {
       </div>
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
-      {user ? <AvailabilityAlerts items={alerts} membershipActive={user.membershipActive} onDismiss={(id) => void dismiss(id)} onDismissAll={() => void dismissAll()} error={alertError} /> : null}
       <form
-        className="filters"
+        className="pill-search job-search"
         onSubmit={(e) => {
           e.preventDefault();
           void load().catch((err) => setError(err.message));
@@ -126,8 +125,26 @@ export function JobBoardPage() {
           ))}
         </select>
         <input aria-label="Search jobs" placeholder="Search jobs" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" type="submit">Filter jobs</button>
+        <select aria-label="Sort jobs" value={sort} onChange={(e) => setSort(e.target.value)}>
+          <option value="newest">Newest</option>
+          <option value="highest_budget">Highest budget</option>
+          <option value="lowest_budget">Lowest budget</option>
+        </select>
+        <button className="btn" type="submit">Show {openJobs.length} jobs</button>
       </form>
+      <div className="marketplace-pills" aria-label="Job categories">
+        <button type="button" className={!category ? "active" : ""} onClick={() => { setCategory(""); void load().catch((err) => setError(err.message)); }}>All categories</button>
+        {catalog.slice(0, 12).map((item) => (
+          <button
+            key={item.slug}
+            type="button"
+            className={category === item.name ? "active" : ""}
+            onClick={() => setCategory(item.name)}
+          >
+            {item.name}
+          </button>
+        ))}
+      </div>
       <div className="county-chips">
         <button type="button" className={!county ? "active" : ""} onClick={() => applyCounty("")}>All counties</button>
         {countySuggestions.map((item) => (
@@ -142,13 +159,19 @@ export function JobBoardPage() {
           <article key={job.id} className="card">
             <div className="spread">
               <span className="badge">{job.categoryGroup || job.category}</span>
-              <strong>
+              <strong className="job-price">
                 {formatMoney(job.budgetAmount, job.currency, localeForCountry(job.country))}
                 {job.budgetType === "hourly" ? "/hr" : " flat"}
               </strong>
             </div>
             <h3 style={{ marginTop: 12 }}>{job.title}</h3>
             <p className="muted">{locationLabel(job)}</p>
+            <div className="trust-pills">
+              <span className="badge trust">$0 lead fees</span>
+              <span className="badge trust">$0 hidden fees</span>
+              <span className="badge trust">No spam calls</span>
+              <span className="badge trust">No minimum hours</span>
+            </div>
             <p>{job.description}</p>
             <p className="muted">
               {job.preferredDate || "Flexible date"}
@@ -201,7 +224,13 @@ export function JobBoardPage() {
           </article>
         ))}
       </div>
-      {openJobs.length === 0 && <p className="muted">No open jobs match those county or location filters.</p>}
+      {openJobs.length === 0 && (
+        <div className="empty-state">
+          <h2>No open jobs match those filters</h2>
+          <p className="muted">Try another county, or post a job if you need help.</p>
+          <Link className="btn" to="/custom-requests/new">Post a job</Link>
+        </div>
+      )}
     </div>
   );
 }

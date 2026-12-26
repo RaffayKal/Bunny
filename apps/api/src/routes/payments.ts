@@ -7,11 +7,21 @@ import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { assertNoRawBankNumbers, assertNoRawCardNumbers, demoBankToken, normalizeCashtag } from "../lib/ids.js";
 import { ensureDefaultPaymentMethod, saveStripePaymentMethod, serializePaymentMethod } from "../lib/methods.js";
 import { releaseHeldPaymentsForWorker, serializeJobPayment } from "../lib/payments.js";
-import { getStripe, stripeConnectError, stripeSetupError } from "../lib/stripe.js";
+import { getStripe, stripeConnectError, stripeSetupError, stripeTokens } from "../lib/stripe.js";
+import { assertBankInput, assertCardInput } from "../lib/paymentInstruments.js";
 import { toSessionUser } from "../lib/users.js";
 import { requireAuth, requireMember, type AuthedRequest } from "../middleware/auth.js";
+import { paymentRateLimit } from "../lib/rateLimit.js";
+import { writeSecurityAudit } from "../lib/security.js";
 
 export const paymentsRouter = Router();
+paymentsRouter.use((req, res, next) => {
+  if (req.method === "GET") {
+    next();
+    return;
+  }
+  paymentRateLimit(req, res, next);
+});
 
 type SetupMethodType = "card" | "cashapp" | "us_bank_account" | "bacs_debit" | "sepa_debit" | "acss_debit";
 
@@ -216,6 +226,194 @@ paymentsRouter.post(
 );
 
 paymentsRouter.post(
+  "/methods/card",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        cardholderName: z.string().min(2).max(80),
+        cardNumber: z.string().min(12).max(24),
+        expiry: z.string().min(4).max(7),
+        cvc: z.string().min(3).max(4),
+        stripePaymentMethodId: z.string().optional(),
+        stripeToken: z.string().optional(),
+      })
+      .parse(req.body ?? {});
+    const card = assertCardInput(body);
+    const stripe = getStripe();
+    if (stripe) {
+      try {
+        const { customerId } = await ensureStripeCustomer(user);
+        let paymentMethodId = body.stripePaymentMethodId || "";
+        if (!paymentMethodId && body.stripeToken) {
+          const created = await stripe.paymentMethods.create({
+            type: "card",
+            card: { token: body.stripeToken },
+          });
+          paymentMethodId = created.id;
+        }
+        if (!paymentMethodId) {
+          const token = await stripeTokens(stripe).create({
+            card: {
+              number: card.cardNumber,
+              exp_month: card.expiry.month,
+              exp_year: card.expiry.year,
+              cvc: card.cvc,
+              name: card.cardholderName,
+            },
+          });
+          const created = await stripe.paymentMethods.create({
+            type: "card",
+            card: { token: token.id },
+          });
+          paymentMethodId = created.id;
+        }
+        await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId });
+        const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
+        const saved = await saveStripePaymentMethod(user.id, pm, { makeDefault: true });
+        await writeSecurityAudit({
+          actorId: user.id,
+          action: "payment_method_added",
+          targetType: "payment_method",
+          targetId: saved.id,
+          details: `Saved ${saved.brand || "card"} ending ${saved.last4}`,
+        });
+        res.status(201).json({ method: serializePaymentMethod(saved) });
+        return;
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        throw stripeSetupError(err);
+      }
+    }
+    await prisma.savedPaymentMethod.updateMany({ where: { userId: user.id }, data: { isDefault: false } });
+    const method = await prisma.savedPaymentMethod.create({
+      data: {
+        userId: user.id,
+        type: "card",
+        brand: card.brand,
+        last4: card.last4,
+        isDemo: true,
+        isDefault: true,
+      },
+    });
+    await writeSecurityAudit({
+      actorId: user.id,
+      action: "payment_method_added",
+      targetType: "payment_method",
+      targetId: method.id,
+      details: `Saved ${method.brand || "card"} ending ${method.last4}`,
+    });
+    res.status(201).json({ method: serializePaymentMethod(method) });
+  }),
+);
+
+paymentsRouter.post(
+  "/methods/bank",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        accountHolderName: z.string().min(2).max(80),
+        routingNumber: z.string().min(1).max(12),
+        accountNumber: z.string().min(1).max(20),
+        confirmAccountNumber: z.string().min(1).max(20),
+        accountType: z.enum(["checking", "savings"]),
+        country: z.string().length(2).optional(),
+        stripePaymentMethodId: z.string().optional(),
+        stripeToken: z.string().optional(),
+      })
+      .parse(req.body ?? {});
+    const bank = assertBankInput(body);
+    const country = (body.country || user.country || "US").toUpperCase();
+    const stripe = getStripe();
+    if (stripe) {
+      try {
+        const { customerId } = await ensureStripeCustomer(user);
+        let paymentMethodId = body.stripePaymentMethodId || "";
+        if (!paymentMethodId) {
+          const token = body.stripeToken
+            ? { id: body.stripeToken }
+            : await stripeTokens(stripe).create({
+                bank_account: {
+                  country,
+                  currency: (user.currency || "usd").toLowerCase(),
+                  account_holder_name: bank.accountHolderName,
+                  account_holder_type: "individual",
+                  routing_number: bank.routingNumber,
+                  account_number: bank.accountNumber,
+                },
+              });
+          const created = await stripe.paymentMethods.create({
+            type: "us_bank_account",
+            us_bank_account: { account_holder_type: "individual" },
+            billing_details: { name: bank.accountHolderName },
+          } as never).catch(async () => {
+            return stripe.customers.createSource(customerId, { source: token.id });
+          });
+          paymentMethodId = "id" in created ? String(created.id) : "";
+          if (paymentMethodId.startsWith("pm_")) {
+            await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId });
+            const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
+            const saved = await saveStripePaymentMethod(user.id, pm, { makeDefault: true });
+            await writeSecurityAudit({
+              actorId: user.id,
+              action: "payment_method_added",
+              targetType: "payment_method",
+              targetId: saved.id,
+              details: `Saved bank account ending ${saved.last4}`,
+            });
+            res.status(201).json({ method: serializePaymentMethod(saved) });
+            return;
+          }
+        } else {
+          await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId });
+          const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
+          const saved = await saveStripePaymentMethod(user.id, pm, { makeDefault: true });
+          await writeSecurityAudit({
+            actorId: user.id,
+            action: "payment_method_added",
+            targetType: "payment_method",
+            targetId: saved.id,
+            details: `Saved bank account ending ${saved.last4}`,
+          });
+          res.status(201).json({ method: serializePaymentMethod(saved) });
+          return;
+        }
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        throw stripeSetupError(err);
+      }
+    }
+    await prisma.savedPaymentMethod.updateMany({ where: { userId: user.id }, data: { isDefault: false } });
+    const method = await prisma.savedPaymentMethod.create({
+      data: {
+        userId: user.id,
+        type: "bank_account",
+        brand: "Bank account",
+        bankName: "Bank account",
+        accountType: bank.accountType,
+        country,
+        rail: bankRailForCountry(country),
+        last4: bank.last4,
+        isDemo: !stripeEnabled(),
+        isDefault: true,
+        stripePaymentMethodId: demoBankToken(),
+      },
+    });
+    await writeSecurityAudit({
+      actorId: user.id,
+      action: "payment_method_added",
+      targetType: "payment_method",
+      targetId: method.id,
+      details: `Saved bank account ending ${method.last4}`,
+    });
+    res.status(201).json({ method: serializePaymentMethod(method) });
+  }),
+);
+
+paymentsRouter.post(
   "/methods/sync",
   requireAuth,
   asyncHandler(async (req, res) => {
@@ -262,6 +460,13 @@ paymentsRouter.delete(
       }
     }
     await prisma.savedPaymentMethod.delete({ where: { id: method.id } });
+    await writeSecurityAudit({
+      actorId: (req as AuthedRequest).user.id,
+      action: "payment_method_removed",
+      targetType: "payment_method",
+      targetId: method.id,
+      details: `Removed payment method ending ${method.last4}`,
+    });
     res.json({ ok: true });
   }),
 );
@@ -313,6 +518,163 @@ paymentsRouter.get(
       orderBy: { createdAt: "desc" },
     });
     res.json({ receipts: payments.map(serializeJobPayment) });
+  }),
+);
+
+paymentsRouter.post(
+  "/payouts/bank",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const current = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        accountHolderName: z.string().min(2).max(80),
+        routingNumber: z.string().min(1).max(12),
+        accountNumber: z.string().min(1).max(20),
+        confirmAccountNumber: z.string().min(1).max(20),
+        accountType: z.enum(["checking", "savings"]),
+        country: z.string().length(2).optional(),
+        cashtag: z.string().optional(),
+        stripeToken: z.string().optional(),
+      })
+      .parse(req.body ?? {});
+    const bank = assertBankInput(body);
+    const country = (body.country || current.country || "US").toUpperCase();
+    const stripe = getStripe();
+    let bankName = "Bank account";
+    let tokenId = demoBankToken();
+    if (stripe) {
+      try {
+        const token = body.stripeToken
+          ? await stripeTokens(stripe).retrieve(body.stripeToken)
+          : await stripeTokens(stripe).create({
+              bank_account: {
+                country,
+                currency: (current.currency || "usd").toLowerCase(),
+                account_holder_name: bank.accountHolderName,
+                account_holder_type: "individual",
+                routing_number: bank.routingNumber,
+                account_number: bank.accountNumber,
+              },
+            });
+        tokenId = token.id;
+        bankName = (token as { bank_account?: { bank_name?: string } }).bank_account?.bank_name || bankName;
+        let accountId = current.stripeConnectAccountId;
+        if (!accountId) {
+          const account = await stripe.accounts.create({
+            type: "custom",
+            country,
+            email: current.email,
+            capabilities: { transfers: { requested: true } },
+            business_type: "individual",
+            metadata: { userId: current.id },
+          });
+          accountId = account.id;
+        }
+        await stripe.accounts.createExternalAccount(accountId, { external_account: token.id });
+        await prisma.user.update({
+          where: { id: current.id },
+          data: { stripeConnectAccountId: accountId },
+        });
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        throw stripeConnectError(err);
+      }
+    }
+    const user = await prisma.user.update({
+      where: { id: current.id },
+      data: {
+        payoutAccountStatus: "active",
+        payoutBankName: bankName,
+        payoutAccountType: bank.accountType,
+        payoutLast4: bank.last4,
+        payoutCountry: country,
+        payoutRail: bankRailForCountry(country),
+        payoutBankNickname: `${bankName} ${bank.accountType}`,
+        payoutBankToken: tokenId,
+        payoutCashtag: body.cashtag ? normalizeCashtag(body.cashtag) : current.payoutCashtag,
+      },
+    });
+    await releaseHeldPaymentsForWorker(user.id);
+    res.json({ user: await toSessionUser(user) });
+  }),
+);
+
+paymentsRouter.post(
+  "/payouts/card",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const current = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        cardholderName: z.string().min(2).max(80),
+        cardNumber: z.string().min(12).max(24),
+        expiry: z.string().min(4).max(7),
+        cvc: z.string().min(3).max(4),
+        country: z.string().length(2).optional(),
+        cashtag: z.string().optional(),
+        stripeToken: z.string().optional(),
+      })
+      .parse(req.body ?? {});
+    const card = assertCardInput(body);
+    const country = (body.country || current.country || "US").toUpperCase();
+    const stripe = getStripe();
+    let tokenId = demoBankToken();
+    let brand = card.brand;
+    if (stripe) {
+      try {
+        const token = body.stripeToken
+          ? await stripeTokens(stripe).retrieve(body.stripeToken)
+          : await stripeTokens(stripe).create({
+              card: {
+                number: card.cardNumber,
+                exp_month: card.expiry.month,
+                exp_year: card.expiry.year,
+                cvc: card.cvc,
+                name: card.cardholderName,
+                currency: (current.currency || "usd").toLowerCase(),
+              },
+            });
+        tokenId = token.id;
+        brand = (token as { card?: { brand?: string } }).card?.brand || brand;
+        let accountId = current.stripeConnectAccountId;
+        if (!accountId) {
+          const account = await stripe.accounts.create({
+            type: "custom",
+            country,
+            email: current.email,
+            capabilities: { transfers: { requested: true } },
+            business_type: "individual",
+            metadata: { userId: current.id },
+          });
+          accountId = account.id;
+        }
+        await stripe.accounts.createExternalAccount(accountId, { external_account: token.id });
+        await prisma.user.update({
+          where: { id: current.id },
+          data: { stripeConnectAccountId: accountId },
+        });
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        throw stripeConnectError(err);
+      }
+    }
+    const user = await prisma.user.update({
+      where: { id: current.id },
+      data: {
+        payoutAccountStatus: "active",
+        payoutBankName: brand,
+        payoutAccountType: "debit",
+        payoutLast4: card.last4,
+        payoutCountry: country,
+        payoutRail: "card",
+        payoutBankNickname: `${brand} debit`,
+        payoutBankToken: tokenId,
+        payoutCashtag: body.cashtag ? normalizeCashtag(body.cashtag) : current.payoutCashtag,
+      },
+    });
+    await releaseHeldPaymentsForWorker(user.id);
+    res.json({ user: await toSessionUser(user) });
   }),
 );
 

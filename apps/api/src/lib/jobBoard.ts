@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { serializeJob } from "./jobs.js";
+import { sortJobsByBudget } from "./budgetSort.js";
 
 const jobInclude = {
   poster: true,
@@ -8,13 +9,21 @@ const jobInclude = {
   _count: { select: { offers: { where: { status: "pending" } } } },
 } as const;
 
+export type JobBoardSort = "newest" | "highest_budget" | "lowest_budget";
+
 export type JobBoardFilters = {
   county?: string;
   country?: string;
   city?: string;
   category?: string;
   q?: string;
+  sort?: string;
 };
+
+export function normalizeJobSort(value?: string): JobBoardSort {
+  if (value === "highest_budget" || value === "lowest_budget" || value === "newest") return value;
+  return "newest";
+}
 
 function containsInsensitive(value: string) {
   return { contains: value };
@@ -26,6 +35,7 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
   const city = filters.city?.trim() || "";
   const category = filters.category?.trim() || "";
   const q = filters.q?.trim() || "";
+  const sort = normalizeJobSort(filters.sort);
 
   const where: Prisma.JobWhereInput = {
     isCustomRequest: true,
@@ -72,9 +82,15 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
   const matched = needle
     ? jobs.filter((job) => job.county.toLowerCase().includes(needle))
     : jobs;
+  const ordered =
+    sort === "highest_budget"
+      ? sortJobsByBudget(matched, "desc")
+      : sort === "lowest_budget"
+        ? sortJobsByBudget(matched, "asc")
+        : matched;
 
   return {
-    jobs: await Promise.all(matched.map((job) => serializeJob(job, viewerId))),
+    jobs: await Promise.all(ordered.map((job) => serializeJob(job, viewerId))),
     counties: countyRows.map((row) => row.county).filter(Boolean),
   };
 }

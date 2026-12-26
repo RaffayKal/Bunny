@@ -137,6 +137,7 @@ export function MarketplacePage() {
                 <div className="marketplace-photo-fallback" />
               )}
               <span className="marketplace-price">{formatMarketplacePrice(listing.priceCents)}</span>
+              <span className="badge marketplace-condition">{MARKETPLACE_CONDITION_LABELS[listing.condition as keyof typeof MARKETPLACE_CONDITION_LABELS] || listing.condition}</span>
             </Link>
             <div className="marketplace-card-body">
               <div className="spread">
@@ -160,7 +161,13 @@ export function MarketplacePage() {
           </article>
         ))}
       </div>
-      {listings.length === 0 ? <p className="muted">No Marketplace listings match those filters.</p> : null}
+      {listings.length === 0 ? (
+        <div className="empty-state">
+          <h2>No listings match</h2>
+          <p className="muted">Try another search, or list an item for free.</p>
+          <Link className="btn" to="/marketplace/sell">Sell an Item</Link>
+        </div>
+      ) : null}
     </div>
   );
 }

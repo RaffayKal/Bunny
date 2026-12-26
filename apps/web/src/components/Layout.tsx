@@ -58,11 +58,10 @@ export function Layout() {
             Bunny
           </NavLink>
           <span className="brand-tagline">Jobs & Dating</span>
-          {datingRoute ? <NavLink to="/dating" className="nav-dating">Dating</NavLink> : null}
         </div>
         <nav className={`nav ${menuOpen ? "open" : ""}`}>
           <NavLink to="/" end>
-            Categories{alertCount > 0 ? <span className="badge warn" style={{ marginLeft: 6 }}>{alertCount}</span> : null}
+            Categories
           </NavLink>
           <NavLink to="/dating" className="nav-dating-text">Dating</NavLink>
           <NavLink to="/marketplace">Marketplace</NavLink>

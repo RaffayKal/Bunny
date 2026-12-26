@@ -33,7 +33,7 @@ export function FavoritesPage() {
     <div className="stack">
       <h1>Favorites</h1>
       {error ? <div className="error">{error}</div> : null}
-      {loading ? <p>Loading favorites…</p> : null}
+      {loading ? <div className="skeleton" style={{ minHeight: 180 }} /> : null}
       <div className="grid jobs">
         {favorites.map((helper) => (
           <div key={helper.id} className="card">
@@ -53,7 +53,13 @@ export function FavoritesPage() {
           </div>
         ))}
       </div>
-      {!loading && !error && favorites.length === 0 && <p className="muted">Favorite a helper from their profile to rebook quickly.</p>}
+      {!loading && !error && favorites.length === 0 && (
+        <div className="empty-state">
+          <h2>No favorites yet</h2>
+          <p className="muted">Save a helper from their profile to rebook in one tap.</p>
+          <Link className="btn" to="/">Browse categories</Link>
+        </div>
+      )}
     </div>
   );
 }

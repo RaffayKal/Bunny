@@ -1,6 +1,7 @@
 import { prisma } from "../db.js";
 import { isProduction, revenueCatApiKey, storeBillingWebhookSecret } from "../env.js";
 import { HttpError } from "./http.js";
+import { timingSafeEqualString } from "./security.js";
 import { activatePaidMembership, membershipExpiry } from "./membership.js";
 
 const ACTIVE_EVENTS = new Set([
@@ -53,7 +54,7 @@ export function assertStoreBillingWebhookAuth(headerValue: string | undefined) {
     return;
   }
   const token = (headerValue || "").replace(/^Bearer\s+/i, "").trim();
-  if (token !== secret) throw new HttpError(401, "Invalid store billing webhook secret");
+  if (!timingSafeEqualString(token, secret)) throw new HttpError(401, "Invalid store billing webhook secret");
 }
 
 export function parseStoreBillingEvent(payload: Record<string, unknown>): StoreBillingEvent {

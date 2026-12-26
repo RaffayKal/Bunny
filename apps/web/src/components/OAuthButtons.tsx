@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, apiUrl } from "../lib/api";
 
-export type OAuthProviderId = "google" | "x" | "facebook" | "reddit" | "github";
+export type OAuthProviderId = "google" | "x" | "facebook" | "reddit" | "github" | "discord";
 
 type ProviderInfo = {
   id: OAuthProviderId;
@@ -16,10 +16,11 @@ const PROVIDER_MARKS: Record<OAuthProviderId, string> = {
   facebook: "f",
   reddit: "R",
   github: "GH",
+  discord: "D",
 };
 
 function isOAuthProviderId(value: string): value is OAuthProviderId {
-  return value === "google" || value === "x" || value === "facebook" || value === "reddit" || value === "github";
+  return value === "google" || value === "x" || value === "facebook" || value === "reddit" || value === "github" || value === "discord";
 }
 
 function enabledProviders(list: unknown): ProviderInfo[] {

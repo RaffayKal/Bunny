@@ -71,12 +71,42 @@ export const uploadRateLimit = createRateLimiter({
   message: "Too many photo uploads. Please wait and try again.",
 });
 
+function userOrIpKey(req: Request) {
+  const auth = typeof req.headers.authorization === "string" ? req.headers.authorization : "";
+  return `${clientKey(req)}|${auth || "anon"}`;
+}
+
 export const aiRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 20,
   message: "Too many assistant requests. Please wait and try again.",
-  keyFor(req) {
-    const auth = typeof req.headers.authorization === "string" ? req.headers.authorization : "";
-    return `${clientKey(req)}|${auth || "anon"}`;
-  },
+  keyFor: userOrIpKey,
+});
+
+export const datingActionRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 80,
+  message: "Too many Dating actions. Please wait and try again.",
+  keyFor: userOrIpKey,
+});
+
+export const messageRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  message: "Too many messages. Please wait and try again.",
+  keyFor: userOrIpKey,
+});
+
+export const reportRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  message: "Too many reports. Please wait and try again.",
+  keyFor: userOrIpKey,
+});
+
+export const paymentRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: "Too many wallet changes. Please wait and try again.",
+  keyFor: userOrIpKey,
 });

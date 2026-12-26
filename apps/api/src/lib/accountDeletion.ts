@@ -6,6 +6,7 @@ import { getStripe } from "./stripe.js";
 import { removeDatingData } from "./dating.js";
 import { removePhotoFile } from "./photos.js";
 import { deleteStoredPhoto } from "./storage.js";
+import { writeSecurityAudit } from "./security.js";
 
 export const DELETED_EMAIL_DOMAIN = "deleted.bunny.invalid";
 export const ACCOUNT_DELETE_CONFIRMATION = "DELETE";
@@ -162,6 +163,13 @@ async function anonymizeUser(user: User) {
 
 export async function deleteUserAccount(user: User) {
   await assertAccountCanBeDeleted(user);
+  await writeSecurityAudit({
+    actorId: user.id,
+    action: "account_deletion",
+    targetType: "user",
+    targetId: user.id,
+    details: "User requested account deletion.",
+  });
   await cancelStripeMembership(user);
   await removeOpenListings(user.id);
 

@@ -20,7 +20,7 @@ import { markHireInterestConverted, recordHireInterest } from "../lib/hireIntere
 import { authorizeJobPayment, freezeJobPayment, refundJobPayment, releaseJobPayment, serializeJobPayment } from "../lib/payments.js";
 import { enableLegalHoldForJob, saveIncomingPhotos, serializePhoto } from "../lib/photos.js";
 import { notifyUsers } from "../lib/email.js";
-import { bookingRateLimit, uploadRateLimit } from "../lib/rateLimit.js";
+import { bookingRateLimit, messageRateLimit, uploadRateLimit } from "../lib/rateLimit.js";
 import { getSignOffWindowHours, resolveLiveCategory } from "../lib/settings.js";
 import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { assertNoContactInfo, isPreHireJob } from "../lib/contactFilter.js";
@@ -211,6 +211,7 @@ async function sendJobBoard(req: AuthedRequest, res: { json: (body: unknown) => 
       city: typeof req.query.city === "string" ? req.query.city : "",
       category: typeof req.query.category === "string" ? req.query.category : "",
       q: typeof req.query.q === "string" ? req.query.q : "",
+      sort: typeof req.query.sort === "string" ? req.query.sort : "",
     },
     (req as AuthedRequest).user?.id,
   );
@@ -245,13 +246,15 @@ jobsRouter.get(
     const jobs = await prisma.job.findMany({
       where: {
         OR: [{ posterId: userId }, { hiredHelperId: userId }],
-        NOT: [{ isCustomRequest: true, status: "open" }, { category: "Dating" }],
+        NOT: [{ category: "Dating" }],
       },
       include: jobInclude,
       orderBy: { createdAt: "desc" },
     });
     const serialized = await Promise.all(jobs.map((job) => serializeJob(job, userId)));
-    res.json({ jobs: serialized, bookings: serialized });
+    const openPosts = serialized.filter((job) => job.isCustomRequest && job.status === "open" && job.poster.id === userId);
+    const bookings = serialized.filter((job) => !(job.isCustomRequest && job.status === "open"));
+    res.json({ jobs: serialized, bookings, openPosts });
   }),
 );
 
@@ -316,7 +319,11 @@ jobsRouter.post(
     const body = openJobSchema.parse(req.body);
     assertNoContactInfo(body.title, body.description, body.neighborhood);
     assertNoProhibitedServices(body.title, body.description, body.neighborhood);
-    const liveCategory = body.category ? await resolveCategory(body.category) : null;
+    const requestedCategory = (body.category || "").trim();
+    const liveCategory = requestedCategory ? await resolveCategory(requestedCategory) : null;
+    if (requestedCategory && requestedCategory !== CUSTOM_CATEGORY_NAME && !liveCategory) {
+      throw new HttpError(400, "Unknown or hidden category");
+    }
     const categoryGroup = (body.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP).trim();
     if (!liveCategory && !isCustomServiceGroup(categoryGroup)) {
       throw new HttpError(400, "Unknown category group");
@@ -393,7 +400,18 @@ jobsRouter.get(
     const viewer = (req as AuthedRequest).user;
     const isParty = viewer && (viewer.id === job.posterId || viewer.id === job.hiredHelperId);
     if (job.isCustomRequest && job.status === "open") {
-      throw new HttpError(403, "Open this custom request from Custom Requests");
+      const serialized = await serializeJob(job, viewer?.id);
+      res.json({
+        job: serialized,
+        booking: serialized,
+        offers: [],
+        payment: null,
+        photos: [],
+        dispute: null,
+        reviews: [],
+        redirectTo: `/custom-requests/${job.id}`,
+      });
+      return;
     }
     if (!isParty && !viewer?.isAdmin) throw new HttpError(403, "Only the hirer and booked helper can view this booking");
     const payment = await prisma.jobPayment.findUnique({
@@ -781,6 +799,7 @@ jobsRouter.post(
   "/:id/messages",
   requireAuth,
   requireMemberToCommunicate,
+  messageRateLimit,
   asyncHandler(async (req, res) => {
     const job = await prisma.job.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!job) throw new HttpError(404, "Booking not found");
