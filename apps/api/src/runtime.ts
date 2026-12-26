@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 export type BunnyD1 = ConstructorParameters<typeof import("@prisma/adapter-d1").PrismaD1>[0];
 
 export type BunnyR2Object = {
@@ -18,20 +20,51 @@ export type BunnyAiBinding = {
   run: (model: string, input: Record<string, unknown>) => Promise<unknown>;
 };
 
-export const bunnyRuntime: {
+export type CloudflareRuntimeBindings = {
   d1?: BunnyD1;
   uploads?: BunnyR2Bucket;
   ai?: BunnyAiBinding;
-} = {};
+};
 
-export function bindCloudflareRuntime(opts: { d1?: BunnyD1; uploads?: BunnyR2Bucket; ai?: BunnyAiBinding }) {
-  bunnyRuntime.d1 = opts.d1;
-  bunnyRuntime.uploads = opts.uploads;
-  bunnyRuntime.ai = opts.ai;
+const isolateRuntime: CloudflareRuntimeBindings = {};
+const requestRuntime = new AsyncLocalStorage<CloudflareRuntimeBindings>();
+
+function currentRuntime(): CloudflareRuntimeBindings {
+  return requestRuntime.getStore() ?? isolateRuntime;
+}
+
+export const bunnyRuntime: CloudflareRuntimeBindings = {
+  get d1() {
+    return currentRuntime().d1;
+  },
+  get uploads() {
+    return currentRuntime().uploads;
+  },
+  get ai() {
+    return currentRuntime().ai;
+  },
+};
+
+export function bindCloudflareRuntime(opts: CloudflareRuntimeBindings) {
+  isolateRuntime.d1 = opts.d1;
+  isolateRuntime.uploads = opts.uploads;
+  isolateRuntime.ai = opts.ai;
+}
+
+export function runWithCloudflareRuntime<T>(opts: CloudflareRuntimeBindings, fn: () => T): T {
+  bindCloudflareRuntime(opts);
+  return requestRuntime.run(
+    {
+      d1: opts.d1,
+      uploads: opts.uploads,
+      ai: opts.ai,
+    },
+    fn,
+  );
 }
 
 export function clearCloudflareRuntime() {
-  bunnyRuntime.d1 = undefined;
-  bunnyRuntime.uploads = undefined;
-  bunnyRuntime.ai = undefined;
+  isolateRuntime.d1 = undefined;
+  isolateRuntime.uploads = undefined;
+  isolateRuntime.ai = undefined;
 }
