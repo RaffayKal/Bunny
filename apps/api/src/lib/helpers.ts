@@ -7,6 +7,7 @@ import {
 } from "@bunny/shared";
 import { prisma } from "../db.js";
 import { isMembershipActive, toPublicUser } from "./users.js";
+import { applyDistance, parseViewerGeo, pointFromRecord } from "./geo.js";
 
 export function serializeService(service: HelperService): HelperServiceDto {
   return {
@@ -87,6 +88,9 @@ export async function listHelpers(opts: {
   availableToday?: boolean;
   bringsOwnTools?: boolean;
   hasTruckVan?: boolean;
+  lat?: string;
+  lng?: string;
+  radiusMiles?: string;
 }) {
   const helpers = await prisma.user.findMany({
     where: {
@@ -106,7 +110,13 @@ export async function listHelpers(opts: {
   const active = helpers.filter(
     (helper) => helperOffersServices(helper) && helper.services.some((service) => serviceMatchesCategory(service, opts.category)),
   );
-  return Promise.all(active.map((helper) => toHelperListing(helper, opts.category)));
+  const listings = await Promise.all(active.map((helper) => toHelperListing(helper, opts.category)));
+  const viewerGeo = parseViewerGeo({ lat: opts.lat, lng: opts.lng, radiusMiles: opts.radiusMiles });
+  return applyDistance(
+    listings.map((listing, index) => ({ listing, helper: active[index]! })),
+    viewerGeo,
+    (item) => pointFromRecord(item.helper),
+  ).map((item) => ({ ...item.listing, distanceMiles: item.distanceMiles }));
 }
 
 export async function listCustomServices(opts: {
@@ -114,6 +124,9 @@ export async function listCustomServices(opts: {
   country?: string;
   city?: string;
   q?: string;
+  lat?: string;
+  lng?: string;
+  radiusMiles?: string;
 }): Promise<CustomServiceListing[]> {
   const helpers = await prisma.user.findMany({
     where: {
@@ -128,7 +141,7 @@ export async function listCustomServices(opts: {
   });
   const catalog = opts.category ? categoryByName(opts.category) : undefined;
   const q = opts.q?.trim().toLowerCase() || "";
-  const listings: CustomServiceListing[] = [];
+  const listings: Array<CustomServiceListing & { helperRecord: User }> = [];
   for (const helper of helpers.filter(helperOffersServices)) {
     const listing = await toHelperListing(helper, opts.category || CUSTOM_CATEGORY_NAME);
     for (const service of helper.services.filter((item) => item.isCustom)) {
@@ -149,8 +162,14 @@ export async function listCustomServices(opts: {
       ) {
         continue;
       }
-      listings.push({ ...serializeService(service), helper: listing });
+      listings.push({ ...serializeService(service), helper: listing, helperRecord: helper });
     }
   }
-  return listings;
+  const viewerGeo = parseViewerGeo({ lat: opts.lat, lng: opts.lng, radiusMiles: opts.radiusMiles });
+  return applyDistance(listings, viewerGeo, (item) => pointFromRecord(item.helperRecord)).map(
+    ({ helperRecord: _helperRecord, ...item }) => ({
+      ...item,
+      helper: { ...item.helper, distanceMiles: item.distanceMiles },
+    }),
+  );
 }

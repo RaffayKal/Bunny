@@ -1,9 +1,32 @@
 import { bankRailForCountry, countryByCode } from "./countries.js";
 
 export {
+  DISTANCE_RADIUS_MILES,
+  haversineMiles,
+  roundDistanceMiles,
+  formatDistanceMiles,
+  parseCoordinate,
+  parseGeoPoint,
+  parseRadiusMiles,
+  distanceForPoint,
+  sortByClosest,
+  isValidLatitude,
+  isValidLongitude,
+  type DistanceRadiusMiles,
+  type GeoPoint,
+} from "./geo.js";
+
+export {
   CATEGORY_GROUPS,
   JOB_CATEGORIES,
   JOB_CATEGORY_CATALOG,
+  PAID_JOB_CATEGORY_CATALOG,
+  DATING_CATEGORY_SLUG,
+  DATING_CATEGORY_NAME,
+  DATING_PAID_JOB_REJECTED_MESSAGE,
+  isDatingJobCategory,
+  isPaidJobCategory,
+  paidJobCategories,
   categoryByName,
   categoryBySlug,
   searchCategories,
@@ -335,6 +358,7 @@ export type PublicUser = {
   helperCancelCount: number;
   verifiedBadge?: boolean;
   backgroundCheckedBadge?: boolean;
+  distanceMiles?: number | null;
 };
 
 export type HelperServiceDto = {
@@ -352,6 +376,7 @@ export type HelperServiceDto = {
 
 export type CustomServiceListing = HelperServiceDto & {
   helper: HelperListing;
+  distanceMiles?: number | null;
 };
 
 export type HelperListing = PublicUser & {
@@ -437,6 +462,7 @@ export type JobSummary = {
   cancelledBy: string;
   noShow: boolean;
   bunnyFee: number;
+  distanceMiles?: number | null;
 };
 
 export type OfferDto = {

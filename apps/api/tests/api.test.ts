@@ -104,8 +104,8 @@ describe("Bunny API", () => {
     expect(meta.status).toBe(200);
     expect(meta.body.countries.length).toBeGreaterThanOrEqual(240);
     expect(meta.body.currencies).toEqual(expect.arrayContaining(["USD", "NGN", "KES", "BRL", "PHP", "SAR", "PLN", "COP", "ARS"]));
-    expect(meta.body.categories.length).toBe(38);
-    expect(meta.body.categories.some((item: { name: string }) => item.name === "Dating")).toBe(true);
+    expect(meta.body.categories.length).toBe(37);
+    expect(meta.body.categories.some((item: { name: string }) => item.name === "Dating")).toBe(false);
     expect(meta.body.categories.some((item: { name: string }) => item.name === "Massage & Wellness")).toBe(false);
     expect(meta.body.categories.some((item: { name: string }) => item.name === "Chiropractor")).toBe(false);
     expect(meta.body.categories.some((item: { name: string }) => item.name === "Social & Event Companion")).toBe(false);
@@ -116,7 +116,8 @@ describe("Bunny API", () => {
 
     const categories = await request(app).get("/api/categories");
     expect(categories.status).toBe(200);
-    expect(categories.body.categories.length).toBe(38);
+    expect(categories.body.categories.length).toBe(37);
+    expect(categories.body.categories.some((item: { name: string }) => item.name === "Dating")).toBe(false);
     expect(categories.body.categories[0].group).toBeTruthy();
 
     const jobs = await request(app).get("/api/jobs");
@@ -1918,7 +1919,7 @@ describe("Bunny API", () => {
     expect(accepted.body.job.status).toBe("hired");
   });
 
-  it("adds Dating to existing catalogs and allows non-sexual dating custom jobs", async () => {
+  it("keeps Dating as its own tab and rejects Dating as a paid job or custom request category", async () => {
     await prisma.platformCategory.deleteMany({ where: { slug: "dating" } });
     await prisma.platformCategory.createMany({
       data: [
@@ -1929,11 +1930,12 @@ describe("Bunny API", () => {
     });
     const restored = await request(app).get("/api/meta");
     expect(restored.status).toBe(200);
-    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "dating")).toBe(true);
+    expect(restored.body.categories.some((item: { slug: string }) => item.slug === "dating")).toBe(false);
     expect(restored.body.categories.some((item: { slug: string }) => item.slug === "massage")).toBe(false);
     expect(restored.body.categories.some((item: { slug: string }) => item.slug === "chiropractor")).toBe(false);
     expect(restored.body.categories.some((item: { slug: string }) => item.slug === "companion")).toBe(false);
-    expect(restored.body.categories.length).toBe(38);
+    expect(restored.body.categories.length).toBe(37);
+    expect(await prisma.platformCategory.findUnique({ where: { slug: "dating" } })).toBeTruthy();
 
     const helper = await signup("dating-helper@example.com", "Dating Helper");
     const listed = await request(app)
@@ -1946,7 +1948,7 @@ describe("Bunny API", () => {
           { category: "Dating", rateType: "hourly", rateAmount: 35, experience: "Casual coffee dates and social introductions." },
         ],
       });
-    expect(listed.status).toBe(200);
+    expect(listed.status).toBe(400);
 
     const hirer = await signup("dating-hirer@example.com", "Dating Hirer");
     const datingJob = await request(app)
@@ -1954,7 +1956,7 @@ describe("Bunny API", () => {
       .set("Authorization", `Bearer ${hirer.token}`)
       .send({
         title: "Coffee date this Sunday",
-        description: "Looking for a strictly non-sexual dating companion for a casual coffee meetup.",
+        description: "Looking for a dating companion for a casual coffee meetup.",
         category: "Dating",
         country: "US",
         city: "Austin",
@@ -1962,13 +1964,45 @@ describe("Bunny API", () => {
         budgetType: "flat",
         budgetAmount: 40,
       });
-    expect(datingJob.status).toBe(201);
-    expect(datingJob.body.request.category).toBe("Dating");
-    expect(datingJob.body.request.categoryGroup).toBe("Events & Creative");
+    expect(datingJob.status).toBe(400);
+
+    const datingPostedJob = await request(app)
+      .post("/api/jobs")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        title: "Dinner date this Saturday",
+        description: "Looking for a dating companion for a casual dinner meetup.",
+        category: "Dating",
+        country: "US",
+        city: "Austin",
+        postalCode: "78704",
+        budgetType: "flat",
+        budgetAmount: 40,
+      });
+    expect(datingPostedJob.status).toBe(400);
 
     const board = await request(app).get("/api/jobs/board?category=Dating");
     expect(board.status).toBe(200);
-    expect(board.body.jobs.some((item: { id: string }) => item.id === datingJob.body.request.id)).toBe(true);
+    expect(board.body.jobs.every((item: { category: string }) => item.category !== "Dating")).toBe(true);
+
+    const datingProfile = await request(app)
+      .put("/api/dating/me")
+      .set("Authorization", `Bearer ${hirer.token}`)
+      .send({
+        bio: "Looking for coffee conversations and easy first dates.",
+        interests: ["Coffee", "Walks"],
+        intentTags: ["Coffee / Casual Date"],
+        lookingFor: "Casual dating",
+        country: "US",
+        city: "Austin",
+      });
+    expect(datingProfile.status).toBe(200);
+
+    const datingBrowse = await request(app)
+      .get("/api/dating?city=Austin")
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(datingBrowse.status).toBe(200);
+    expect(Array.isArray(datingBrowse.body.profiles)).toBe(true);
 
     const blockedJob = await request(app)
       .post("/api/custom-requests")

@@ -18,8 +18,8 @@ export function TermsPage() {
       <h2>Disputes</h2>
       <p>A hirer can report an issue and freeze the Protected Payment. Bunny reviews photos, messages, and booking records, then releases payment, issues a partial refund, or refunds the hirer in full.</p>
       <h2>Allowed services</h2>
-      <p>Bunny lists everyday local help, including Dating. Dating is for meeting local people for coffee, dinner, and social introductions. See the <Link to="/guidelines">Community Guidelines</Link> for photo and conduct rules.</p>
-      <p>Custom jobs may cover one-off local help that does not fit a listed category. See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
+      <p>Bunny lists everyday local and remote help, plus a Marketplace for buying and selling. Dating is a separate social tab for meeting people. It is not part of paid Jobs or Custom Requests. See the <Link to="/guidelines">Community Guidelines</Link> for Dating photo and conduct rules.</p>
+      <p>Custom jobs may cover one-off local help that does not fit a listed category. Dating meetups are not posted as paid jobs or custom requests. See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
       <h2>Acceptable use</h2>
       <p>Do not use Bunny for illegal work, harassment, or fraud. See the <Link to="/guidelines">Community Guidelines</Link> for what you can post. Bunny may suspend accounts that break these terms.</p>
       <p><Link to="/guidelines">Community Guidelines</Link> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/safety">Payment Protection & Safety</Link></p>
@@ -32,10 +32,12 @@ export function GuidelinesPage() {
     <article className="card legal">
       <h1>Community Guidelines</h1>
       <p className="muted">Last updated December 25, 2026</p>
-      <p>Bunny is a local-help marketplace for lawful, everyday jobs. These guidelines apply to category listings, custom services, custom job requests, bookings, profiles, and messages.</p>
+      <p>Bunny is a local-help marketplace for lawful, everyday jobs. These guidelines apply to category listings, custom services, custom job requests, bookings, profiles, Dating, and messages.</p>
       <h2>What you can post</h2>
-      <p>You may offer or request listed categories, including Dating. Custom jobs may also cover one-off lawful help that does not fit a listed category.</p>
+      <p>You may offer or request listed job categories. Custom jobs may also cover one-off lawful help that does not fit a listed category.</p>
       <p>{CUSTOM_JOB_POLICY_NOTE}</p>
+      <h2>Dating</h2>
+      <p>Dating is strictly its own social tab. Use Dating to create a profile, browse, like, match, and chat. Do not post paid dating jobs, paid coffee dates, paid dinner dates, or paid dating custom requests. Dating is not a Jobs category and is not a Custom Request category.</p>
       <h2>What is not allowed</h2>
       <p>{PROHIBITED_SERVICES_NOTE} Do not post, offer, request, or message about adult services, erotic services, sexual services, escort services of a sexual nature, or prostitution. Do not use a listed category or a custom job to disguise that activity.</p>
       <p>Dating photos must be safe for work. Do not upload nudity, explicit content, or photos of anyone under 18. Intro notes must stay respectful and non-sexual. Bunny may hide reported or blocked Dating profiles and photos.</p>
@@ -88,7 +90,7 @@ export function SafetyPage() {
       <p>Reporting an issue freezes the Protected Payment. Both sides can share photos and messages. The Bunny owner reviews the booking and can release payment, refund part of the amount, or refund the hirer in full.</p>
       <h2>Safety</h2>
       <p>Meet in appropriate places, keep communication in Bunny, and do not share full bank or card numbers in chat. Report unsafe behavior through a dispute or by contacting the owner.</p>
-      <p>Meet in appropriate public places. See the <Link to="/guidelines">Community Guidelines</Link> for Dating photo and conduct rules.</p>
+      <p>Dating stays on its own social tab and is not booked as a paid job. Meet in appropriate public places. See the <Link to="/guidelines">Community Guidelines</Link> for Dating photo and conduct rules.</p>
       <p><Link to="/terms">Terms of Service</Link> · <Link to="/guidelines">Community Guidelines</Link> · <Link to="/privacy">Privacy Policy</Link></p>
     </article>
   );

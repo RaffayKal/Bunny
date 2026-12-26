@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { customServiceVisibleOnCategory } from "@bunny/shared";
+import { customServiceVisibleOnCategory, isDatingJobCategory } from "@bunny/shared";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { listCustomServices, listHelpers, toHelperListing } from "../lib/helpers.js";
 import { listPlatformCategories, resolveLiveCategory } from "../lib/settings.js";
@@ -18,9 +18,12 @@ categoriesRouter.get(
     const country = typeof req.query.country === "string" ? req.query.country.toUpperCase() : "";
     const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
     const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
-    const helpers = await listHelpers({ country, city });
-    const customServices = await listCustomServices({ country, city, q: q || undefined });
-    const catalog = await listPlatformCategories();
+    const lat = typeof req.query.lat === "string" ? req.query.lat : "";
+    const lng = typeof req.query.lng === "string" ? req.query.lng : "";
+    const radiusMiles = typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "";
+    const helpers = await listHelpers({ country, city, lat, lng, radiusMiles });
+    const customServices = await listCustomServices({ country, city, q: q || undefined, lat, lng, radiusMiles });
+    const catalog = await listPlatformCategories({ paidJobsOnly: true });
     const categories = catalog
       .filter((category) =>
         !q ||
@@ -48,7 +51,9 @@ helpersRouter.get(
   asyncHandler(async (req, res) => {
     const rawCategory = typeof req.query.category === "string" ? req.query.category : "";
     const resolved = rawCategory ? await resolveCategory(rawCategory) : null;
-    if (rawCategory && (!resolved || !resolved.active)) throw new HttpError(404, "Category not found");
+    if (rawCategory && (!resolved || !resolved.active || isDatingJobCategory(resolved.slug) || isDatingJobCategory(resolved.name))) {
+      throw new HttpError(404, "Category not found");
+    }
     const category = resolved?.name || "";
     const country = typeof req.query.country === "string" ? req.query.country.toUpperCase() : "";
     const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
@@ -62,12 +67,18 @@ helpersRouter.get(
       availableToday: flag(req.query.availableToday),
       bringsOwnTools: flag(req.query.bringsOwnTools),
       hasTruckVan: flag(req.query.hasTruckVan),
+      lat: typeof req.query.lat === "string" ? req.query.lat : "",
+      lng: typeof req.query.lng === "string" ? req.query.lng : "",
+      radiusMiles: typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "",
     });
     const customServices = await listCustomServices({
       category: category || undefined,
       country,
       city,
       q: q || undefined,
+      lat: typeof req.query.lat === "string" ? req.query.lat : "",
+      lng: typeof req.query.lng === "string" ? req.query.lng : "",
+      radiusMiles: typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "",
     });
     res.json({ helpers, customServices, category: category ? (resolved ?? (await resolveCategory(category))) : null });
   }),

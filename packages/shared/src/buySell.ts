@@ -148,6 +148,7 @@ export type MarketplaceListingDto = {
   saved: boolean;
   saveCount: number;
   offerCount: number;
+  distanceMiles?: number | null;
 };
 
 export type MarketplaceOfferDto = {

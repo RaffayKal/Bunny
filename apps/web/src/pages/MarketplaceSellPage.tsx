@@ -17,6 +17,7 @@ import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
 import { DividerGem } from "../components/Ornaments";
 import { BunnyListingHelper } from "../components/BunnyListingHelper";
+import { UseCurrentLocationButton } from "../components/UseCurrentLocationButton";
 
 async function filesToDataUrls(files: File[]) {
   return Promise.all(
@@ -49,6 +50,8 @@ export function MarketplaceSellPage() {
   const [state, setState] = useState("");
   const [county, setCounty] = useState("");
   const [city, setCity] = useState(user?.city || "");
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [coverId, setCoverId] = useState("");
   const [error, setError] = useState("");
@@ -131,6 +134,7 @@ export function MarketplaceSellPage() {
           state,
           county,
           city,
+          ...(latitude != null && longitude != null ? { latitude, longitude } : {}),
         }),
       });
       for (const photo of orderedPhotos) {
@@ -247,6 +251,7 @@ export function MarketplaceSellPage() {
         <div className="field"><label>State / region</label><input value={state} onChange={(event) => setState(event.target.value)} /></div>
         <div className="field"><label>County</label><input value={county} onChange={(event) => setCounty(event.target.value)} /></div>
         <div className="field"><label>City</label><input value={city} onChange={(event) => setCity(event.target.value)} required /></div>
+        <UseCurrentLocationButton onLocated={(coords) => { setLatitude(coords.latitude); setLongitude(coords.longitude); }} />
       </div>
       </>
       )}

@@ -111,6 +111,7 @@ export type DatingProfileDto = {
   matched: boolean;
   interestedInYou: boolean;
   introNote: string | null;
+  distanceMiles?: number | null;
 };
 
 export const DATING_REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;

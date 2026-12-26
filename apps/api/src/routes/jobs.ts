@@ -7,7 +7,9 @@ import {
   DISPUTE_REASONS,
   categoryByName,
   currencyForCountry,
+  DATING_PAID_JOB_REJECTED_MESSAGE,
   isCustomServiceGroup,
+  isDatingJobCategory,
   isSupportedCountry,
 } from "@bunny/shared";
 import { prisma } from "../db.js";
@@ -26,6 +28,7 @@ import { maybePhotoUpload, uploadedFiles } from "../lib/upload.js";
 import { assertNoContactInfo, isPreHireJob } from "../lib/contactFilter.js";
 import { assertNoProhibitedServices } from "../lib/marketplacePolicy.js";
 import { isMembershipActive } from "../lib/users.js";
+import { parseOptionalGeoInput } from "../lib/geo.js";
 import { optionalAuth, requireAuth, requireMember, requireMemberToCommunicate, type AuthedRequest } from "../middleware/auth.js";
 
 export const jobsRouter = Router();
@@ -70,8 +73,8 @@ async function createBooking(req: AuthedRequest, body: {
   if (helper.id === req.user.id) throw new HttpError(400, "You cannot book yourself");
   const category = (await resolveCategory(body.category)) || (body.serviceId ? CUSTOM_CATEGORY_NAME : "");
   if (!category) throw new HttpError(400, "Unknown or hidden category");
-  if (category === "Dating") {
-    throw new HttpError(400, "Dating matches use a private chat, not job bookings");
+  if (isDatingJobCategory(category) || isDatingJobCategory(body.category)) {
+    throw new HttpError(400, DATING_PAID_JOB_REJECTED_MESSAGE);
   }
   const catalog = categoryByName(category);
   const service = body.serviceId
@@ -212,6 +215,9 @@ async function sendJobBoard(req: AuthedRequest, res: { json: (body: unknown) => 
       category: typeof req.query.category === "string" ? req.query.category : "",
       q: typeof req.query.q === "string" ? req.query.q : "",
       sort: typeof req.query.sort === "string" ? req.query.sort : "",
+      lat: typeof req.query.lat === "string" ? req.query.lat : "",
+      lng: typeof req.query.lng === "string" ? req.query.lng : "",
+      radiusMiles: typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "",
     },
     (req as AuthedRequest).user?.id,
   );
@@ -274,6 +280,8 @@ const openJobSchema = z.object({
   budgetAmount: z.number().positive(),
   currency: z.string().length(3).optional(),
   hours: z.number().positive().optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
 });
 
 jobsRouter.post(
@@ -324,12 +332,16 @@ jobsRouter.post(
     if (requestedCategory && requestedCategory !== CUSTOM_CATEGORY_NAME && !liveCategory) {
       throw new HttpError(400, "Unknown or hidden category");
     }
+    if (isDatingJobCategory(requestedCategory) || isDatingJobCategory(liveCategory)) {
+      throw new HttpError(400, DATING_PAID_JOB_REJECTED_MESSAGE);
+    }
     const categoryGroup = (body.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP).trim();
     if (!liveCategory && !isCustomServiceGroup(categoryGroup)) {
       throw new HttpError(400, "Unknown category group");
     }
     const currency = (body.currency || currencyForCountry(body.country)).toUpperCase();
     if (!(CURRENCIES as readonly string[]).includes(currency)) throw new HttpError(400, "Unknown currency");
+    const geo = parseOptionalGeoInput(body.latitude, body.longitude);
     const job = await prisma.job.create({
       data: {
         posterId: user.id,
@@ -343,6 +355,8 @@ jobsRouter.post(
         county: body.county?.trim() || "",
         neighborhood: body.neighborhood?.trim() || "",
         postalCode: body.postalCode.trim(),
+        latitude: geo.latitude,
+        longitude: geo.longitude,
         preferredDate: body.preferredDate || "",
         preferredTime: body.preferredTime || "",
         budgetType: body.budgetType,

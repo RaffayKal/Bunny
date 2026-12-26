@@ -18,7 +18,7 @@ export function TermsScreen() {
       <Text style={ui.h2}>Disputes</Text>
       <Text>A hirer can freeze the Protected Payment. Bunny reviews the booking and can release payment, issue a partial refund, or refund the hirer in full.</Text>
       <Text style={ui.h2}>Allowed services</Text>
-      <Text>Dating is for meeting local people for coffee, dinner, and social introductions. See Community Guidelines for photo and conduct rules.</Text>
+      <Text>Dating is a separate social tab for meeting people. It is not part of paid Jobs or Custom Requests. See Community Guidelines for Dating photo and conduct rules.</Text>
       <Text style={ui.h2}>Acceptable use</Text>
       <Text>Do not use Bunny for illegal work, harassment, or fraud. See Community Guidelines for what you can post.</Text>
     </ScrollView>
@@ -31,7 +31,9 @@ export function GuidelinesScreen() {
       <Text style={ui.title}>Community Guidelines</Text>
       <Text>Bunny is a local-help marketplace for lawful, everyday jobs. These guidelines apply to category listings, custom services, custom job requests, bookings, profiles, and messages.</Text>
       <Text style={ui.h2}>What you can post</Text>
+      <Text>You may offer or request listed job categories. Custom jobs may cover one-off lawful help that does not fit a listed category.</Text>
       <Text>{CUSTOM_JOB_POLICY_NOTE}</Text>
+      <Text>Dating is strictly its own social tab. Do not post paid dating jobs, paid coffee dates, paid dinner dates, or paid dating custom requests.</Text>
       <Text style={ui.h2}>What is not allowed</Text>
       <Text>{PROHIBITED_SERVICES_NOTE} Do not use a listed category or a custom job to disguise adult, erotic, or sexual services.</Text>
       <Text>Do not use Bunny for illegal work, harassment, fraud, or sharing contact details or outside payment links before a booking is protected in the app.</Text>

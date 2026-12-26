@@ -1,4 +1,4 @@
-import { JOB_CATEGORY_CATALOG, categoryByName, categoryBySlug } from "@bunny/shared";
+import { JOB_CATEGORY_CATALOG, categoryByName, categoryBySlug, paidJobCategories } from "@bunny/shared";
 import { prisma } from "../db.js";
 import { env } from "../env.js";
 
@@ -186,13 +186,13 @@ export async function ensurePlatformDefaults() {
   }
 }
 
-export async function listPlatformCategories(opts?: { includeHidden?: boolean }) {
+export async function listPlatformCategories(opts?: { includeHidden?: boolean; paidJobsOnly?: boolean }) {
   await ensurePlatformDefaults();
   const rows = await prisma.platformCategory.findMany({
     where: opts?.includeHidden ? undefined : { active: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
-  return rows.map((row) => ({
+  const categories = rows.map((row) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
@@ -202,6 +202,7 @@ export async function listPlatformCategories(opts?: { includeHidden?: boolean })
     active: row.active,
     sortOrder: row.sortOrder,
   }));
+  return opts?.paidJobsOnly ? paidJobCategories(categories) : categories;
 }
 
 export async function resolveLiveCategory(value: string) {
@@ -237,7 +238,7 @@ export async function getPublicSettings() {
     signOffWindowHours: await getSignOffWindowHours(),
     allowNewSignups: await getAllowNewSignups(),
     announcementBanner: await getAnnouncementBanner(),
-    categories: await listPlatformCategories(),
+    categories: await listPlatformCategories({ paidJobsOnly: true }),
     ...(await getPlatformControls()),
   };
 }

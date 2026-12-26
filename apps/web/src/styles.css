@@ -1137,6 +1137,44 @@ body:has(.home-route) {
   box-shadow: 0 16px 36px rgba(42, 21, 32, 0.12);
 }
 .royal-location .country-select { min-width: 0; width: 100%; }
+.location-discover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.location-discover.compact { margin: 0; }
+.location-discover .btn,
+.use-current-location .btn { min-height: 44px; }
+.location-radius { margin: 0; min-width: 140px; }
+.location-radius select { min-height: 44px; }
+.distance-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff8ee;
+  color: var(--royal-gold-text, #8c6a2f);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.use-current-location { display: grid; gap: 6px; grid-column: 1 / -1; }
+.use-current-location .btn { width: fit-content; max-width: 100%; }
+.filter-sheet .location-discover { margin: 8px 0 20px; padding-bottom: 12px; }
+.filter-sheet .location-discover .muted { display: block; width: 100%; line-height: 1.4; }
+.filter-sheet .row:last-child { padding-top: 12px; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
 .royal-location .country-select-button,
 .royal-location input {
   min-height: 48px;
@@ -1400,6 +1438,62 @@ body:has(.home-route) {
   color: var(--royal-muted);
   font-size: 0.86rem;
 }
+
+.royal-hero-intro {
+  width: min(680px, calc(100% - 32px));
+  margin: 10px auto 0;
+  text-align: center;
+}
+.royal-hero-intro h1 {
+  margin: 0;
+  font-family: var(--royal-font-display);
+  font-size: clamp(1.35rem, 4.4vw, 1.85rem);
+  line-height: 1.25;
+  color: var(--royal-ink);
+}
+.royal-hero-explain {
+  margin: 8px 0 0;
+  color: var(--royal-muted);
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+.royal-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: min(680px, calc(100% - 32px));
+  margin: 12px auto 8px;
+}
+.royal-hero-actions .royal-cta {
+  min-width: min(160px, 100%);
+  flex: 1 1 140px;
+  max-width: 220px;
+  text-decoration: none;
+}
+.royal-protect {
+  width: min(680px, calc(100% - 32px));
+  margin: 4px auto 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    var(--royal-gold-metal) border-box;
+  text-align: center;
+}
+.royal-protect h2 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+.royal-protect-fees,
+.royal-protect-flow {
+  margin: 0;
+  color: var(--royal-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.royal-protect-flow { margin-top: 6px; }
 
 .royal-search {
   display: flex;
@@ -1752,6 +1846,14 @@ body:has(.home-route) {
   .royal-showpiece { padding-top: 0; }
   .royal-showpiece-crown { width: min(308px, 84vw); }
   .royal-crest img { width: min(80px, 21vw); }
+  .royal-hero-intro,
+  .royal-hero-actions,
+  .royal-protect { width: min(680px, calc(100% - 24px)); }
+  .royal-hero-intro { margin-top: 6px; }
+  .royal-hero-explain { font-size: 0.92rem; }
+  .royal-hero-actions { margin: 10px auto 6px; }
+  .royal-hero-actions .royal-cta { flex: 1 1 100%; max-width: none; }
+  .royal-protect { margin: 2px auto 8px; padding: 10px 12px; }
   .royal-search { margin: 4px auto 6px; }
   .royal-near { padding-top: 8px; }
   .royal-near h2 { margin-bottom: 8px; font-size: 1.55rem; }
