@@ -6,6 +6,7 @@ import {
   formatMoney,
   localeForCountry,
   locationLabel,
+  paidJobCategories,
   type CategorySummary,
   type CustomServiceListing,
   type DatingProfileDto,
@@ -18,6 +19,7 @@ import { useRoyalLocation } from "../lib/location";
 import { EditorialPhoto, editorialForKind, photoLooksReal } from "../components/EditorialPhoto";
 import { CardCorner, DividerGem, RoyalShowpiece } from "../components/Ornaments";
 import { IconSearch } from "../components/RoyalIcons";
+import { HomeHeroActions, HomeHeroIntro, HomeProtectStrip } from "../components/HomeHeroIntro";
 
 type CategoryCacheEntry = {
   categories: CategorySummary[];
@@ -131,7 +133,7 @@ export function HomePage() {
     const nextParams = searchParams(nextQ, nextCountry, nextCity);
 
     const apply = (data: { categories?: CategorySummary[]; customServices?: CustomServiceListing[] }) => {
-      const nextCategories = Array.isArray(data.categories) ? data.categories : [];
+      const nextCategories = paidJobCategories(Array.isArray(data.categories) ? data.categories : []);
       const nextCustomServices = Array.isArray(data.customServices) ? data.customServices : [];
       categoryCache.set(key, { categories: nextCategories, customServices: nextCustomServices });
       if (requestId !== requestIdRef.current) return;
@@ -255,6 +257,8 @@ export function HomePage() {
     <div className="royal-home">
       <RoyalShowpiece subtitle={locationText || "Jobs & Dating"} />
 
+      <HomeHeroIntro />
+
       <form className="royal-search" onSubmit={(e) => void runSearch(e)}>
         <input
           ref={searchInputRef}
@@ -267,6 +271,9 @@ export function HomePage() {
           {searching ? "…" : <IconSearch />}
         </button>
       </form>
+
+      <HomeHeroActions />
+      <HomeProtectStrip />
 
       <section className="royal-crests" aria-label="Bunny services">
         <Link className="royal-crest" to="/job-board">
@@ -349,7 +356,7 @@ export function HomePage() {
                   <Link
                     key={category.slug}
                     className="card"
-                    to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${searchParams("", country, city).toString()}`}
+                    to={`/categories/${category.slug}?${searchParams("", country, city).toString()}`}
                   >
                     <div className="spread">
                       <span className="badge">{category.helperCount ? `${category.helperCount} helpers` : "Browse"}</span>
@@ -559,7 +566,7 @@ export function HomePage() {
                   <Link
                     key={category.slug}
                     className="royal-category-link"
-                    to={`${category.slug === "dating" ? "/dating" : `/categories/${category.slug}`}?${new URLSearchParams({
+                    to={`/categories/${category.slug}?${new URLSearchParams({
                       ...(country ? { country } : {}),
                       ...(city ? { city } : {}),
                     }).toString()}`}

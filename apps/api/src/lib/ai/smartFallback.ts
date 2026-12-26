@@ -1,4 +1,4 @@
-import { JOB_CATEGORY_CATALOG, categoryBySlug, searchCategories } from "@bunny/shared";
+import { PAID_JOB_CATEGORY_CATALOG, categoryBySlug, searchCategories } from "@bunny/shared";
 import type { AiDraft, AiDraftKind } from "./types.js";
 
 const PRICE_BY_SLUG: Record<string, number> = {
@@ -11,7 +11,6 @@ const PRICE_BY_SLUG: Record<string, number> = {
   grocery: 35,
   "pet-care": 30,
   tech: 65,
-  dating: 40,
 };
 
 const STOP_WORDS = new Set([
@@ -35,13 +34,13 @@ function pickCategory(prompt: string) {
   const matches = searchCategories(prompt);
   if (matches.length === 1) return matches[0]!;
   const lower = prompt.toLowerCase();
-  const named = JOB_CATEGORY_CATALOG.find((category) => lower.includes(category.slug) || lower.includes(category.name.toLowerCase()));
+  const named = PAID_JOB_CATEGORY_CATALOG.find((category) => lower.includes(category.slug) || lower.includes(category.name.toLowerCase()));
   if (named) return named;
 
   const tokens = promptTokens(prompt);
-  let best: (typeof JOB_CATEGORY_CATALOG)[number] | undefined;
+  let best: (typeof PAID_JOB_CATEGORY_CATALOG)[number] | undefined;
   let bestScore = 0;
-  for (const category of JOB_CATEGORY_CATALOG) {
+  for (const category of PAID_JOB_CATEGORY_CATALOG) {
     const haystack = `${category.slug} ${category.name} ${category.description} ${category.group}`.toLowerCase();
     const score = tokens.reduce((total, token) => total + (tokenHits(haystack, token) ? 1 : 0), 0);
     if (score > bestScore) {
@@ -50,7 +49,7 @@ function pickCategory(prompt: string) {
     }
   }
   if (best && bestScore > 0) return best;
-  return JOB_CATEGORY_CATALOG.find((category) => category.slug === "handyman") || JOB_CATEGORY_CATALOG[0]!;
+  return PAID_JOB_CATEGORY_CATALOG.find((category) => category.slug === "handyman") || PAID_JOB_CATEGORY_CATALOG[0]!;
 }
 
 function taskFromPrompt(prompt: string) {

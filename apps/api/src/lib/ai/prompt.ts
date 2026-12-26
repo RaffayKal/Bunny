@@ -1,7 +1,7 @@
-import { JOB_CATEGORY_CATALOG } from "@bunny/shared";
+import { PAID_JOB_CATEGORY_CATALOG } from "@bunny/shared";
 import type { AiDraftKind, AiMode } from "./types.js";
 
-const CATEGORY_LINES = JOB_CATEGORY_CATALOG.map(
+const CATEGORY_LINES = PAID_JOB_CATEGORY_CATALOG.map(
   (category) => `${category.slug}: ${category.name} (${category.group})`,
 ).join("\n");
 
@@ -15,9 +15,9 @@ Bunny facts you must follow:
 - There are no minimum hours. Hirers can pay a flat job price or a flexible duration.
 - Users can delete their account from Profile settings.
 - Keep work, payment, and communication inside Bunny.
-- Dating is only for strictly non-sexual casual dating meetups, coffee or dinner dates, and social introductions.
+- Dating is a separate social tab for meeting people. It is not a paid Job or Custom Request category.
 - Dating photos must be safe for work, with no nudity or explicit content.
-- Custom jobs may include those same non-sexual dating requests.
+- Do not draft paid jobs or custom requests for Dating.
 - Adult, erotic, or sexual services and prostitution are prohibited in every category and custom job.`;
 
 export function buildAssistMessages(opts: {

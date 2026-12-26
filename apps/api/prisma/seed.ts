@@ -464,9 +464,8 @@ async function main() {
       { name: "Tutoring & Homework Help", rateType: "hourly", rateAmount: 45, experience: "Primary school homework." },
       { name: "Fitness & Personal Training", rateType: "hourly", rateAmount: 60, experience: "Home workouts." },
     ], "OCBC", "7725"),
-    helper("amelia@bunny.app", "Amelia Grant", "AU", "Sydney", "2000", "Sydney helper for events, dating meetups, pets, assistant tasks, and custom jobs.", "Weekends", "Harbour-side events, casual dating meetups, and weekday errands.", [
+    helper("amelia@bunny.app", "Amelia Grant", "AU", "Sydney", "2000", "Sydney helper for events, pets, assistant tasks, and custom jobs.", "Weekends", "Harbour-side events and weekday errands.", [
       { name: "Event Setup & Staffing", rateType: "hourly", rateAmount: 38, experience: "Setup and pack-down." },
-      { name: "Dating", rateType: "hourly", rateAmount: 34, experience: "Casual coffee or dinner dates and social introductions." },
       { name: "Pet Care & Dog Walking", rateType: "flat", rateAmount: 30, experience: "Park walks." },
       { name: "Virtual / Personal Assistant", rateType: "hourly", rateAmount: 36, experience: "Admin and waiting in line." },
       { name: "Custom / Anything Else", rateType: "hourly", rateAmount: 34, experience: "Flexible local help." },
@@ -746,7 +745,9 @@ async function main() {
   }
 
   const missing = JOB_CATEGORY_CATALOG.filter(
-    (category) => !helpers.some((item) => item.categories.some((entry) => entry.name === category.name)),
+    (category) =>
+      category.slug !== "dating" &&
+      !helpers.some((item) => item.categories.some((entry) => entry.name === category.name)),
   );
   if (missing.length) {
     throw new Error(`Seed is missing helpers for: ${missing.map((item) => item.name).join(", ")}`);

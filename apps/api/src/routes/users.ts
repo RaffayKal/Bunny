@@ -6,7 +6,9 @@ import {
   CUSTOM_SERVICE_DEFAULT_GROUP,
   categoryByName,
   currencyForCountry,
+  DATING_PAID_JOB_REJECTED_MESSAGE,
   isCustomServiceGroup,
+  isDatingJobCategory,
   isSupportedCountry,
 } from "@bunny/shared";
 import { prisma, runDbBatch } from "../db.js";
@@ -117,6 +119,9 @@ usersRouter.patch(
     const liveCategories = await listPlatformCategories();
     const allowed = new Set(liveCategories.map((category) => category.name));
     for (const service of body.services) {
+      if (isDatingJobCategory(service.category)) {
+        throw new HttpError(400, DATING_PAID_JOB_REJECTED_MESSAGE);
+      }
       if (!allowed.has(service.category)) throw new HttpError(400, `Unknown or hidden category: ${service.category}`);
     }
     const customCount = await prisma.helperService.count({ where: { userId: current.id, isCustom: true } });

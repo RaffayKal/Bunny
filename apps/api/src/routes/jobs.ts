@@ -7,7 +7,9 @@ import {
   DISPUTE_REASONS,
   categoryByName,
   currencyForCountry,
+  DATING_PAID_JOB_REJECTED_MESSAGE,
   isCustomServiceGroup,
+  isDatingJobCategory,
   isSupportedCountry,
 } from "@bunny/shared";
 import { prisma } from "../db.js";
@@ -70,8 +72,8 @@ async function createBooking(req: AuthedRequest, body: {
   if (helper.id === req.user.id) throw new HttpError(400, "You cannot book yourself");
   const category = (await resolveCategory(body.category)) || (body.serviceId ? CUSTOM_CATEGORY_NAME : "");
   if (!category) throw new HttpError(400, "Unknown or hidden category");
-  if (category === "Dating") {
-    throw new HttpError(400, "Dating matches use a private chat, not job bookings");
+  if (isDatingJobCategory(category) || isDatingJobCategory(body.category)) {
+    throw new HttpError(400, DATING_PAID_JOB_REJECTED_MESSAGE);
   }
   const catalog = categoryByName(category);
   const service = body.serviceId
@@ -323,6 +325,9 @@ jobsRouter.post(
     const liveCategory = requestedCategory ? await resolveCategory(requestedCategory) : null;
     if (requestedCategory && requestedCategory !== CUSTOM_CATEGORY_NAME && !liveCategory) {
       throw new HttpError(400, "Unknown or hidden category");
+    }
+    if (isDatingJobCategory(requestedCategory) || isDatingJobCategory(liveCategory)) {
+      throw new HttpError(400, DATING_PAID_JOB_REJECTED_MESSAGE);
     }
     const categoryGroup = (body.categoryGroup || CUSTOM_SERVICE_DEFAULT_GROUP).trim();
     if (!liveCategory && !isCustomServiceGroup(categoryGroup)) {

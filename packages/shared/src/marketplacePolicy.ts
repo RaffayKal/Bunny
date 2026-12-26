@@ -1,5 +1,5 @@
 export const CUSTOM_JOB_POLICY_NOTE =
-  "Custom jobs and custom services may include strictly non-sexual dating meetups, coffee or dinner dates, and social introductions.";
+  "Dating is a separate social tab for meeting people. It is not part of paid Jobs or Custom Requests.";
 
 export const PROHIBITED_SERVICES_NOTE =
   "Adult, erotic, or sexual services and prostitution are prohibited in every Bunny category and custom job.";

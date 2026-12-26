@@ -8,6 +8,7 @@ import {
   formatMoney,
   localeForCountry,
   locationLabel,
+  paidJobCategories,
   type CategorySummary,
   type HelperListing,
   type ReviewDto,
@@ -87,9 +88,10 @@ export function HelperPage() {
   useEffect(() => {
     void api<{ categories: CategorySummary[] }>("/api/meta")
       .then((data) => {
-        setCatalog(data.categories);
+        const categories = paidJobCategories(data.categories);
+        setCatalog(categories);
         const slug = params.get("category") || "";
-        setCategory(slug ? data.categories.find((item) => item.slug === slug || item.name === slug) : undefined);
+        setCategory(slug ? categories.find((item) => item.slug === slug || item.name === slug) : undefined);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load categories"));
   }, [params]);

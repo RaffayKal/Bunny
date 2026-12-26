@@ -43,6 +43,7 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
     country: country || undefined,
     city: city ? containsInsensitive(city) : undefined,
     county: county ? containsInsensitive(county) : undefined,
+    NOT: [{ category: "Dating" }],
     AND: [
       category
         ? {

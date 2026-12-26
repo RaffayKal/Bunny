@@ -5,7 +5,9 @@ import {
   CUSTOM_CATEGORY_NAME,
   CUSTOM_SERVICE_DEFAULT_GROUP,
   currencyForCountry,
+  DATING_PAID_JOB_REJECTED_MESSAGE,
   isCustomServiceGroup,
+  isDatingJobCategory,
   isSupportedCountry,
 } from "@bunny/shared";
 import { prisma } from "../db.js";
@@ -57,6 +59,9 @@ async function normalizeCategory(value?: string) {
   if (!requested || requested === CUSTOM_CATEGORY_NAME) return { name: CUSTOM_CATEGORY_NAME, group: "" };
   const live = await resolveLiveCategory(requested);
   if (!live || !live.active) throw new HttpError(400, "Unknown or hidden category");
+  if (isDatingJobCategory(live.slug) || isDatingJobCategory(live.name) || isDatingJobCategory(requested)) {
+    throw new HttpError(400, DATING_PAID_JOB_REJECTED_MESSAGE);
+  }
   return { name: live.name, group: live.group };
 }
 
@@ -88,6 +93,7 @@ customRequestsRouter.get(
       where: {
         isCustomRequest: true,
         status: "open",
+        category: { not: "Dating" },
         country: country || undefined,
         city: city ? { contains: city } : undefined,
         county: county ? { contains: county } : undefined,

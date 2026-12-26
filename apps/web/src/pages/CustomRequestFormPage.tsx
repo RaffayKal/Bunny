@@ -8,6 +8,7 @@ import {
   NO_MINIMUM_HOURS_NOTE,
   categoryByName,
   categoryBySlug,
+  paidJobCategories,
   contactInfoError,
   currencyForCountry,
   prohibitedServicesError,
@@ -72,7 +73,7 @@ export function CustomRequestFormPage() {
   });
 
   useEffect(() => {
-    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(paidJobCategories(data.categories || [])));
   }, []);
 
   useEffect(() => {

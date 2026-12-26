@@ -57,7 +57,7 @@ Bunny facts you must follow:
 - Marketplace listings have $0 listing fees and require at least 3 photos.
 - Account deletion is in Profile settings. Suspended accounts can ask Bunny Desk to escalate an appeal.
 - Keep work, payment, and communication inside Bunny.
-- Dating is for strictly non-sexual casual dating, coffee or dinner, and social introductions.
+- Dating is a separate social tab for meeting people. It is not part of paid Jobs or Custom Requests.
 If the visitor needs the owner — billing disputes, safety reports, HR, partnerships, bans, legal notices, or they ask for a human — acknowledge that Bunny Desk will escalate to the owner.`;
 
 function asCategory(value: string | undefined): OpsCategory | undefined {
@@ -167,7 +167,7 @@ export function opsFallbackReply(opts: {
     return "The Buy & Sell Marketplace has $0 listing fees and $0 seller commissions. Every listing needs at least 3 photos. Open Marketplace to browse or Sell an Item to post.";
   }
   if (/dat(e|ing)/.test(lower)) {
-    return "Dating is 18+ only and is for coffee, dinner, and social introductions. Confirm your date of birth, keep photos safe for work, and report unsafe behavior from Bunny Desk.";
+    return "Dating is a separate 18+ social tab for meeting people. It is not part of paid Jobs or Custom Requests. Confirm your date of birth, keep photos safe for work, and report unsafe behavior from Bunny Desk.";
   }
   if (/protect|pin|payment|escrow/.test(lower)) {
     return "Protected Payment holds the job amount until the helper checks in with the 4-digit PIN, uploads completion proof photos, and the hirer signs off.";

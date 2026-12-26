@@ -47,7 +47,7 @@ export const JOB_CATEGORY_CATALOG = [
   { slug: "music", name: "Music / DJ & Entertainment", icon: "🎧", group: "Events & Creative", description: "DJs, musicians, hosts, and party entertainment." },
   { slug: "grooming", name: "Hair, Makeup & Grooming", icon: "💇", group: "Events & Creative", description: "Hair, makeup, grooming, and at-home styling." },
   { slug: "dating", name: "Dating", icon: "☕", group: "Events & Creative", description: "Meet local people for coffee, dinner, and easy first dates." },
-  { slug: "other", name: "Custom / Anything Else", icon: "⭐", group: "Events & Creative", description: "Any other local help that does not fit a listed category, including dating meetups." },
+  { slug: "other", name: "Custom / Anything Else", icon: "⭐", group: "Events & Creative", description: "Any other local help that does not fit a listed category." },
 ] as const;
 
 export const JOB_CATEGORIES = JOB_CATEGORY_CATALOG.map((category) => category.name) as unknown as readonly [
@@ -94,6 +94,28 @@ export const JOB_CATEGORIES = JOB_CATEGORY_CATALOG.map((category) => category.na
 export type JobCategory = (typeof JOB_CATEGORIES)[number];
 export type JobCategorySlug = (typeof JOB_CATEGORY_CATALOG)[number]["slug"];
 
+export const DATING_CATEGORY_SLUG = "dating";
+export const DATING_CATEGORY_NAME = "Dating";
+export const DATING_PAID_JOB_REJECTED_MESSAGE =
+  "Dating is a separate social tab. It is not a paid Job or Custom Request category.";
+
+export const PAID_JOB_CATEGORY_CATALOG = JOB_CATEGORY_CATALOG.filter(
+  (category) => category.slug !== DATING_CATEGORY_SLUG,
+);
+
+export function isDatingJobCategory(value?: string | null) {
+  const normalized = (value || "").trim().toLowerCase();
+  return normalized === DATING_CATEGORY_SLUG || normalized === DATING_CATEGORY_NAME.toLowerCase();
+}
+
+export function isPaidJobCategory(category: { slug?: string | null; name?: string | null }) {
+  return !isDatingJobCategory(category.slug) && !isDatingJobCategory(category.name);
+}
+
+export function paidJobCategories<T extends { slug?: string | null; name?: string | null }>(categories: T[]) {
+  return categories.filter((category) => isPaidJobCategory(category));
+}
+
 export function categoryBySlug(slug: string) {
   return JOB_CATEGORY_CATALOG.find((category) => category.slug === slug);
 }
@@ -104,8 +126,9 @@ export function categoryByName(name: string) {
 
 export function searchCategories(query: string) {
   const q = query.trim().toLowerCase();
-  if (!q) return [...JOB_CATEGORY_CATALOG];
-  return JOB_CATEGORY_CATALOG.filter((category) =>
+  const catalog = PAID_JOB_CATEGORY_CATALOG;
+  if (!q) return [...catalog];
+  return catalog.filter((category) =>
     category.name.toLowerCase().includes(q) ||
     category.description.toLowerCase().includes(q) ||
     category.slug.includes(q) ||

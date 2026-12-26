@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, findAdvertisingSpam, currencyForCountry, formatMoney, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
+import { CATEGORY_GROUPS, CURRENCIES, CUSTOM_SERVICE_DEFAULT_GROUP, CUSTOM_SERVICE_GROUPS, MARKETPLACE_CONTENT_BLOCKED_MESSAGE, NO_MINIMUM_HOURS_NOTE, contactInfoError, datingContactInfoError, findAdvertisingSpam, currencyForCountry, formatMoney, paidJobCategories, prohibitedServicesError, type CategorySummary, type HelperServiceDto, type SessionUser } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { compressSelfieFile } from "../lib/selfie";
@@ -72,7 +72,7 @@ export function ProfilePage() {
 
   useEffect(() => {
     void api<{ categories: CategorySummary[]; checkrEnabled?: boolean }>("/api/meta").then((data) => {
-      setCatalog(data.categories || []);
+      setCatalog(paidJobCategories(data.categories || []));
       setCheckrEnabled(Boolean(data.checkrEnabled));
       setCheckrReady(true);
     });
@@ -419,7 +419,7 @@ export function ProfilePage() {
 
       <form className="card" onSubmit={saveCustomService}>
         <h2>Custom Services / Custom Jobs I Can Help With</h2>
-        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. Custom services may include dating meetups. {NO_MINIMUM_HOURS_NOTE}.</p>
+        <p className="muted">Add a custom title, description, rate, and optional category group. These appear in search, on Custom / Anything Else, and on the group you pick. Dating is a separate social tab, not a paid custom service. {NO_MINIMUM_HOURS_NOTE}.</p>
         <p className="muted">See the <Link to="/guidelines">Community Guidelines</Link> for posting rules.</p>
         {!user.membershipActive && <p className="notice">Custom service listings are free. An active membership is required to send offers or accept bookings.</p>}
         {customServices.map((service) => (

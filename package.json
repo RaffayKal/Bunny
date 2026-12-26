@@ -15,7 +15,7 @@
     "dev:mobile": "npm run start -w @bunny/mobile",
     "db:setup": "npm run db:setup -w @bunny/api",
     "db:seed": "npm run db:seed -w @bunny/api",
-    "test": "npm test -w @bunny/api",
+    "test": "npm test -w @bunny/api && npm test -w @bunny/web",
     "typecheck": "npm run typecheck -w @bunny/shared && npm run typecheck -w @bunny/api && npm run typecheck -w @bunny/web && npm run typecheck -w @bunny/mobile",
     "build": "npm run build -w @bunny/shared && npm run build -w @bunny/api && npm run build -w @bunny/web && npm run build -w @bunny/mobile",
     "worker:types": "wrangler types",

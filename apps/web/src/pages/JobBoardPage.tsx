@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, type CategorySummary, type JobSummary } from "@bunny/shared";
+import { CATEGORY_GROUPS, formatMoney, localeForCountry, locationLabel, paidJobCategories, type CategorySummary, type JobSummary } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CountrySelect } from "../components/CountrySelect";
@@ -50,7 +50,7 @@ export function JobBoardPage() {
   }
 
   useEffect(() => {
-    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(data.categories || []));
+    void api<{ categories: CategorySummary[] }>("/api/meta").then((data) => setCatalog(paidJobCategories(data.categories || [])));
   }, []);
 
   useEffect(() => {
