@@ -32,6 +32,7 @@ export function JobBoardPage() {
   const [catalog, setCatalog] = useState<CategorySummary[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const [offerJobId, setOfferJobId] = useState("");
   const [message, setMessage] = useState("");
   const [proposedAmount, setProposedAmount] = useState(0);
@@ -56,6 +57,7 @@ export function JobBoardPage() {
     setJobs(data.jobs);
     setServices(data.services || []);
     setCounties(data.counties || []);
+    setLoaded(true);
   }
 
   useEffect(() => {
@@ -166,7 +168,12 @@ export function JobBoardPage() {
         ))}
       </div>
 
-      <JobBoardServices services={services} catalog={catalog} />
+      <nav className="job-board-jump" aria-label="Job Board sections">
+        <a href="#job-board-jobs-heading">Open jobs</a>
+        <a href="#job-board-services-heading">Helper services</a>
+      </nav>
+
+      {loaded && openJobs.length === 0 ? <JobBoardServices services={services} catalog={catalog} /> : null}
 
       <section className="job-board-section" aria-labelledby="job-board-jobs-heading">
         <div className="spread">
@@ -247,13 +254,15 @@ export function JobBoardPage() {
           <h2>No open jobs match those filters</h2>
           <p className="muted">
             {services.length > 0
-              ? "Helper services are listed above. Try another county, or post a job if you need help."
+              ? "Helper services are listed on this board. Try another county, or post a job if you need help."
               : "Try another county, or post a job if you need help."}
           </p>
           <Link className="btn" to="/custom-requests/new">Post a job</Link>
         </div>
       )}
       </section>
+
+      {loaded && openJobs.length > 0 ? <JobBoardServices services={services} catalog={catalog} /> : null}
     </div>
   );
 }

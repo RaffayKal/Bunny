@@ -27,6 +27,34 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
   const [message, setMessage] = useState("");
   const [proposedAmount, setProposedAmount] = useState("");
   const openJobs = jobs.filter((job) => job.poster.id !== user?.id);
+  const helperServices = (
+    <>
+      <Text style={ui.h2}>Helper services</Text>
+      <Text style={ui.muted}>Helpers list services for free. Open a listing to hire when you are ready to connect.</Text>
+      {services.map((service) => {
+        const slug = catalog.find((item) => item.name === service.category)?.slug || (service.isCustom ? "other" : "");
+        return (
+          <View key={service.id} style={ui.card}>
+            <Text style={ui.badge}>{service.isCustom ? "Custom service" : "Offered service"}</Text>
+            <Text style={ui.h2}>{service.title}</Text>
+            <Text style={ui.muted}>{service.helper.name} · {locationLabel(service.helper) || "Location on request"}</Text>
+            <Text>
+              {formatMoney(service.rateAmount, service.currency, localeForCountry(service.helper.country))}
+              {service.rateType === "hourly" ? "/hr" : " flat"}
+            </Text>
+            {service.description ? <Text>{service.description}</Text> : null}
+            <Pressable
+              style={ui.btn}
+              onPress={() => navigation.navigate("Helper", { id: service.helper.id, category: slug, serviceId: service.id })}
+            >
+              <Text style={ui.btnText}>View helper</Text>
+            </Pressable>
+          </View>
+        );
+      })}
+      {services.length === 0 ? <Text style={ui.muted}>No helper services match those filters.</Text> : null}
+    </>
+  );
 
   const countySuggestions = useMemo(() => {
     const needle = county.trim().toLowerCase();
@@ -138,30 +166,7 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
         ))}
       </View>
 
-      <Text style={ui.h2}>Helper services</Text>
-      <Text style={ui.muted}>Helpers list services for free. Open a listing to hire when you are ready to connect.</Text>
-      {services.map((service) => {
-        const slug = catalog.find((item) => item.name === service.category)?.slug || (service.isCustom ? "other" : "");
-        return (
-          <View key={service.id} style={ui.card}>
-            <Text style={ui.badge}>{service.isCustom ? "Custom service" : "Offered service"}</Text>
-            <Text style={ui.h2}>{service.title}</Text>
-            <Text style={ui.muted}>{service.helper.name} · {locationLabel(service.helper) || "Location on request"}</Text>
-            <Text>
-              {formatMoney(service.rateAmount, service.currency, localeForCountry(service.helper.country))}
-              {service.rateType === "hourly" ? "/hr" : " flat"}
-            </Text>
-            {service.description ? <Text>{service.description}</Text> : null}
-            <Pressable
-              style={ui.btn}
-              onPress={() => navigation.navigate("Helper", { id: service.helper.id, category: slug, serviceId: service.id })}
-            >
-              <Text style={ui.btnText}>View helper</Text>
-            </Pressable>
-          </View>
-        );
-      })}
-      {services.length === 0 ? <Text style={ui.muted}>No helper services match those filters.</Text> : null}
+      {openJobs.length === 0 ? helperServices : null}
 
       <Text style={ui.h2}>Open jobs</Text>
       {openJobs.map((job) => (
@@ -226,7 +231,9 @@ export function JobBoardScreen({ navigation }: { navigation: any }) {
             ? "No open jobs match those filters. Helper services are listed above."
             : "No open jobs match those county or location filters."}
         </Text>
-      ) : null}
+      ) : (
+        helperServices
+      )}
     </ScrollView>
   );
 }
