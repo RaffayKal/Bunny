@@ -10,7 +10,10 @@ export function HomeHeroIntro() {
   return (
     <section className="royal-hero-intro" aria-labelledby="home-hero-title">
       <h1 id="home-hero-title">{HOME_HERO_TITLE}</h1>
-      <p className="royal-hero-offer">{HOME_HERO_OFFER}</p>
+      <p className="royal-hero-offer">
+        <span>Post jobs for free. Find work for free.</span>{" "}
+        <span>Only $0.99/month when you're ready to connect.</span>
+      </p>
       <p className="royal-hero-explain">{HOME_HERO_EXPLANATION}</p>
     </section>
   );

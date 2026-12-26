@@ -24,7 +24,9 @@ describe("homepage hero", () => {
     ].join("");
 
     expect(html).toContain(HOME_HERO_TITLE);
-    expect(html).toContain(HOME_HERO_OFFER.replaceAll("'", "&#x27;"));
+    expect(html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ")).toContain(HOME_HERO_OFFER);
+    expect(html).toContain("Post jobs for free. Find work for free.");
+    expect(html).toContain("Only $0.99/month when you&#x27;re ready to connect.");
     expect(html).toContain(HOME_HERO_EXPLANATION);
     expect(HOME_HERO_OFFER).toBe(
       "Post jobs for free. Find work for free. Only $0.99/month when you're ready to connect.",

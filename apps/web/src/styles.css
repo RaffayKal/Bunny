@@ -1458,7 +1458,9 @@ body:has(.home-route) {
   font-size: 1.02rem;
   font-weight: 600;
   line-height: 1.4;
-  text-wrap: balance;
+}
+.royal-hero-offer span {
+  display: block;
 }
 .royal-hero-explain {
   margin: 8px 0 0;
