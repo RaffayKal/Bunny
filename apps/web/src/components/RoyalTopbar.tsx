@@ -112,8 +112,8 @@ export function RoyalTopbar() {
             aria-label={user.name}
             title={user.name}
           >
-            <span className="royal-account-full">{user.name}</span>
-            <span className="royal-account-short">{user.isAdmin ? firstName || initials : user.name}</span>
+            <span className="royal-account-full royal-account-name">{user.name}</span>
+            <span className="royal-account-short royal-account-name">{user.isAdmin ? firstName || initials : user.name}</span>
           </Link>
         ) : (
           <Link className="royal-account" to="/login">Sign in</Link>

@@ -42,4 +42,10 @@ describe("desktop navigation", () => {
     expect(html).toContain(">Dating<");
     expect(html).toContain('href="/dating"');
   });
+
+  it("keeps the signed-out account pill labeled Sign in", () => {
+    const html = renderTopbar();
+    expect(html).toContain(">Sign in<");
+    expect(html).toContain('href="/login"');
+  });
 });

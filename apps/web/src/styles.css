@@ -1215,13 +1215,16 @@ body:has(.home-route) {
   position: relative;
   z-index: 80;
   flex-wrap: nowrap;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 .royal-location {
   position: relative;
   display: flex;
   align-items: center;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
 }
 .royal-location-trigger {
   min-height: 48px;
@@ -1377,8 +1380,11 @@ body:has(.home-route) {
 .royal-topbar-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 .royal-icon-btn,
 .royal-home .notification-bell,
@@ -1398,14 +1404,35 @@ body:has(.home-route) {
   padding: 0 12px;
   font-weight: 700;
 }
+.royal-icon-btn,
+.royal-home .notification-bell,
+.royal-route .notification-bell { flex-shrink: 0; }
 .royal-icon-btn svg,
 .royal-route .notification-bell svg { width: 22px; height: 22px; }
 .royal-home .notification-bell-label,
 .royal-route .notification-bell-label { display: none; }
 .royal-home .notification-bell-icon,
 .royal-route .notification-bell-icon { display: inline-flex; }
-.royal-account { color: var(--royal-pink-text); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.royal-account-full { display: inline; }
+.royal-account {
+  color: var(--royal-pink-text);
+  max-width: min(18rem, 42vw);
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  justify-content: flex-start;
+  padding: 0 14px;
+}
+.royal-account-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  min-width: 0;
+  max-width: 100%;
+}
+.royal-account-full { display: block; }
 .royal-account-short { display: none; }
 .royal-admin-pill {
   min-height: 48px;
@@ -1570,6 +1597,7 @@ body:has(.home-route) {
 .royal-desk-btn {
   min-width: 48px;
   min-height: 48px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2122,13 +2150,13 @@ body:has(.home-route) {
   }
   .owner-os-dock button.active { background: var(--pink-soft); }
   .royal-topbar { flex-wrap: nowrap; padding: 8px 8px 2px; gap: 6px; }
-  .royal-account { max-width: 88px; padding: 0 8px; }
-  .royal-account-owner { max-width: none; min-width: 44px; }
+  .royal-account { max-width: 100%; min-height: 44px; padding: 0 12px; }
+  .royal-account-owner { max-width: 100%; min-width: 44px; }
   .royal-account-owner .royal-account-full { display: none; }
-  .royal-account-owner .royal-account-short { display: inline; }
-  .royal-topbar-actions { margin-left: auto; gap: 4px; }
-  .royal-admin-pill { min-height: 44px; padding: 0 8px; }
-  .royal-route .notification-bell, .royal-icon-btn, .royal-desk-btn { min-width: 44px; min-height: 44px; padding: 0 8px; }
+  .royal-account-owner .royal-account-short { display: block; }
+  .royal-topbar-actions { margin-left: auto; gap: 4px; flex: 1 1 auto; }
+  .royal-admin-pill { min-height: 44px; padding: 0 8px; flex-shrink: 0; }
+  .royal-route .notification-bell, .royal-icon-btn, .royal-desk-btn { min-width: 44px; min-height: 44px; padding: 0 8px; flex-shrink: 0; }
   .ops-drawer { width: 100%; padding: 16px 16px 0; }
   .ops-thread { min-height: 0; }
   .ops-drawer textarea { min-height: 72px; }
