@@ -27,7 +27,9 @@ export function CardCorner({ className = "", alt = "" }: OrnamentProps) {
   return <img className={`ornament ornament-card-corner ${className}`.trim()} src="/ornaments/card-corner.png" alt={alt} />;
 }
 
-export function RoyalShowpiece({ subtitle = "Jobs & Dating" }: { subtitle?: string }) {
+export const BRAND_TAGLINE = "Work. Shop. Connect.";
+
+export function RoyalShowpiece({ subtitle = BRAND_TAGLINE }: { subtitle?: string }) {
   return (
     <div className="royal-showpiece">
       <div className="royal-showpiece-crown">

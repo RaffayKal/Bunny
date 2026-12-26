@@ -56,7 +56,7 @@ function Tabs() {
         tabBarStyle: { backgroundColor: colors.card },
       }}
     >
-      <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny · Jobs & Dating", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
+      <Tab.Screen name="Browse" component={JobsScreen} options={{ title: "Bunny · Work. Shop. Connect.", tabBarBadge: alerts.length > 0 ? alerts.length : undefined }} />
       <Tab.Screen name="DatingTab" component={DatingScreen} options={{ title: "Dating" }} />
       <Tab.Screen name="Marketplace" component={MarketplaceScreen} options={{ title: "Marketplace" }} />
       <Tab.Screen name="JobBoard" component={JobBoardScreen} options={{ title: "Job Board", tabBarBadge: jobAlertCount > 0 ? jobAlertCount : undefined }} />
