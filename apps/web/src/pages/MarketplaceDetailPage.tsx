@@ -22,6 +22,7 @@ import { DividerGem } from "../components/Ornaments";
 import { MarketplaceSafetyCallout } from "../components/MarketplaceSafetyCallout";
 import { MarketplaceSellerTrust } from "../components/MarketplaceSellerTrust";
 import { withReturnTo } from "../lib/drafts";
+import { useLiveReload } from "../lib/liveSync";
 
 export function MarketplaceDetailPage() {
   const { id } = useParams();
@@ -65,6 +66,10 @@ export function MarketplaceDetailPage() {
   useEffect(() => {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Listing not found"));
   }, [id, user?.id, user?.membershipActive]);
+
+  useLiveReload(() => {
+    void load().catch((err) => setError(err instanceof Error ? err.message : "Listing not found"));
+  });
 
   if (!listing) return <div className="card">{error || "Loading listing…"}</div>;
 

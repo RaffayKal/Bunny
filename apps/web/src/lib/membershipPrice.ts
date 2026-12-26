@@ -31,9 +31,13 @@ export function useMembershipPrice() {
     refresh();
     window.addEventListener("focus", refresh);
     window.addEventListener("bunny-meta", refresh);
+    window.addEventListener("bunny-data", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("bunny-meta", refresh);
+      window.removeEventListener("bunny-data", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   MARKETPLACE_LAST_PHOTOS_MESSAGE,
@@ -10,15 +10,19 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { filesToDataUrls } from "../components/AuthImage";
 import { MarketplacePhoto } from "../components/MarketplacePhoto";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function MarketplaceMinePage() {
   const { user } = useAuth();
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const loadSeqRef = useRef(0);
 
   async function load() {
+    const seq = ++loadSeqRef.current;
     const data = await api<{ listings: MarketplaceListingDto[] }>("/api/marketplace/mine");
+    if (!isCurrentLoad(loadSeqRef, seq)) return;
     setListings(data.listings);
   }
 
@@ -29,6 +33,11 @@ export function MarketplaceMinePage() {
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load listings"))
       .finally(() => setLoading(false));
   }, [user?.id]);
+
+  useLiveReload(() => {
+    if (!user) return;
+    void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load listings"));
+  });
 
   if (!user) {
     return (

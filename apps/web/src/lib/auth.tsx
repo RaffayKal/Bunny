@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { SessionUser } from "@bunny/shared";
 import { api, setToken, getToken } from "./api";
+import { BUNNY_DATA_EVENT } from "./liveSync";
 
 type AuthState = {
   user: SessionUser | null;
@@ -38,6 +39,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
+    const onLive = () => {
+      if (document.visibilityState === "hidden") return;
+      void refresh();
+    };
+    window.addEventListener("focus", onLive);
+    document.addEventListener("visibilitychange", onLive);
+    window.addEventListener(BUNNY_DATA_EVENT, onLive);
+    return () => {
+      window.removeEventListener("focus", onLive);
+      document.removeEventListener("visibilitychange", onLive);
+      window.removeEventListener(BUNNY_DATA_EVENT, onLive);
+    };
   }, []);
 
   const value = useMemo<AuthState>(

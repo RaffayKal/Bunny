@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { currencyForCountry, formatMoney, paymentStatusLabel, type AdminDatingProfileDto, type AdminDatingReportDto, type AdminMarketplaceListingDto, type AdminMarketplaceReportDto, type DisputeDto } from "@bunny/shared";
 import { api } from "../lib/api";
@@ -15,6 +15,7 @@ import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
 import { AdminHelpersPanel } from "./AdminHelpersPanel";
 import type { AdminHomeMetricKey, AdminMetricDrilldown } from "../lib/adminMetrics";
 import { AdminVerificationQueue, type AdminVerificationQueueData } from "./AdminVerificationQueue";
+import { isCurrentLoad, notifyPlatformControls, useLiveReload } from "../lib/liveSync";
 
 type Tab = "overview" | "verifications" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
 
@@ -265,6 +266,7 @@ export function AdminPage() {
   const [metricError, setMetricError] = useState("");
   const [verifications, setVerifications] = useState<AdminVerificationQueueData | null>(null);
   const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
+  const loadSeqRef = useRef(0);
 
   function ownerRailLabel(rail: string) {
     if (rail === "ach") return "ACH";
@@ -275,6 +277,7 @@ export function AdminPage() {
   }
 
   async function loadTab(next = tab) {
+    const seq = ++loadSeqRef.current;
     setError("");
     try {
       if (next === "overview") {
@@ -282,18 +285,21 @@ export function AdminPage() {
           api<Overview>("/api/admin/overview"),
           api<AdminVerificationQueueData>("/api/admin/verifications"),
         ]);
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setOverview(overviewData);
         setVerifications(verificationData);
         setPendingVerificationCount(verificationData.pendingCount);
       }
       if (next === "verifications") {
         const verificationData = await api<AdminVerificationQueueData>("/api/admin/verifications");
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setVerifications(verificationData);
         setPendingVerificationCount(verificationData.pendingCount);
       }
       if (next === "users") {
         const params = new URLSearchParams({ page: String(userPage), pageSize: "20", ...userQuery });
         const data = await api<{ users: AdminUser[]; total: number }>(`/api/admin/users?${params}`);
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setUsers(data.users);
         setUserTotal(data.total);
         setSelectedUser((current) => (current ? data.users.find((item) => item.id === current.id) || null : current));
@@ -301,21 +307,25 @@ export function AdminPage() {
       if (next === "bookings") {
         const params = new URLSearchParams({ page: "1", pageSize: "30", ...bookingQuery });
         const data = await api<{ bookings: BookingRow[] }>(`/api/admin/bookings?${params}`);
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setBookings(data.bookings);
       }
       if (next === "photos") {
         const params = new URLSearchParams({ page: "1", pageSize: "40", q: photoQuery.q, filter: photoQuery.filter });
         const data = await api<{ photos: AdminPhoto[] }>(`/api/admin/photos?${params}`);
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setPhotos(data.photos);
       }
       if (next === "disputes") {
         const data = await api<{ disputes: DisputeDto[] }>("/api/admin/disputes");
-        setDisputes(data.disputes);
         const marketplace = await api<{ disputes: typeof marketplaceDisputes }>("/api/admin/marketplace/disputes");
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
+        setDisputes(data.disputes);
         setMarketplaceDisputes(marketplace.disputes);
       }
       if (next === "escalations") {
         const data = await api<{ escalations: OpsEscalationRow[]; openCount: number; urgentCount: number }>("/api/admin/escalations");
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setEscalations(data.escalations);
         setEscalationCounts({ openCount: data.openCount, urgentCount: data.urgentCount });
       }
@@ -326,6 +336,7 @@ export function AdminPage() {
           api<{ services: typeof services }>(`/api/admin/moderation/custom-services?q=${q}`),
           api<{ reviews: typeof reviews }>(`/api/admin/moderation/reviews?q=${q}`),
         ]);
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setRequests(customRequests.requests);
         setServices(customServices.services);
         setReviews(reviewData.reviews);
@@ -337,6 +348,7 @@ export function AdminPage() {
           api<{ profiles: AdminDatingProfileDto[] }>(`/api/admin/dating/profiles?${params}`),
           api<{ reports: AdminDatingReportDto[] }>(`/api/admin/dating/reports?${reportParams}`),
         ]);
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setDatingProfiles(profileData.profiles);
         setDatingReports(reportData.reports);
       }
@@ -347,17 +359,20 @@ export function AdminPage() {
           api<{ listings: AdminMarketplaceListingDto[] }>(`/api/admin/marketplace/listings?${params}`),
           api<{ reports: AdminMarketplaceReportDto[] }>(`/api/admin/marketplace/reports?${reportParams}`),
         ]);
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setMarketplaceListings(listingData.listings);
         setMarketplaceReports(reportData.reports);
       }
       if (next === "settings") {
         const data = await api<{ settings: typeof settings; categories: typeof categories; ownerPayouts: typeof ownerPayouts }>("/api/admin/settings");
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setSettings(data.settings);
         setCategories(data.categories);
         setOwnerPayouts(data.ownerPayouts);
       }
       if (next === "audit") {
         const data = await api<{ logs: typeof logs }>("/api/admin/audit?pageSize=50");
+        if (!isCurrentLoad(loadSeqRef, seq)) return;
         setLogs(data.logs);
       }
     } catch (err) {
@@ -383,7 +398,11 @@ export function AdminPage() {
 
   useEffect(() => {
     if (user?.isAdmin && tab !== "helpers") void loadTab(tab);
-  }, [user?.id, tab, userPage]);
+  }, [user?.id, tab, userPage, userQuery, bookingQuery, photoQuery, modQuery, datingQuery, datingReportStatus, marketplaceQuery, marketplaceReportStatus]);
+
+  useLiveReload(() => {
+    if (user?.isAdmin && tab !== "helpers") void loadTab(tab);
+  });
 
   async function runAdminAction(work: () => Promise<void>, fallback = "Could not complete that admin action") {
     setError("");
@@ -425,7 +444,7 @@ export function AdminPage() {
     setSettings({ ...settings, datingEnabled });
     void runAdminAction(async () => {
       await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingEnabled }) });
-      window.dispatchEvent(new Event("bunny-meta"));
+      notifyPlatformControls({ datingEnabled });
       setActionNotice(datingEnabled ? "Dating is SHOWN (Phase 3)." : "Dating is HIDDEN (Phase 1). Profiles and data are preserved.");
       await loadTab("settings");
     });
@@ -1139,7 +1158,7 @@ export function AdminPage() {
                 setSettings({ ...settings, maintenanceMode });
                 void runAdminAction(async () => {
                   await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ maintenanceMode }) });
-                  window.dispatchEvent(new Event("bunny-meta"));
+                  notifyPlatformControls({ maintenanceMode });
                   setActionNotice(maintenanceMode ? "Maintenance mode is ON." : "Maintenance mode is OFF.");
                   await loadTab("settings");
                 });
@@ -1155,7 +1174,7 @@ export function AdminPage() {
                 setSettings({ ...settings, jobsEnabled });
                 void runAdminAction(async () => {
                   await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ jobsEnabled }) });
-                  window.dispatchEvent(new Event("bunny-meta"));
+                  notifyPlatformControls({ jobsEnabled });
                   setActionNotice(jobsEnabled ? "Jobs and bookings are live." : "Jobs and bookings are paused.");
                   await loadTab("settings");
                 });
@@ -1171,7 +1190,7 @@ export function AdminPage() {
                 setSettings({ ...settings, marketplaceEnabled });
                 void runAdminAction(async () => {
                   await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ marketplaceEnabled }) });
-                  window.dispatchEvent(new Event("bunny-meta"));
+                  notifyPlatformControls({ marketplaceEnabled });
                   setActionNotice(marketplaceEnabled ? "Marketplace listings are live." : "Marketplace listings are paused.");
                   await loadTab("settings");
                 });
@@ -1187,7 +1206,7 @@ export function AdminPage() {
                 setSettings({ ...settings, datingActive });
                 void runAdminAction(async () => {
                   await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingActive }) });
-                  window.dispatchEvent(new Event("bunny-meta"));
+                  notifyPlatformControls({ datingActive });
                   setActionNotice(datingActive ? "Dating activity is live." : "Dating activity is paused. New profiles, likes, and matches are blocked.");
                   await loadTab("settings");
                 });
@@ -1211,7 +1230,13 @@ export function AdminPage() {
             };
             void runAdminAction(async () => {
               await api("/api/admin/settings", { method: "PUT", body: JSON.stringify(next) });
-              window.dispatchEvent(new Event("bunny-meta"));
+              notifyPlatformControls({
+                datingEnabled: settings.datingEnabled,
+                datingActive: settings.datingActive,
+                jobsEnabled: settings.jobsEnabled,
+                marketplaceEnabled: settings.marketplaceEnabled,
+                maintenanceMode: settings.maintenanceMode,
+              });
               await loadTab("settings");
             });
           }}>

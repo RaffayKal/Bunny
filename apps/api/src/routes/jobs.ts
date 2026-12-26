@@ -224,7 +224,7 @@ async function sendJobBoard(
     },
     (req as AuthedRequest).user?.id,
   );
-  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.json({ jobs: board.jobs, counties: board.counties, requests: board.jobs, services: board.services });
 }
 

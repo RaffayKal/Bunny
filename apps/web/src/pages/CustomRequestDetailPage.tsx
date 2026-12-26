@@ -9,6 +9,7 @@ import { ContactInfoWarning } from "../components/ContactInfoWarning";
 import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
+import { useLiveReload } from "../lib/liveSync";
 
 export function CustomRequestDetailPage() {
   const { id } = useParams();
@@ -31,6 +32,10 @@ export function CustomRequestDetailPage() {
   useEffect(() => {
     void load().catch((err) => setError(err.message));
   }, [id, user?.id]);
+
+  useLiveReload(() => {
+    void load().catch((err) => setError(err.message));
+  });
 
   if (!request) return <p>{error || "Loading custom request…"}</p>;
 

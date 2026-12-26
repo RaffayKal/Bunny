@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { formatMoney, localeForCountry, locationLabel, type HelperListing, type PublicUser, type ReviewDto } from "@bunny/shared";
 import { api } from "../lib/api";
+import { useLiveReload } from "../lib/liveSync";
 
 export function PublicProfilePage() {
   const { id } = useParams();
@@ -25,6 +26,19 @@ export function PublicProfilePage() {
       })
       .finally(() => setLoading(false));
   }, [id]);
+
+  useLiveReload(() => {
+    if (!id) return;
+    api<{ user: PublicUser; helper: HelperListing; reviews: ReviewDto[] }>(`/api/users/${id}`)
+      .then((data) => {
+        setUser(data.helper || data.user);
+        setReviews(data.reviews);
+      })
+      .catch((err) => {
+        setUser(null);
+        setError(err instanceof Error ? err.message : "Could not load this profile");
+      });
+  });
 
   if (loading) return <p>Loading profile…</p>;
   if (error || !user) return <div className="error">{error || "Could not load this profile"}</div>;

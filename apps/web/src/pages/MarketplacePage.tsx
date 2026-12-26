@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   MARKETPLACE_CATEGORIES,
@@ -19,6 +19,7 @@ import { MarketplaceSellerTrust } from "../components/MarketplaceSellerTrust";
 import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
 import { useRoyalLocation } from "../lib/location";
 import { appendGeoParams } from "../lib/geo";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function MarketplacePage() {
   const { user } = useAuth();
@@ -37,8 +38,10 @@ export function MarketplacePage() {
   const [city, setCity] = useState(search.get("city") || "");
   const [sort, setSort] = useState("newest");
   const [error, setError] = useState("");
+  const loadSeqRef = useRef(0);
 
   async function load() {
+    const seq = ++loadSeqRef.current;
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (category) params.set("category", category);
@@ -51,6 +54,7 @@ export function MarketplacePage() {
     if (sort) params.set("sort", sort);
     appendGeoParams(params, { latitude, longitude, radiusMiles });
     const data = await api<{ listings: MarketplaceListingDto[]; counties: string[] }>(`/api/marketplace/listings?${params.toString()}`);
+    if (!isCurrentLoad(loadSeqRef, seq)) return;
     setListings(data.listings);
     setCounties(data.counties || []);
   }
@@ -58,6 +62,10 @@ export function MarketplacePage() {
   useEffect(() => {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load Marketplace"));
   }, [q, category, condition, minPrice, maxPrice, country, county, city, sort, user?.id, latitude, longitude, radiusMiles]);
+
+  useLiveReload(() => {
+    void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load Marketplace"));
+  });
 
   const countySuggestions = useMemo(() => {
     const needle = county.trim().toLowerCase();

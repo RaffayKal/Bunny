@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   DATING_AGE_RESTRICTED_MESSAGE,
@@ -31,6 +31,7 @@ import { appendGeoParams } from "../lib/geo";
 import { DistancePill } from "../components/DistancePill";
 import { LocationDiscoverControls } from "../components/LocationDiscoverControls";
 import { UseCurrentLocationButton } from "../components/UseCurrentLocationButton";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 type DatingTab = "discover" | "likes" | "matches";
 type DatingView = "deck" | "grid";
@@ -106,6 +107,9 @@ export function DatingPage() {
     latitude: null as number | null,
     longitude: null as number | null,
   });
+  const loadSeqRef = useRef(0);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
 
   const current = profiles[deckIndex] || null;
   const activeFilterCount = useMemo(() => {
@@ -129,6 +133,7 @@ export function DatingPage() {
   }
 
   async function load(nextFilters = filters) {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     const params = new URLSearchParams();
     if (nextFilters.country) params.set("country", nextFilters.country);
@@ -141,6 +146,7 @@ export function DatingPage() {
     if (nextFilters.activeRecently) params.set("activeRecently", "true");
     appendGeoParams(params, { latitude, longitude, radiusMiles });
     const data = await api<{ profiles: DatingProfileDto[]; needsGenderSetup?: boolean }>(`/api/dating?${params.toString()}`);
+    if (!isCurrentLoad(loadSeqRef, seq)) return;
     setProfiles(data.profiles);
     setNeedsGenderSetup(Boolean(data.needsGenderSetup));
     setDeckIndex(0);
@@ -151,6 +157,7 @@ export function DatingPage() {
         api<{ profiles: DatingProfileDto[] }>("/api/dating/likes"),
         api<{ profiles: DatingProfileDto[] }>("/api/dating/matches"),
       ]);
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
       setMine(mineData.profile);
       setLikes(likesData.profiles);
       setMatches(matchData.profiles);
@@ -158,8 +165,9 @@ export function DatingPage() {
       const setupNeeded = Boolean(mineData.needsGenderSetup || mineData.profile?.needsGenderSetup || data.needsGenderSetup);
       setNeedsGenderSetup(setupNeeded);
       const chatData = await api<{ chats: Array<{ otherUser: { userId: string }; lastMessage: { sender: { id: string } } | null }> }>("/api/dating/chats").catch(() => ({ chats: [] }));
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
       setChatMeta(Object.fromEntries(chatData.chats.map((chat) => [chat.otherUser.userId, { lastSenderId: chat.lastMessage?.sender.id, hasMessages: Boolean(chat.lastMessage) }])));
-      if (mineData.profile) {
+      if (mineData.profile && !editingRef.current) {
         const suggested = mineData.profile.interestedIn.length
           ? mineData.profile.interestedIn
           : suggestDatingInterestedIn(mineData.profile.lookingFor);
@@ -189,7 +197,7 @@ export function DatingPage() {
       setMatches([]);
       setProfileLoaded(true);
     }
-    setLoading(false);
+    if (isCurrentLoad(loadSeqRef, seq)) setLoading(false);
   }
 
   useEffect(() => {
@@ -204,6 +212,11 @@ export function DatingPage() {
       }
     })();
   }, [user?.id, latitude, longitude, radiusMiles]);
+
+  useLiveReload(() => {
+    if (!ageStatus?.verified) return;
+    void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load Dating"));
+  });
 
   useEffect(() => {
     if (!filtersOpen || !ageStatus?.verified) return;
@@ -221,6 +234,12 @@ export function DatingPage() {
       .then((data) => setPreviewCount(data.profiles.length))
       .catch(() => setPreviewCount(null));
   }, [filtersOpen, draftFilters, ageStatus?.verified, latitude, longitude, radiusMiles]);
+
+  useEffect(() => {
+    if (!filtersOpen || !ageStatus?.verified) return;
+    setFilters(draftFilters);
+    void load(draftFilters).catch((err) => setError(err instanceof Error ? err.message : "Could not load Dating"));
+  }, [draftFilters, filtersOpen, ageStatus?.verified]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

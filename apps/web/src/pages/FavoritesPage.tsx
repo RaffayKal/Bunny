@@ -1,24 +1,41 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatMoney, localeForCountry, locationLabel, type HelperListing } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function FavoritesPage() {
   const { user } = useAuth();
   const [favorites, setFavorites] = useState<HelperListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const loadSeqRef = useRef(0);
 
-  useEffect(() => {
+  async function load() {
     if (!user) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError("");
-    api<{ favorites: HelperListing[] }>("/api/favorites")
-      .then((data) => setFavorites(data.favorites))
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load favorites"))
-      .finally(() => setLoading(false));
+    try {
+      const data = await api<{ favorites: HelperListing[] }>("/api/favorites");
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
+      setFavorites(data.favorites);
+    } catch (err) {
+      if (!isCurrentLoad(loadSeqRef, seq)) return;
+      setError(err instanceof Error ? err.message : "Could not load favorites");
+    } finally {
+      if (isCurrentLoad(loadSeqRef, seq)) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
   }, [user?.id]);
+
+  useLiveReload(() => {
+    void load();
+  });
 
   if (!user) {
     return (

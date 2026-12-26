@@ -55,6 +55,11 @@ export function createApp() {
     }),
   );
   app.use(originGuard);
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    next();
+  });
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     if (origin && isAllowedOrigin(origin)) {
