@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useRoyalLocation } from "../lib/location";
 import { CountrySelect } from "./CountrySelect";
@@ -56,6 +56,7 @@ export function RoyalTopbar() {
         ) : null}
       </div>
       <nav className="royal-desktop-nav" aria-label="Primary">
+        <NavLink to="/" end>Home</NavLink>
         <Link to="/job-board">Jobs</Link>
         <Link to="/marketplace">Marketplace</Link>
         <Link to="/dating">Dating</Link>
