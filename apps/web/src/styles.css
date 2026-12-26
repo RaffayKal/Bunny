@@ -2244,6 +2244,10 @@ body:has(.royal-route) {
   box-shadow: none;
   color: #fff;
 }
+.shell.royal-route .btn.danger {
+  background: var(--danger);
+  color: #fff;
+}
 .shell.royal-route .btn.secondary,
 .shell.royal-route .btn.gold,
 .shell.royal-route .btn.prestige {
@@ -2589,6 +2593,8 @@ body:has(.royal-route) {
 }
 .verification-pending { display: grid; gap: 8px; }
 .verification-queue-filters { margin: 12px 0; }
+.verification-review-actions { margin-top: 4px; }
+.verification-review-meta .field { width: 100%; }
 .verification-queue-list { display: grid; gap: 16px; }
 .verification-review-card {
   display: grid;

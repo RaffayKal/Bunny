@@ -251,16 +251,18 @@ export function AdminScreen() {
                 <AdminAuthPhoto key={photo.id} url={photo.url} onPress={(headers) => setVerificationLightbox({ url: photo.url, headers })} />
               ))}
               {item.rejectionReason ? <Text style={ui.error}>Reason: {item.rejectionReason}</Text> : null}
-              {item.status === "pending" ? (
-                <>
-                  <TextInput style={ui.input} placeholder="Rejection reason (optional)" value={rejectReasons[item.id] || ""} onChangeText={(value) => setRejectReasons((current) => ({ ...current, [item.id]: value }))} />
-                  <Pressable style={ui.btn} onPress={async () => { await api(`/api/admin/verifications/${item.id}/approve`, { method: "POST", body: JSON.stringify({}) }); await load(); }}>
-                    <Text style={ui.btnText}>Approve</Text>
-                  </Pressable>
-                  <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/verifications/${item.id}/reject`, { method: "POST", body: JSON.stringify({ reason: rejectReasons[item.id] || "" }) }); await load(); }}>
-                    <Text style={ui.btnSecondaryText}>Reject</Text>
-                  </Pressable>
-                </>
+              {item.status === "pending" || item.status === "approved" ? (
+                <TextInput style={ui.input} placeholder="Rejection reason (optional)" value={rejectReasons[item.id] || ""} onChangeText={(value) => setRejectReasons((current) => ({ ...current, [item.id]: value }))} />
+              ) : null}
+              {item.status === "pending" || item.status === "rejected" || item.status === "revoked" ? (
+                <Pressable style={ui.btn} onPress={async () => { await api(`/api/admin/verifications/${item.id}/approve`, { method: "POST", body: JSON.stringify({}) }); await load(); }}>
+                  <Text style={ui.btnText}>{item.status === "pending" ? "Approve" : "Approve instead"}</Text>
+                </Pressable>
+              ) : null}
+              {item.status === "pending" || item.status === "approved" ? (
+                <Pressable style={ui.btnSecondary} onPress={async () => { await api(`/api/admin/verifications/${item.id}/reject`, { method: "POST", body: JSON.stringify({ reason: rejectReasons[item.id] || "" }) }); await load(); }}>
+                  <Text style={ui.btnSecondaryText}>{item.status === "approved" ? "Reject / Revoke" : "Reject"}</Text>
+                </Pressable>
               ) : null}
             </View>
           ))}

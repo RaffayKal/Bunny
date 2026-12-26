@@ -7,6 +7,7 @@ import { deleteStoredPhoto, readStoredPhoto, storePhotoObject } from "./storage.
 
 export const VERIFICATION_STATUSES = ["pending", "approved", "rejected"] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+const REJECTED_VERIFICATION_STATUSES = ["rejected", "revoked"] as const;
 
 export type UserVerificationStatus = {
   verified: boolean;
@@ -19,6 +20,19 @@ export type UserVerificationStatus = {
 
 function isVerificationStatus(value: string): value is VerificationStatus {
   return (VERIFICATION_STATUSES as readonly string[]).includes(value);
+}
+
+function isRejectedVerificationStatus(value: string) {
+  return (REJECTED_VERIFICATION_STATUSES as readonly string[]).includes(value);
+}
+
+function isAdminVerificationFilter(value: string) {
+  return isVerificationStatus(value) || value === "revoked";
+}
+
+function userFacingVerificationStatus(value: string): VerificationStatus {
+  if (isRejectedVerificationStatus(value)) return "rejected";
+  return isVerificationStatus(value) ? value : "pending";
 }
 
 function sniffImageMime(buffer: Buffer) {
@@ -66,7 +80,7 @@ export async function getUserVerificationStatus(user: Pick<User, "id" | "verifie
       reviewedAt: null,
     };
   }
-  const status = isVerificationStatus(latest.status) ? latest.status : "pending";
+  const status = userFacingVerificationStatus(latest.status);
   return {
     verified: false,
     status,
@@ -165,9 +179,11 @@ export async function serializeAdminVerification(submission: VerificationSubmiss
 
 export async function listAdminVerifications(status?: string) {
   const where =
-    status && isVerificationStatus(status)
-      ? { status }
-      : undefined;
+    status === "rejected"
+      ? { status: { in: [...REJECTED_VERIFICATION_STATUSES] } }
+      : status && isAdminVerificationFilter(status)
+        ? { status }
+        : undefined;
   const [submissions, pendingCount, approvedCount, rejectedCount] = await Promise.all([
     prisma.verificationSubmission.findMany({
       where,
@@ -176,7 +192,7 @@ export async function listAdminVerifications(status?: string) {
     }),
     prisma.verificationSubmission.count({ where: { status: "pending" } }),
     prisma.verificationSubmission.count({ where: { status: "approved" } }),
-    prisma.verificationSubmission.count({ where: { status: "rejected" } }),
+    prisma.verificationSubmission.count({ where: { status: { in: [...REJECTED_VERIFICATION_STATUSES] } } }),
   ]);
 
   const serialized = [];
@@ -185,7 +201,7 @@ export async function listAdminVerifications(status?: string) {
   }
 
   serialized.sort((a, b) => {
-    const rank = (value: string) => (value === "pending" ? 0 : value === "rejected" ? 1 : 2);
+    const rank = (value: string) => (value === "pending" ? 0 : isRejectedVerificationStatus(value) ? 1 : 2);
     const delta = rank(a.status) - rank(b.status);
     if (delta !== 0) return delta;
     return b.createdAt.localeCompare(a.createdAt);
