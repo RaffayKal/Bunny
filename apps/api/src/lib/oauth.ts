@@ -175,12 +175,81 @@ export function decodeOAuthState(state: string) {
   return id;
 }
 
+const OAUTH_POLL_ID_RE = /^[a-f0-9]{32,64}$/i;
+const OAUTH_POLL_TTL_MS = 3 * 60 * 1000;
+
+export function isValidOAuthPollId(value: string) {
+  return OAUTH_POLL_ID_RE.test(value);
+}
+
+export function sha256Hex(value: string) {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+export function oauthPollRowId(pollId: string) {
+  return `poll:${sha256Hex(pollId)}`;
+}
+
+export function encodeOAuthMode(mode: "signin" | "signup", pollId?: string) {
+  return pollId ? `${mode}|poll:${pollId}` : mode;
+}
+
+export function parseOAuthMode(raw: string): { mode: "signin" | "signup"; pollId: string | null } {
+  const [base, pollPart] = raw.split("|poll:");
+  const mode = base === "signup" ? "signup" : "signin";
+  const pollId = pollPart && isValidOAuthPollId(pollPart) ? pollPart : null;
+  return { mode, pollId };
+}
+
+export async function storeOAuthPollResult(opts: {
+  pollId: string;
+  webOrigin: string;
+  exchangeCode?: string;
+  redirectPath?: string;
+  mode?: string;
+  errorMessage?: string;
+}) {
+  const id = oauthPollRowId(opts.pollId);
+  const success = Boolean(opts.exchangeCode) && !opts.errorMessage;
+  const data = {
+    provider: "poll",
+    codeVerifier: success ? opts.exchangeCode || "" : "",
+    redirectPath: success ? opts.redirectPath || "/" : opts.errorMessage || "Social sign-in could not be completed. Please try again.",
+    webOrigin: opts.webOrigin,
+    mode: success ? `ready:${opts.mode === "signup" ? "signup" : "signin"}` : "error",
+    agreedToTerms: false,
+    expiresAt: new Date(Date.now() + OAUTH_POLL_TTL_MS),
+  };
+  await prisma.oAuthState.deleteMany({ where: { id } });
+  await prisma.oAuthState.create({ data: { id, ...data } });
+}
+
+export async function consumeOAuthPollResult(pollId: string) {
+  const id = oauthPollRowId(pollId);
+  const row = await prisma.oAuthState.findUnique({ where: { id } });
+  if (!row) return { status: "pending" as const };
+  try {
+    await prisma.oAuthState.delete({ where: { id } });
+  } catch {
+    return { status: "pending" as const };
+  }
+  if (row.expiresAt.getTime() < Date.now()) return { status: "pending" as const };
+  if (row.mode === "error") return { status: "error" as const, error: row.redirectPath };
+  return {
+    status: "ready" as const,
+    code: row.codeVerifier,
+    redirect: row.redirectPath,
+    mode: row.mode.replace(/^ready:/, ""),
+  };
+}
+
 export async function createOAuthStart(opts: {
   provider: OAuthProvider;
   redirect?: string;
   origin?: string;
   mode?: string;
   agreedToTerms?: boolean;
+  pollId?: string;
 }) {
   if (!isOAuthProviderConfigured(opts.provider)) {
     throw new HttpError(
@@ -193,6 +262,7 @@ export async function createOAuthStart(opts: {
   await prisma.oAuthState.deleteMany({ where: { expiresAt: { lt: new Date() } } });
 
   const mode = opts.mode === "signup" ? "signup" : "signin";
+  const pollId = opts.pollId && isValidOAuthPollId(opts.pollId) ? opts.pollId : undefined;
   const id = crypto.randomBytes(24).toString("hex");
   const pkce = opts.provider === "x" ? createPkcePair() : { verifier: "", challenge: "" };
   const webOrigin = resolveWebOrigin(opts.origin);
@@ -205,7 +275,7 @@ export async function createOAuthStart(opts: {
       codeVerifier: pkce.verifier,
       redirectPath,
       webOrigin,
-      mode,
+      mode: encodeOAuthMode(mode, pollId),
       agreedToTerms: opts.agreedToTerms === true,
       expiresAt: new Date(Date.now() + STATE_TTL_MS),
     },
@@ -687,6 +757,19 @@ export async function resolveOAuthUser(profile: OAuthProfile, agreedToTerms: boo
   return { user, created: true };
 }
 
+export async function peekOAuthState(provider: OAuthProvider, rawState: string) {
+  const id = decodeOAuthState(rawState);
+  if (!id) return null;
+  const row = await prisma.oAuthState.findUnique({ where: { id } });
+  if (!row || row.provider !== provider) return null;
+  const parsed = parseOAuthMode(row.mode);
+  return { ...row, mode: parsed.mode, pollId: parsed.pollId };
+}
+
+export async function discardOAuthState(id: string) {
+  await prisma.oAuthState.delete({ where: { id } }).catch(() => undefined);
+}
+
 export async function consumeOAuthState(provider: OAuthProvider, rawState: string) {
   const id = decodeOAuthState(rawState);
   if (!id) {
@@ -698,7 +781,8 @@ export async function consumeOAuthState(provider: OAuthProvider, rawState: strin
     throw new HttpError(400, "This sign-in link is invalid or has expired. Please try again.", "OAUTH_STATE_INVALID");
   }
   await prisma.oAuthState.delete({ where: { id: row.id } });
-  return row;
+  const parsed = parseOAuthMode(row.mode);
+  return { ...row, mode: parsed.mode, pollId: parsed.pollId };
 }
 
 export async function completeOAuthCallback(opts: {

@@ -386,6 +386,11 @@ p { margin: 0 0 0.75em; }
   background: #fff1f6; color: var(--pink-dark); font-weight: 800; font-size: 0.72rem;
 }
 .oauth-consent { margin: 0; font-size: 0.9rem; }
+.oauth-wait { margin: 0; font-size: 0.9rem; }
+.oauth-cancel {
+  border: 0; background: none; padding: 0; color: var(--pink-dark);
+  font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline;
+}
 .field { display: grid; gap: 6px; margin-bottom: 14px; }
 .field input, .field select, .field textarea,
 .filters input, .filters select,

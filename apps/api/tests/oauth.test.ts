@@ -330,6 +330,80 @@ describe("Social OAuth sign-in", () => {
     expect(location.searchParams.get("redirect")).toBe("/");
   });
 
+  it("completes popup OAuth through pollId without navigating back to the web app", async () => {
+    const pollId = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+    installProviderMock("google", {
+      profile: {
+        sub: `google-poll-${RUN}`,
+        email: `google-poll-${RUN}@example.com`,
+        email_verified: true,
+        name: "Poll User",
+      },
+    });
+
+    const pending = await request(app).get("/api/auth/oauth/poll").query({ id: pollId });
+    expect(pending.status).toBe(200);
+    expect(pending.headers["cache-control"]).toMatch(/no-store/);
+    expect(pending.body).toEqual({ status: "pending" });
+
+    const started = await startProvider("google", { pollId, redirect: "/membership", mode: "signup" });
+    expect(started.status).toBe(200);
+
+    const callback = await request(app)
+      .get("/api/auth/oauth/google/callback")
+      .query({ code: "auth-code", state: started.body.state });
+    expect(callback.status).toBe(200);
+    expect(callback.headers["content-type"]).toMatch(/text\/html;\s*charset=utf-8/i);
+    expect(callback.headers["cache-control"]).toBe("no-store");
+    expect(callback.headers["referrer-policy"]).toBe("no-referrer");
+    expect(callback.headers["content-security-policy"]).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+    );
+    expect(callback.headers.location).toBeUndefined();
+    expect(callback.text).toContain("You're signed in!");
+    expect(callback.text).toContain("window.close()");
+    expect(callback.text).toContain("Close &amp; return to Bunny");
+    expect(callback.text).not.toContain("playbunny.app/oauth/callback");
+    expect(callback.text).not.toContain("/oauth/callback");
+    expect(callback.text).not.toContain("window.location.replace(");
+
+    const ready = await request(app).get("/api/auth/oauth/poll").query({ id: pollId });
+    expect(ready.status).toBe(200);
+    expect(ready.body.status).toBe("ready");
+    expect(ready.body.code).toBeTruthy();
+    expect(ready.body.redirect).toBe("/membership");
+    expect(ready.body.mode).toBe("signup");
+
+    const replay = await request(app).get("/api/auth/oauth/poll").query({ id: pollId });
+    expect(replay.status).toBe(200);
+    expect(replay.body).toEqual({ status: "pending" });
+
+    const exchanged = await request(app).post("/api/auth/oauth/exchange").send({ code: ready.body.code });
+    expect(exchanged.status).toBe(200);
+    expect(exchanged.body.token).toBeTruthy();
+    expect(exchanged.body.user.email).toBe(`google-poll-${RUN}@example.com`);
+
+    const errorPollId = "ffeeddccbbaa99887766554433221100";
+    const errorStarted = await startProvider("google", { pollId: errorPollId });
+    expect(errorStarted.status).toBe(200);
+    const cancelled = await request(app)
+      .get("/api/auth/oauth/google/callback")
+      .query({ error: "access_denied", state: errorStarted.body.state });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.text).toContain("window.close()");
+    expect(cancelled.text).toContain("Google sign-in was cancelled.");
+    expect(cancelled.text).not.toContain("/oauth/callback");
+    expect(cancelled.text).not.toContain("window.location.replace(");
+
+    const errorPoll = await request(app).get("/api/auth/oauth/poll").query({ id: errorPollId });
+    expect(errorPoll.status).toBe(200);
+    expect(errorPoll.body.status).toBe("error");
+    expect(errorPoll.body.error).toMatch(/cancelled/i);
+
+    const invalid = await request(app).get("/api/auth/oauth/poll").query({ id: "not-a-poll-id" });
+    expect(invalid.status).toBe(400);
+  });
+
   it("returns a 200 HTML handoff that keeps the OAuth callback inside the current tab", async () => {
     installProviderMock("google", {
       profile: {
