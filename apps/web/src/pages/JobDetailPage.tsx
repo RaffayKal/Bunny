@@ -176,6 +176,9 @@ export function JobDetailPage() {
           {job.preferredDate ? ` · ${job.preferredDate}` : ""}
           {job.preferredTime ? ` ${job.preferredTime}` : ""}
         </p>
+        {isHelper && !user.membershipActive && !job.address ? (
+          <p className="muted">Activate membership to view the exact street address</p>
+        ) : null}
         <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
         <div className="royal-seller-card">
           <RoyalMember name={job.poster.name} />

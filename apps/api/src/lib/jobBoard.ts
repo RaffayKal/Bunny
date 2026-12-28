@@ -34,7 +34,11 @@ function containsInsensitive(value: string) {
   return { contains: value };
 }
 
-export async function listJobBoard(filters: JobBoardFilters, viewerId?: string | null) {
+export async function listJobBoard(
+  filters: JobBoardFilters,
+  viewerId?: string | null,
+  opts?: { isAdmin?: boolean },
+) {
   const county = filters.county?.trim() || "";
   const country = filters.country?.trim().toUpperCase() || "";
   const city = filters.city?.trim() || "";
@@ -106,7 +110,7 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
         ? sortJobsByBudget(matched, "asc")
         : matched;
   const viewerGeo = parseViewerGeo({ lat: filters.lat, lng: filters.lng, radiusMiles: filters.radiusMiles });
-  const serialized = await Promise.all(ordered.map((job) => serializeJob(job, viewerId)));
+  const serialized = await Promise.all(ordered.map((job) => serializeJob(job, viewerId, opts)));
   const jobsWithDistance = applyDistance(
     serialized.map((job, index) => ({ job, record: ordered[index]! })),
     viewerGeo,

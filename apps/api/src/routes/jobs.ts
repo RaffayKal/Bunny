@@ -201,7 +201,7 @@ bookingsRouter.post(
       );
     }
     const job = await createBooking(req as AuthedRequest, body);
-    const serialized = await serializeJob(job, user.id);
+    const serialized = await serializeJob(job, user.id, { isAdmin: Boolean(user.isAdmin) });
     res.status(201).json({ booking: serialized, job: serialized });
   }),
 );
@@ -223,6 +223,7 @@ async function sendJobBoard(
       radiusMiles: typeof req.query.radiusMiles === "string" ? req.query.radiusMiles : "",
     },
     (req as AuthedRequest).user?.id,
+    { isAdmin: Boolean((req as AuthedRequest).user?.isAdmin) },
   );
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.json({ jobs: board.jobs, counties: board.counties, requests: board.jobs, services: board.services });
@@ -252,7 +253,8 @@ jobsRouter.get(
   "/mine",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const userId = (req as AuthedRequest).user.id;
+    const user = (req as AuthedRequest).user;
+    const userId = user.id;
     const jobs = await prisma.job.findMany({
       where: {
         OR: [{ posterId: userId }, { hiredHelperId: userId }],
@@ -261,7 +263,9 @@ jobsRouter.get(
       include: jobInclude,
       orderBy: { createdAt: "desc" },
     });
-    const serialized = await Promise.all(jobs.map((job) => serializeJob(job, userId)));
+    const serialized = await Promise.all(
+      jobs.map((job) => serializeJob(job, userId, { isAdmin: Boolean(user.isAdmin) })),
+    );
     const openPosts = serialized.filter((job) => job.isCustomRequest && job.status === "open" && job.poster.id === userId);
     const bookings = serialized.filter((job) => !(job.isCustomRequest && job.status === "open"));
     res.json({ jobs: serialized, bookings, openPosts });
@@ -324,7 +328,7 @@ jobsRouter.post(
         bookingBody.category = CUSTOM_CATEGORY_NAME;
       }
       const job = await createBooking(req as AuthedRequest, bookingBody);
-      const serialized = await serializeJob(job, user.id);
+      const serialized = await serializeJob(job, user.id, { isAdmin: Boolean(user.isAdmin) });
       res.status(201).json({ booking: serialized, job: serialized });
       return;
     }
@@ -377,7 +381,7 @@ jobsRouter.post(
       },
       include: jobInclude,
     });
-    const serialized = await serializeJob(job, user.id);
+    const serialized = await serializeJob(job, user.id, { isAdmin: Boolean(user.isAdmin) });
     res.status(201).json({ job: serialized, request: serialized });
   }),
 );
@@ -424,7 +428,7 @@ jobsRouter.get(
     const viewer = (req as AuthedRequest).user;
     const isParty = viewer && (viewer.id === job.posterId || viewer.id === job.hiredHelperId);
     if (job.isCustomRequest && job.status === "open") {
-      const serialized = await serializeJob(job, viewer?.id);
+      const serialized = await serializeJob(job, viewer?.id, { isAdmin: Boolean(viewer?.isAdmin) });
       res.json({
         job: serialized,
         booking: serialized,
@@ -451,9 +455,8 @@ jobsRouter.get(
       orderBy: { createdAt: "asc" },
     });
     const dispute = await prisma.dispute.findUnique({ where: { jobId: job.id } });
-    const serialized = await serializeJob(job, viewer?.id);
+    const serialized = await serializeJob(job, viewer?.id, { isAdmin: Boolean(viewer?.isAdmin) });
     if (viewer && !viewer.isAdmin && !isMembershipActive(viewer) && job.status === "pending_acceptance") {
-      serialized.address = "";
       serialized.neighborhood = "";
     }
     res.json({
@@ -507,7 +510,7 @@ jobsRouter.post(
       data: { status: "hired", checkInPin: generateCheckInPin(), acceptedAt: new Date() },
       include: jobInclude,
     });
-    const serialized = await serializeJob(updated, (req as AuthedRequest).user.id);
+    const serialized = await serializeJob(updated, (req as AuthedRequest).user.id, { isAdmin: Boolean((req as AuthedRequest).user.isAdmin) });
     res.json({ job: serialized, booking: serialized });
   }),
 );
@@ -528,7 +531,7 @@ jobsRouter.post(
       data: { status: "declined", cancelledBy: "helper" },
       include: jobInclude,
     });
-    const serialized = await serializeJob(updated, (req as AuthedRequest).user.id);
+    const serialized = await serializeJob(updated, (req as AuthedRequest).user.id, { isAdmin: Boolean((req as AuthedRequest).user.isAdmin) });
     res.json({ job: serialized, booking: serialized });
   }),
 );
@@ -551,7 +554,7 @@ jobsRouter.post(
       data: { status: "in_progress", checkedInAt: new Date() },
       include: jobInclude,
     });
-    const serialized = await serializeJob(updated, (req as AuthedRequest).user.id);
+    const serialized = await serializeJob(updated, (req as AuthedRequest).user.id, { isAdmin: Boolean((req as AuthedRequest).user.isAdmin) });
     const parties = await prisma.job.findUnique({ where: { id: job.id }, include: { poster: true, hiredHelper: true } });
     await notifyUsers(
       [parties?.poster.email || "", parties?.hiredHelper?.email || ""],
@@ -596,7 +599,7 @@ jobsRouter.post(
       data: { status: "awaiting_signoff", completionNote: body.note.trim(), signOffDeadline: deadline },
       include: jobInclude,
     });
-    const serialized = await serializeJob(updated, user.id);
+    const serialized = await serializeJob(updated, user.id, { isAdmin: Boolean(user.isAdmin) });
     const hirer = await prisma.user.findUnique({ where: { id: job.posterId } });
     await notifyUsers(
       [hirer?.email || ""],
@@ -638,7 +641,7 @@ jobsRouter.post(
       where: { id: payment.id },
       include: { job: true, hirer: true, worker: true },
     });
-    const serialized = await serializeJob(updated, user.id);
+    const serialized = await serializeJob(updated, user.id, { isAdmin: Boolean(user.isAdmin) });
     const helper = job.hiredHelperId ? await prisma.user.findUnique({ where: { id: job.hiredHelperId } }) : null;
     await notifyUsers(
       [user.email, helper?.email || ""],
@@ -700,7 +703,7 @@ jobsRouter.post(
       data: { status: "disputed" },
       include: jobInclude,
     });
-    const serialized = await serializeJob(updated, user.id);
+    const serialized = await serializeJob(updated, user.id, { isAdmin: Boolean(user.isAdmin) });
     const helper = job.hiredHelperId ? await prisma.user.findUnique({ where: { id: job.hiredHelperId } }) : null;
     await notifyUsers(
       [user.email, helper?.email || ""],
@@ -735,7 +738,7 @@ jobsRouter.post(
       data: { status: "no_show", noShow: true, cancelledBy: "hirer" },
       include: jobInclude,
     });
-    const serialized = await serializeJob(updated, user.id);
+    const serialized = await serializeJob(updated, user.id, { isAdmin: Boolean(user.isAdmin) });
     res.json({ job: serialized, booking: serialized });
   }),
 );
@@ -762,7 +765,7 @@ jobsRouter.post(
       data: { status: "cancelled", cancelledBy: "helper" },
       include: jobInclude,
     });
-    const serialized = await serializeJob(updated, user.id);
+    const serialized = await serializeJob(updated, user.id, { isAdmin: Boolean(user.isAdmin) });
     res.json({ job: serialized, booking: serialized });
   }),
 );
@@ -786,7 +789,7 @@ jobsRouter.post(
       data: { status: "cancelled", cancelledBy: "hirer" },
       include: jobInclude,
     });
-    const serialized = await serializeJob(updated, (req as AuthedRequest).user.id);
+    const serialized = await serializeJob(updated, (req as AuthedRequest).user.id, { isAdmin: Boolean((req as AuthedRequest).user.isAdmin) });
     res.json({ job: serialized, booking: serialized });
   }),
 );

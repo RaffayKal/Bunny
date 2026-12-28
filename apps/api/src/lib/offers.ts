@@ -167,6 +167,6 @@ export async function acceptOfferOnOpenJob(jobId: string, offerId: string, user:
     data: { status: "declined" },
   });
 
-  const serialized = await serializeJob(updated, user.id);
+  const serialized = await serializeJob(updated, user.id, { isAdmin: Boolean(user.isAdmin) });
   return { request: serialized, job: serialized, booking: serialized };
 }

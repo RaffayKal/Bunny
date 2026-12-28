@@ -120,9 +120,12 @@ customRequestsRouter.get(
         : sort === "lowest_budget"
           ? sortJobsByBudget(jobs, "asc")
           : jobs;
-    const viewerId = (req as AuthedRequest).user?.id;
+    const viewer = (req as AuthedRequest).user;
+    const viewerId = viewer?.id;
     const viewerGeo = parseViewerGeo(req.query as Record<string, unknown>);
-    const serialized = await Promise.all(ordered.map((job) => serializeJob(job, viewerId)));
+    const serialized = await Promise.all(
+      ordered.map((job) => serializeJob(job, viewerId, { isAdmin: Boolean(viewer?.isAdmin) })),
+    );
     const requests = applyDistance(
       serialized.map((request, index) => ({ request, record: ordered[index]! })),
       viewerGeo,
@@ -226,13 +229,16 @@ customRequestsRouter.get(
   "/mine",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const userId = (req as AuthedRequest).user.id;
+    const user = (req as AuthedRequest).user;
+    const userId = user.id;
     const jobs = await prisma.job.findMany({
       where: { isCustomRequest: true, posterId: userId },
       include: jobInclude,
       orderBy: { createdAt: "desc" },
     });
-    res.json({ requests: await Promise.all(jobs.map((job) => serializeJob(job, userId))) });
+    res.json({
+      requests: await Promise.all(jobs.map((job) => serializeJob(job, userId, { isAdmin: Boolean(user.isAdmin) }))),
+    });
   }),
 );
 
@@ -277,7 +283,7 @@ customRequestsRouter.post(
       },
       include: jobInclude,
     });
-    res.status(201).json({ request: await serializeJob(job, user.id) });
+    res.status(201).json({ request: await serializeJob(job, user.id, { isAdmin: Boolean(user.isAdmin) }) });
   }),
 );
 
@@ -297,7 +303,7 @@ customRequestsRouter.get(
         : viewer
           ? await Promise.all(job.offers.filter((offer) => offer.helperId === viewer.id).map(serializeOffer))
           : [];
-    res.json({ request: await serializeJob(job, viewer?.id), offers });
+    res.json({ request: await serializeJob(job, viewer?.id, { isAdmin: Boolean(viewer?.isAdmin) }), offers });
   }),
 );
 
@@ -344,7 +350,7 @@ customRequestsRouter.patch(
       },
       include: jobInclude,
     });
-    res.json({ request: await serializeJob(updated, user.id) });
+    res.json({ request: await serializeJob(updated, user.id, { isAdmin: Boolean(user.isAdmin) }) });
   }),
 );
 
@@ -362,7 +368,7 @@ customRequestsRouter.post(
       data: { status: "cancelled" },
       include: jobInclude,
     });
-    res.json({ request: await serializeJob(updated, user.id) });
+    res.json({ request: await serializeJob(updated, user.id, { isAdmin: Boolean(user.isAdmin) }) });
   }),
 );
 
