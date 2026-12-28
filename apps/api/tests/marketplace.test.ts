@@ -157,6 +157,31 @@ describe("Bunny Buy & Sell Marketplace", () => {
     expect(offer.status).toBe(201);
   });
 
+  it("rejects marketplace offers with a zero, negative, or non-numeric amount", async () => {
+    const seller = await signup("market-zero-offer-seller@example.com", "Zero Offer Seller");
+    const buyer = await signup("market-zero-offer-buyer@example.com", "Zero Offer Buyer");
+    await activate(buyer.token);
+    const draft = await createDraft(seller.token, { title: "Zero offer lamp" });
+    await addPhotos(seller.token, draft.body.listing.id, 3);
+    await request(app).post(`/api/marketplace/listings/${draft.body.listing.id}/publish`).set("Authorization", `Bearer ${seller.token}`);
+
+    for (const body of [{ amountCents: 0 }, { amountCents: -100 }, { amountCents: "nope" }, { amount: 0 }, { amount: "free" }, {}]) {
+      const rejected = await request(app)
+        .post(`/api/marketplace/listings/${draft.body.listing.id}/offers`)
+        .set("Authorization", `Bearer ${buyer.token}`)
+        .send({ ...body, message: "Would you take this offer?" });
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error).toMatch(/offer amount must be/i);
+    }
+
+    const accepted = await request(app)
+      .post(`/api/marketplace/listings/${draft.body.listing.id}/offers`)
+      .set("Authorization", `Bearer ${buyer.token}`)
+      .send({ amountCents: 12000, message: "Would you take this offer?" });
+    expect(accepted.status).toBe(201);
+    expect(accepted.body.offer.amountCents).toBe(12000);
+  });
+
   it("blocks advertising, promo codes, store plugs, and off-platform contact info in listings, notes, offers, and bios", async () => {
     expect(findAdvertisingSpam("Use code SAVE20 at checkout").blocked).toBe(true);
     expect(findAdvertisingSpam("promo code BUNNY").blocked).toBe(true);

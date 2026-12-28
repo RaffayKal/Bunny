@@ -16,6 +16,7 @@ import {
 } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { MARKETPLACE_OFFER_AMOUNT_ERROR, marketplaceOfferAmountCents } from "../lib/marketplaceOffer";
 import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalHeartSave, RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
@@ -34,6 +35,8 @@ export function MarketplaceDetailPage() {
   const [messages, setMessages] = useState<MarketplaceMessageDto[]>([]);
   const [offerAmount, setOfferAmount] = useState("");
   const [offerMessage, setOfferMessage] = useState("");
+  const [offerError, setOfferError] = useState("");
+  const [offerNotice, setOfferNotice] = useState("");
   const [chat, setChat] = useState("");
   const [pin, setPin] = useState("");
   const [orderPin, setOrderPin] = useState("");
@@ -100,19 +103,30 @@ export function MarketplaceDetailPage() {
     if (!requireMember()) return;
     const blocked = marketplaceContentError(offerMessage);
     if (blocked) {
-      setError(blocked);
+      setOfferError(blocked);
+      setOfferNotice("");
       return;
     }
+    const amountCents = marketplaceOfferAmountCents(offerAmount);
+    if (amountCents == null) {
+      setOfferError(MARKETPLACE_OFFER_AMOUNT_ERROR);
+      setOfferNotice("");
+      return;
+    }
+    setOfferError("");
+    setOfferNotice("");
+    setError("");
     try {
       await api(`/api/marketplace/listings/${currentListing.id}/offers`, {
         method: "POST",
-        body: JSON.stringify({ amountCents: Math.round(Number(offerAmount || 0) * 100), message: offerMessage }),
+        body: JSON.stringify({ amountCents, message: offerMessage }),
       });
+      setOfferNotice("Offer sent.");
       setNotice("Offer sent.");
       await load();
     } catch (err) {
       if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") navigate("/membership");
-      else setError(err instanceof Error ? err.message : "Could not send offer");
+      else setOfferError(err instanceof Error ? err.message : "Could not send offer");
     }
   }
 
@@ -465,9 +479,11 @@ export function MarketplaceDetailPage() {
               <button type="button" onClick={() => setOfferAmount(String(((listing.priceCents * 0.85) / 100).toFixed(2)))}>15% off</button>
               <button type="button" onClick={() => setOfferAmount(String((listing.priceCents / 100) || 0))}>Custom</button>
             </div>
-            <div className="field"><label>Offer amount (USD)</label><input value={offerAmount} onChange={(event) => setOfferAmount(event.target.value)} /></div>
-            <div className="field"><label>Offer note</label><input value={offerMessage} onChange={(event) => setOfferMessage(event.target.value)} /></div>
+            <div className="field"><label htmlFor="marketplace-offer-amount">Offer amount (USD)</label><input id="marketplace-offer-amount" inputMode="decimal" value={offerAmount} onChange={(event) => { setOfferAmount(event.target.value); if (offerError) setOfferError(""); }} /></div>
+            <div className="field"><label htmlFor="marketplace-offer-note">Offer note</label><input id="marketplace-offer-note" value={offerMessage} onChange={(event) => setOfferMessage(event.target.value)} /></div>
             {marketplaceContentError(offerMessage) ? <div className="error">{marketplaceContentError(offerMessage)}</div> : null}
+            {offerError ? <div className="error">{offerError}</div> : null}
+            {offerNotice ? <div className="notice">{offerNotice}</div> : null}
             <button className="btn" type="submit">Make Offer</button>
           </form>
           <form className="stack" onSubmit={(event) => void sendMessage(event)}>

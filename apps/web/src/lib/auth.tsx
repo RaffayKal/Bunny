@@ -16,6 +16,9 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+export const SESSION_RESTORE_TIMEOUT_MS = 8000;
+const SESSION_RESTORE_ATTEMPTS = 2;
+
 export function isRevokedSessionError(error: unknown) {
   if (!(error instanceof ApiError)) return false;
   if (error.status === 401) return true;
@@ -29,14 +32,36 @@ function wait(ms: number) {
   });
 }
 
+async function fetchSessionUser() {
+  const controller = new AbortController();
+  let timer = 0;
+  const request = api<{ user: SessionUser }>("/api/auth/me", { signal: controller.signal });
+  void request.catch(() => undefined);
+  try {
+    return await Promise.race([
+      request,
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => {
+          controller.abort();
+          reject(new ApiError(504, "Session restore timed out"));
+        }, SESSION_RESTORE_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const restoreSeq = useRef(0);
+  const restoreInFlight = useRef(false);
   const userRef = useRef<SessionUser | null>(null);
   userRef.current = user;
 
   async function refresh() {
+    if (restoreInFlight.current) return;
     const seq = ++restoreSeq.current;
     const token = getToken();
     if (!token) {
@@ -45,27 +70,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
+    restoreInFlight.current = true;
     if (!userRef.current) setLoading(true);
-    let attempt = 0;
-    while (seq === restoreSeq.current && getToken() === token) {
-      try {
-        const data = await api<{ user: SessionUser }>("/api/auth/me");
-        if (seq !== restoreSeq.current || getToken() !== token) return;
-        if (!data.user) throw new ApiError(503, "Session restore returned no user");
-        setUser(data.user);
-        setLoading(false);
-        return;
-      } catch (error) {
-        if (seq !== restoreSeq.current) return;
-        if (isRevokedSessionError(error)) {
-          setToken(null);
-          setUser(null);
-          setLoading(false);
+    try {
+      for (let attempt = 0; attempt < SESSION_RESTORE_ATTEMPTS; attempt += 1) {
+        try {
+          const data = await fetchSessionUser();
+          if (seq !== restoreSeq.current || getToken() !== token) return;
+          if (!data.user) throw new ApiError(503, "Session restore returned no user");
+          setUser(data.user);
           return;
+        } catch (error) {
+          if (seq !== restoreSeq.current) return;
+          if (isRevokedSessionError(error)) {
+            setToken(null);
+            setUser(null);
+            return;
+          }
+          if (attempt + 1 < SESSION_RESTORE_ATTEMPTS) await wait(400);
         }
-        attempt += 1;
-        const delay = Math.min(8000, 400 * 2 ** (attempt - 1));
-        await wait(delay);
+      }
+    } finally {
+      if (seq === restoreSeq.current) {
+        restoreInFlight.current = false;
+        setLoading(false);
       }
     }
   }
@@ -81,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener(BUNNY_DATA_EVENT, onLive);
     return () => {
       restoreSeq.current += 1;
+      restoreInFlight.current = false;
       window.removeEventListener("focus", onLive);
       document.removeEventListener("visibilitychange", onLive);
       window.removeEventListener(BUNNY_DATA_EVENT, onLive);
@@ -95,12 +124,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       logout: () => {
         restoreSeq.current += 1;
+        restoreInFlight.current = false;
         setToken(null);
         setUser(null);
         setLoading(false);
       },
       applySession: (token, nextUser) => {
         restoreSeq.current += 1;
+        restoreInFlight.current = false;
         setToken(token);
         setUser(nextUser);
         setLoading(false);
@@ -111,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({ email, password }),
         });
         restoreSeq.current += 1;
+        restoreInFlight.current = false;
         setToken(data.token);
         setUser(data.user);
         setLoading(false);
@@ -121,6 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify(payload),
         });
         restoreSeq.current += 1;
+        restoreInFlight.current = false;
         setToken(data.token);
         setUser(data.user);
         setLoading(false);
