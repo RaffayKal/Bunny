@@ -3,10 +3,12 @@
 This app opens the live Bunny site at `https://playbunny.app` in a Trusted Web Activity. The Android UI is the same web UI used on iPhone and desktop, so new web deploys show up without a separate native redesign.
 
 - Package: `www.playbunny.app`
-- versionCode: `4`
-- versionName: `1.0.3`
+- versionCode: `5`
+- versionName: `1.0.4`
 - minSdkVersion: `24`
 - compileSdk / targetSdk: `36`
+- androidbrowserhelper: `2.8.0` (built with Android Gradle plugin 8.9.1 and Gradle 8.11.1)
+- Launcher activity: `app.playbunny.android.BunnyLauncherActivity`, which relaunches the TWA on restart and reopens it at an incoming `https://playbunny.app/oauth/callback` link, so returning from Google sign-in does not close the app.
 - Upload key alias: `bunny-upload`
 
 TWA is the right wrapper here. It uses Chrome, keeps cookies and Stripe Checkout returns on `playbunny.app`, handles the system back button, and verifies the site with Digital Asset Links. A Capacitor WebView would also show the site, but it would be a second browser engine with extra cookie, checkout-return, and back-stack work.
