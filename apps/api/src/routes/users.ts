@@ -348,7 +348,7 @@ usersRouter.get(
     });
     if (!user) throw new HttpError(404, "User not found");
     const reviews = await prisma.review.findMany({
-      where: { revieweeId: user.id },
+      where: { revieweeId: user.id, hidden: false },
       include: { reviewer: true, reviewee: true },
       orderBy: { createdAt: "desc" },
       take: 20,

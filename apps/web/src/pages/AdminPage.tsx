@@ -168,6 +168,7 @@ export function AdminPage() {
   const [userActionNotice, setUserActionNotice] = useState("");
   const [actionNotice, setActionNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<null | { title: string; warning: string; run: () => Promise<void> }>(null);
+  const [pendingDatingToggle, setPendingDatingToggle] = useState<boolean | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [bookingQuery, setBookingQuery] = useState({ q: "", status: "" });
@@ -441,9 +442,16 @@ export function AdminPage() {
   }
 
   function setDatingEnabled(datingEnabled: boolean) {
+    setPendingDatingToggle(datingEnabled);
+  }
+
+  function confirmDatingToggle() {
+    if (pendingDatingToggle === null) return;
+    const datingEnabled = pendingDatingToggle;
+    setPendingDatingToggle(null);
     setSettings({ ...settings, datingEnabled });
     void runAdminAction(async () => {
-      await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingEnabled }) });
+      await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingEnabled, confirmDatingToggle: true }) });
       notifyPlatformControls({ datingEnabled });
       setActionNotice(datingEnabled ? "Dating is SHOWN (Phase 3)." : "Dating is HIDDEN (Phase 1). Profiles and data are preserved.");
       await loadTab("settings");
@@ -517,6 +525,16 @@ export function AdminPage() {
         </div>
         {error && <div className="error">{error}</div>}
         {actionNotice && <div className="notice">{actionNotice}</div>}
+        {pendingDatingToggle !== null && (
+          <div className="card danger-zone">
+            <h3>{pendingDatingToggle ? "Show Dating to members?" : "Hide Dating from members?"}</h3>
+            <p>{pendingDatingToggle ? "This makes Dating visible immediately." : "Profiles and data stay preserved."}</p>
+            <div className="row">
+              <button className="btn" type="button" onClick={confirmDatingToggle}>Confirm Dating change</button>
+              <button className="btn secondary" type="button" onClick={() => setPendingDatingToggle(null)}>Cancel</button>
+            </div>
+          </div>
+        )}
         {pendingDelete && (
           <AdminConfirmDelete
             title={pendingDelete.title}

@@ -52,6 +52,10 @@ import {
   permanentlyDeleteJobPhoto,
 } from "../lib/adminDeletion.js";
 import { registerAdminCommunityRoutes } from "./adminCommunity.js";
+import { registerAdminControlRoutes } from "./adminControl.js";
+import { registerAdminOperatorRoutes } from "./adminOperator.js";
+import { registerAdminPlatformRoutes } from "./adminPlatform.js";
+import { assertAccountCanBeDeleted } from "../lib/accountDeletion.js";
 import { listOpsEscalations, OPS_STATUSES, replyOpsEscalation, updateOpsEscalation } from "../lib/ops.js";
 import {
   approveVerificationSubmission,
@@ -64,6 +68,9 @@ export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireAdmin);
 registerAdminCommunityRoutes(adminRouter);
+registerAdminControlRoutes(adminRouter);
+registerAdminOperatorRoutes(adminRouter);
+registerAdminPlatformRoutes(adminRouter);
 
 function pageParams(query: Record<string, unknown>) {
   const page = Math.max(1, Number(query.page) || 1);
@@ -387,6 +394,7 @@ adminRouter.delete(
     if (user.isAdmin) {
       throw new HttpError(403, "Owner and admin accounts cannot be deleted", "ACCOUNT_DELETE_BLOCKED");
     }
+    await assertAccountCanBeDeleted(user);
     const email = user.email;
     await permanentlyDeleteUserAccount(user);
     await writeAuditLog({
@@ -515,10 +523,16 @@ adminRouter.post(
     const user = await prisma.user.findUnique({ where: { id: routeParam(req.params.id) } });
     if (!user) throw new HttpError(404, "User not found");
     if (user.id === admin.id) throw new HttpError(400, "You cannot suspend your own owner account");
-    const body = z.object({ reason: z.string().max(240).optional() }).parse(req.body ?? {});
+    const body = z.object({ reason: z.string().max(240).optional(), durationHours: z.number().positive().max(8760).optional() }).parse(req.body ?? {});
+    const durationHours = body.durationHours && body.durationHours > 0 ? body.durationHours : null;
     await prisma.user.update({
       where: { id: user.id },
-      data: { suspended: true, suspendedAt: new Date(), suspendedReason: body.reason?.trim() || "Suspended by owner" },
+      data: {
+        suspended: true,
+        suspendedAt: new Date(),
+        suspendedUntil: durationHours ? new Date(Date.now() + durationHours * 60 * 60 * 1000) : null,
+        suspendedReason: body.reason?.trim() || "Suspended by owner",
+      },
     });
     await writeAuditLog({
       actorId: admin.id,
@@ -539,7 +553,7 @@ adminRouter.post(
     if (!user) throw new HttpError(404, "User not found");
     await prisma.user.update({
       where: { id: user.id },
-      data: { suspended: false, suspendedAt: null, suspendedReason: "" },
+      data: { suspended: false, suspendedAt: null, suspendedUntil: null, suspendedReason: "", banned: false, bannedAt: null, bannedReason: "" },
     });
     await writeAuditLog({
       actorId: admin.id,
@@ -1071,9 +1085,18 @@ adminRouter.put(
         marketplaceEnabled: z.boolean().optional(),
         datingEnabled: z.boolean().optional(),
         datingActive: z.boolean().optional(),
+        confirmDatingToggle: z.boolean().optional(),
       })
       .parse(req.body);
-    if (body.membershipPriceCents) await writeSetting(SETTING_KEYS.membershipPriceCents, String(body.membershipPriceCents));
+    if (body.membershipPriceCents !== undefined && body.membershipPriceCents !== 99) {
+      throw new HttpError(400, "Membership stays $0.99/month. Pricing cannot be changed from the Control Center.");
+    }
+    if (body.datingEnabled !== undefined) {
+      const currentDating = await getDatingEnabled();
+      if (body.datingEnabled !== currentDating && body.confirmDatingToggle !== true) {
+        throw new HttpError(400, "Confirm the Dating visibility change before saving it.");
+      }
+    }
     if (body.signOffWindowHours) await writeSetting(SETTING_KEYS.signOffWindowHours, String(body.signOffWindowHours));
     if (body.allowNewSignups !== undefined) await writeSetting(SETTING_KEYS.allowNewSignups, body.allowNewSignups ? "true" : "false");
     if (body.announcementBanner !== undefined) await writeSetting(SETTING_KEYS.announcementBanner, body.announcementBanner.trim());

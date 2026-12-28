@@ -45,6 +45,7 @@ export async function listJobBoard(filters: JobBoardFilters, viewerId?: string |
   const where: Prisma.JobWhereInput = {
     isCustomRequest: true,
     status: "open",
+    hiddenFromPublic: false,
     country: country || undefined,
     city: city ? containsInsensitive(city) : undefined,
     county: county ? containsInsensitive(county) : undefined,

@@ -137,6 +137,7 @@ describe("Owner Command Center controls", () => {
         jobsEnabled: false,
         marketplaceEnabled: false,
         datingEnabled: false,
+        confirmDatingToggle: true,
         announcementBanner: "Owner desk is live",
       });
     expect(toggled.status).toBe(200);
@@ -189,7 +190,7 @@ describe("Owner Command Center controls", () => {
     await request(app)
       .put("/api/admin/settings")
       .set("Authorization", `Bearer ${admin.token}`)
-      .send({ maintenanceMode: true, jobsEnabled: true, marketplaceEnabled: true, datingEnabled: true, announcementBanner: "" });
+      .send({ maintenanceMode: true, jobsEnabled: true, marketplaceEnabled: true, datingEnabled: true, confirmDatingToggle: true, announcementBanner: "" });
 
     const blockedWrite = await request(app)
       .patch("/api/users/me")

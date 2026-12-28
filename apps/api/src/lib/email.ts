@@ -11,6 +11,14 @@ export const sentEmails: OutboundEmail[] = [];
 
 export async function sendEmail(message: OutboundEmail) {
   sentEmails.push(message);
+  try {
+    const { prisma } = await import("../db.js");
+    await prisma.emailDeliveryLog.create({
+      data: { toEmail: message.to, subject: message.subject, status: "queued", detail: "" },
+    });
+  } catch {
+    // Delivery logging must never block outbound mail.
+  }
   if (env.emailProvider === "resend") {
     if (!env.resendApiKey) {
       console.error("RESEND_API_KEY is not configured; logging email instead of sending");

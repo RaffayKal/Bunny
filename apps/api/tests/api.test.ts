@@ -917,12 +917,18 @@ describe("Bunny API", () => {
       .put("/api/admin/settings")
       .set("Authorization", `Bearer ${owner.token}`)
       .send({ membershipPriceCents: 149, announcementBanner: "Owner desk is live" });
-    expect(priceUpdate.status).toBe(200);
-    expect(priceUpdate.body.settings.membershipPriceCents).toBe(149);
+    expect(priceUpdate.status).toBe(400);
+
+    const bannerUpdate = await request(app)
+      .put("/api/admin/settings")
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ membershipPriceCents: 99, announcementBanner: "Owner desk is live" });
+    expect(bannerUpdate.status).toBe(200);
+    expect(bannerUpdate.body.settings.membershipPriceCents).toBe(99);
 
     const liveMeta = await request(app).get("/api/meta");
-    expect(liveMeta.body.membershipPriceCents).toBe(149);
-    expect(liveMeta.body.membershipPrice).toBe(1.49);
+    expect(liveMeta.body.membershipPriceCents).toBe(99);
+    expect(liveMeta.body.membershipPrice).toBe(0.99);
     expect(liveMeta.body.announcementBanner).toBe("Owner desk is live");
 
     await request(app)

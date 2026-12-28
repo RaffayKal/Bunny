@@ -52,8 +52,17 @@ authRouter.post(
     if (!(await getAllowNewSignups())) {
       throw new HttpError(403, "New signups are currently closed", "SIGNUPS_CLOSED");
     }
+    const countryCode = (body.country || "US").toUpperCase();
+    const countrySetting = await prisma.appSetting.findUnique({ where: { key: `country.${countryCode}` } });
+    if (countrySetting?.value === "false") {
+      throw new HttpError(403, "Bunny is not available in that country yet", "COUNTRY_DISABLED");
+    }
     const existing = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
     if (existing) throw new HttpError(409, "An account with that email already exists");
+    const { assertNotBlocked, clientIp, recordSignupRisk, emitOwnerAlert } = await import("../lib/risk.js");
+    const ip = clientIp(req);
+    const userAgent = String(req.headers["user-agent"] || "");
+    await assertNotBlocked({ ip, email: body.email.toLowerCase(), userAgent });
     const autoVerify = shouldAutoVerifyEmail();
     const user = await prisma.user.create({
       data: {
@@ -66,14 +75,19 @@ authRouter.post(
         currency: currencyForCountry(body.country || "US"),
         emailVerified: autoVerify,
         emailVerifiedAt: autoVerify ? new Date() : null,
+        signupIp: ip,
+        signupUserAgent: userAgent.slice(0, 240),
       },
     });
+    await recordSignupRisk(user.id, ip, userAgent, user.email);
+    const openRisk = await prisma.riskSignal.count({ where: { userId: user.id, status: "open" } });
+    if (openRisk) await emitOwnerAlert("high_risk_signup", "High-risk signup", user.email);
     try {
       await sendVerificationEmail(user);
     } catch (error) {
       console.error("Verification email failed after signup", error);
     }
-    res.status(201).json({ token: signToken(user.id), user: await toSessionUser(user) });
+    res.status(201).json({ token: signToken(user.id, user.tokenVersion), user: await toSessionUser(user) });
   }),
 );
 
@@ -81,7 +95,7 @@ authRouter.post(
   "/signin",
   authRateLimit,
   asyncHandler(async (req, res) => {
-    const body = z.object({ email: z.string().email(), password: z.string().min(1) }).parse(req.body);
+    const body = z.object({ email: z.string().email(), password: z.string().min(1), totpCode: z.string().optional() }).parse(req.body);
     const user = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
     if (!user || !(await bcrypt.compare(body.password, user.passwordHash))) {
       throw new HttpError(401, "Email or password is incorrect");
@@ -89,14 +103,22 @@ authRouter.post(
     if (user.email.endsWith("@deleted.bunny.invalid")) {
       throw new HttpError(401, "Email or password is incorrect");
     }
-    if (user.suspended) {
-      throw new HttpError(
-        403,
-        "Your Bunny account has been suspended. Contact the owner if you think this is a mistake.",
-        "ACCOUNT_SUSPENDED",
-      );
+    const { refreshAccountRestriction, accountRestriction } = await import("../lib/enforcement.js");
+    const current = await refreshAccountRestriction(user);
+    const restriction = accountRestriction(current);
+    if (restriction.blocked) {
+      throw new HttpError(403, restriction.message, restriction.code);
     }
-    res.json({ token: signToken(user.id), user: await toSessionUser(user) });
+    if (current.isAdmin && current.totpEnabled) {
+      const { verifyTotp } = await import("../lib/totp.js");
+      if (!body.totpCode || !verifyTotp(current.totpSecret, body.totpCode)) {
+        throw new HttpError(401, "Enter the 6-digit authenticator code", "TOTP_REQUIRED");
+      }
+    }
+    const { clientIp } = await import("../lib/risk.js");
+    const { recordAdminSession } = await import("../lib/operator.js");
+    await recordAdminSession(current, clientIp(req), String(req.headers["user-agent"] || ""));
+    res.json({ token: signToken(current.id, current.tokenVersion), user: await toSessionUser(current) });
   }),
 );
 

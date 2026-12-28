@@ -20,6 +20,8 @@ import { opsRouter } from "./routes/ops.js";
 import { datingRouter } from "./routes/dating.js";
 import { buySellRouter } from "./routes/buySell.js";
 import { partnersRouter } from "./routes/partners.js";
+import { reportsRouter } from "./routes/reports.js";
+import { publicOpsRouter } from "./routes/publicOps.js";
 import { errorHandler, HttpError } from "./lib/http.js";
 import { optionalAuth } from "./middleware/auth.js";
 import { platformControlGuard } from "./middleware/platform.js";
@@ -133,6 +135,8 @@ export function createApp() {
   app.use("/api/ops", opsRouter);
   app.use("/api/marketplace", buySellRouter);
   app.use("/api/partners", partnersRouter);
+  app.use("/api/reports", reportsRouter);
+  app.use("/api", publicOpsRouter);
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" });
@@ -156,6 +160,9 @@ export function createApp() {
     if (err instanceof Error && err.message === "Origin is not allowed") {
       return res.status(403).json({ error: "Origin is not allowed" });
     }
+    void prisma.appErrorLog.create({
+      data: { path: req.path, message: err instanceof Error ? err.message : "Unknown error" },
+    }).catch(() => undefined);
     return errorHandler(err, req, res, next);
   });
 

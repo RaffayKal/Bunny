@@ -10,7 +10,7 @@ Bunny is a worldwide marketplace for local helpers, everyday jobs, and Dating. C
 - **Protected Payment** release with a 4-digit arrival PIN check-in, completion proof photos, hirer sign-off, and dispute freeze
 - **37 worldwide job categories**, a separate Dating tab, a county-filterable Worker Job Board, optional Checkr background checks for workers, and in-app account deletion
 - **Buy & Sell Marketplace** at `/marketplace`: $0 listing fees, $0 seller commissions, $0 paid boosts, and at least 3 photos required on every listing
-- **Owner Command Center** with live Dating and Marketplace metrics, profile and listing moderation, and report queues
+- **Owner Control Center** with overview metrics, a unified reports queue, member enforcement, bookings, services, Marketplace orders, payments, Dating moderation while Dating stays paused, and a filterable audit log
 - **Bunny Desk** in the top bar for 24/7 Support, HR, Management, and Operations questions, with owner escalation when a person needs to review the case
 
 Legal pages: [Terms](https://playbunny.app/terms), [Community Guidelines](https://playbunny.app/guidelines), [Privacy](https://playbunny.app/privacy), and [Safety](https://playbunny.app/safety).

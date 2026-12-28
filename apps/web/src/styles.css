@@ -2659,6 +2659,44 @@ body:has(.royal-route) {
   .verification-queue .row { width: 100%; }
   .verification-queue .btn { flex: 1 1 140px; }
 }
+.admin-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
+.admin-nav { position: sticky; top: 12px; display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.admin-nav h1 { font-size: 1.1rem; margin: 0 0 8px; }
+.admin-nav button { text-align: left; border: 1px solid var(--line); background: white; border-radius: 12px; padding: 10px 12px; cursor: pointer; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+.admin-nav button.active { background: var(--pink); color: white; border-color: var(--pink); }
+.admin-main { min-width: 0; }
+.admin-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.admin-row { width: 100%; text-align: left; margin-top: 8px; }
+.admin-pre { white-space: pre-wrap; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow: auto; }
+.admin-dark { background: #1a1220; color: #f7f1ea; }
+.admin-dark .card,
+.admin-dark .admin-nav,
+.admin-dark .stat-card,
+.shell.royal-route .admin-dark .card,
+.shell.royal-route .admin-dark .admin-nav,
+.shell.royal-route .admin-dark .stat-card {
+  background: #24182c;
+  color: #f7f1ea;
+  border-color: rgba(212,175,55,0.28);
+}
+.admin-dark .muted,
+.shell.royal-route .admin-dark .muted { color: #d9c8d0; }
+.admin-dark .admin-row,
+.admin-dark button.admin-row,
+.admin-dark strong,
+.admin-dark h1,
+.admin-dark h2,
+.admin-dark h3,
+.shell.royal-route .admin-dark h1,
+.shell.royal-route .admin-dark h2,
+.shell.royal-route .admin-dark h3 { color: #f7f1ea; }
+.admin-dark input, .admin-dark textarea, .admin-dark select { background: #1a1220; color: #f7f1ea; }
+.admin-dark .royal-kicker,
+.shell.royal-route .admin-dark .royal-kicker { color: #f6e2a1; }
+@media (max-width: 900px) {
+  .admin-shell, .admin-split { grid-template-columns: 1fr; }
+  .admin-nav { position: static; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+}
 .ops-priority-urgent { background: #7f1d1d; color: #fff; }
 .ops-priority-high { background: #9a3412; color: #fff; }
 .ops-priority-normal { background: #1f2937; color: #fff; }
