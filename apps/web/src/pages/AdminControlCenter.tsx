@@ -149,7 +149,7 @@ type Member = {
 };
 
 export function AdminControlCenter() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const [section, setSection] = useState<Section>("overview");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -283,11 +283,24 @@ export function AdminControlCenter() {
 
   const openQueue = useMemo(() => overview?.totals.openReports ?? 0, [overview]);
 
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("invite");
+    if (!token || !user) return;
+    void api("/api/staff/accept", { method: "POST", body: JSON.stringify({ token }) })
+      .then(async () => {
+        await refresh();
+        setNotice("Staff invite accepted.");
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not accept the staff invite"));
+  }, [user?.id, refresh]);
+
   if (!user?.isAdmin) {
     return (
       <div className="card">
         <h1>Owner Control Center</h1>
-        <p>Sign in with the owner account to manage Bunny.</p>
+        <p>{user ? "Accept a staff invite with this signed-in account, or sign in with a staff account." : "Sign in with the owner account to manage Bunny."}</p>
+        {notice ? <div className="notice">{notice}</div> : null}
+        {error ? <div className="error">{error}</div> : null}
         <Link className="btn" to="/login">Sign in</Link>
       </div>
     );
@@ -671,7 +684,7 @@ export function AdminControlCenter() {
             {payments.map((payment) => (
               <div key={`${payment.kind}-${payment.id}`} className="spread admin-row">
                 <span>{payment.kind} · {payment.title} · {payment.party} · {payment.status} · {formatMoney(payment.amount, payment.currency)}</span>
-                {payment.kind !== "membership" && payment.status !== "refunded" ? (
+                {payment.kind !== "membership" && payment.status !== "refunded" && payment.status !== "released" ? (
                   <button className="btn danger" onClick={() => void run(async () => {
                     if (!window.confirm("Refund this payment?")) return;
                     await api(`/api/admin/payments/${payment.kind}/${payment.id}/refund`, { method: "POST", body: JSON.stringify({ reason: "Refunded by owner" }) });

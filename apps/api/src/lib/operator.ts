@@ -147,11 +147,11 @@ export async function revokeAdminSession(admin: User, sessionId: string) {
 }
 
 export async function recordAdminSession(user: User, ip: string, userAgent: string) {
+  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), lastLoginIp: ip } });
   if (!user.isAdmin) return;
   await prisma.adminSession.create({
     data: { userId: user.id, ip, userAgent: userAgent.slice(0, 240), tokenHint: crypto.randomBytes(3).toString("hex") },
   });
-  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), lastLoginIp: ip } });
 }
 
 export async function listTickets(status?: string) {
@@ -272,16 +272,23 @@ export async function decideAppeal(admin: User, appealId: string, decision: "uph
 
 export async function notifyAudience(admin: User, opts: { audience: string; userId?: string; subject: string; message: string; dryRun?: boolean }) {
   let users: Array<{ id: string; email: string }> = [];
-  if (opts.audience === "one" && opts.userId) {
-    const user = await prisma.user.findUnique({ where: { id: opts.userId } });
+  if (opts.audience === "one") {
+    const userId = opts.userId?.trim() || "";
+    if (!userId) throw new HttpError(400, "Choose a member before sending a one-user broadcast");
+    const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new HttpError(404, "User not found");
     users = [{ id: user.id, email: user.email }];
-  } else {
-    const audience = (opts.audience === "active_members" ? "active_members" : "all_users") as BroadcastAudience;
+  } else if (opts.audience === "all_users" || opts.audience === "active_members") {
+    const audience = opts.audience as BroadcastAudience;
     const preview = await sendOwnerBroadcast({ audience, subject: opts.subject, message: opts.message, dryRun: true });
     if (opts.dryRun) return preview;
     const sent = await sendOwnerBroadcast({ audience, subject: opts.subject, message: opts.message, dryRun: false });
-    const recipients = await prisma.user.findMany({ where: { suspended: false, banned: false }, select: { id: true } });
+    const { listBroadcastRecipients } = await import("./broadcast.js");
+    const emailRecipients = await listBroadcastRecipients(audience);
+    const recipients = await prisma.user.findMany({
+      where: { id: { in: emailRecipients.map((user) => user.id) }, notifyInApp: true },
+      select: { id: true },
+    });
     await prisma.inAppNotice.createMany({
       data: recipients.map((user) => ({ userId: user.id, title: opts.subject, body: opts.message })),
     });
@@ -290,6 +297,8 @@ export async function notifyAudience(admin: User, opts: { audience: string; user
     });
     await writeAuditLog({ actorId: admin.id, action: "broadcast", targetType: "broadcast", details: `${opts.subject} to ${sent.sentCount}` });
     return sent;
+  } else if (opts.audience !== "one") {
+    throw new HttpError(400, "Choose a valid broadcast audience");
   }
   if (opts.dryRun) return { recipientCount: users.length, sentCount: 0 };
   for (const user of users) {

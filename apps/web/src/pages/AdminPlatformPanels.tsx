@@ -110,9 +110,12 @@ export function AdminPlatformPanels({
     return (
       <div className="card">
         <h2>Taxes and finance · last {data.rangeDays} days</h2>
-        <p>Membership revenue ${data.membershipRevenue}</p>
-        <p>Job GMV ${data.jobGmv} · refunds ${data.jobRefunds}</p>
-        <p>Marketplace GMV ${data.marketplaceGmv} · refunds ${data.marketplaceRefunds}</p>
+        <p>USD membership revenue ${data.membershipRevenue}</p>
+        <p>USD job GMV ${data.jobGmv} · refunds ${data.jobRefunds}</p>
+        <p>USD marketplace GMV ${data.marketplaceGmv} · refunds ${data.marketplaceRefunds}</p>
+        {Object.entries(data.byCurrency || {}).map(([currency, totals]: [string, any]) => (
+          <p key={currency}>{currency}: membership {totals.membershipRevenue} · jobs {totals.jobGmv} · marketplace {totals.marketplaceGmv}</p>
+        ))}
         <p>Fees ${data.fees}</p>
         <p className="muted">{data.taxNote}</p>
       </div>

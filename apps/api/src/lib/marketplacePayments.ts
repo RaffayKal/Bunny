@@ -129,6 +129,9 @@ export async function releaseMarketplacePayment(
 
   const payoutAmountCents = opts?.amountCents ?? payment.amountCents - payment.refundedAmountCents;
 
+  if (payment.seller.payoutHold) {
+    throw new HttpError(409, "Payouts are on hold for this seller", "PAYOUT_HOLD");
+  }
   if (payoutAmountCents > 0 && payment.seller.payoutAccountStatus !== "active") {
     return prisma.marketplacePayment.update({
       where: { id: payment.id },

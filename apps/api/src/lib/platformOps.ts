@@ -67,52 +67,72 @@ export async function listHandoffs() {
 }
 
 export async function resetJobPin(admin: User, jobId: string, reason: string) {
+  const details = reasonOrThrow(reason);
   const job = await prisma.job.findUnique({ where: { id: jobId } });
   if (!job) throw new HttpError(404, "Booking not found");
   const pin = generateCheckInPin();
   await prisma.job.update({ where: { id: jobId }, data: { checkInPin: pin, checkedInAt: null } });
-  await writeAuditLog({ actorId: admin.id, action: "reset_job_pin", targetType: "booking", targetId: jobId, details: reasonOrThrow(reason) });
+  await writeAuditLog({ actorId: admin.id, action: "reset_job_pin", targetType: "booking", targetId: jobId, details });
   return { pin };
 }
 
 export async function confirmJobHandoff(admin: User, jobId: string, reason: string) {
+  const details = reasonOrThrow(reason);
+  const job = await prisma.job.findUnique({ where: { id: jobId } });
+  if (!job) throw new HttpError(404, "Booking not found");
+  if (!["hired", "in_progress"].includes(job.status)) {
+    throw new HttpError(409, "Only hired or in-progress bookings can be confirmed");
+  }
   await prisma.job.update({ where: { id: jobId }, data: { checkedInAt: new Date(), status: "in_progress" } });
-  await writeAuditLog({ actorId: admin.id, action: "confirm_job_handoff", targetType: "booking", targetId: jobId, details: reasonOrThrow(reason) });
+  await writeAuditLog({ actorId: admin.id, action: "confirm_job_handoff", targetType: "booking", targetId: jobId, details });
   return { ok: true };
 }
 
 export async function voidJobHandoff(admin: User, jobId: string, reason: string) {
+  const details = reasonOrThrow(reason);
+  const job = await prisma.job.findUnique({ where: { id: jobId } });
+  if (!job) throw new HttpError(404, "Booking not found");
+  if (job.status === "disputed") throw new HttpError(409, "Disputed bookings cannot be voided from handoff");
   await prisma.job.update({ where: { id: jobId }, data: { checkedInAt: null, status: "hired" } });
-  await writeAuditLog({ actorId: admin.id, action: "void_job_handoff", targetType: "booking", targetId: jobId, details: reasonOrThrow(reason) });
+  await writeAuditLog({ actorId: admin.id, action: "void_job_handoff", targetType: "booking", targetId: jobId, details });
   return { ok: true };
 }
 
 export async function holdOrReleaseJobEscrow(admin: User, jobId: string, action: "hold" | "release" | "refund", reason: string) {
+  const details = reasonOrThrow(reason);
   if (action === "hold") await freezeJobPayment(jobId);
   if (action === "release") await releaseJobPayment(jobId, { allowDisputed: true });
   if (action === "refund") await refundJobPayment(jobId);
-  await writeAuditLog({ actorId: admin.id, action: `escrow_${action}`, targetType: "booking", targetId: jobId, details: reasonOrThrow(reason) });
+  await writeAuditLog({ actorId: admin.id, action: `escrow_${action}`, targetType: "booking", targetId: jobId, details });
   return { ok: true };
 }
 
 export async function resetOrderPin(admin: User, orderId: string, reason: string) {
+  const details = reasonOrThrow(reason);
   const pin = generateHandoffPin();
   await prisma.marketplaceOrder.update({ where: { id: orderId }, data: { handoffPin: pin, handedOffAt: null, status: "funded" } });
-  await writeAuditLog({ actorId: admin.id, action: "reset_order_pin", targetType: "marketplace_order", targetId: orderId, details: reasonOrThrow(reason) });
+  await writeAuditLog({ actorId: admin.id, action: "reset_order_pin", targetType: "marketplace_order", targetId: orderId, details });
   return { pin };
 }
 
 export async function confirmOrderHandoff(admin: User, orderId: string, reason: string) {
+  const details = reasonOrThrow(reason);
+  const order = await prisma.marketplaceOrder.findUnique({ where: { id: orderId } });
+  if (!order) throw new HttpError(404, "Order not found");
+  if (!["funded", "handed_off"].includes(order.status)) {
+    throw new HttpError(409, "Only funded or handed-off orders can be confirmed");
+  }
   await prisma.marketplaceOrder.update({ where: { id: orderId }, data: { handedOffAt: new Date(), status: "awaiting_signoff" } });
-  await writeAuditLog({ actorId: admin.id, action: "confirm_order_handoff", targetType: "marketplace_order", targetId: orderId, details: reasonOrThrow(reason) });
+  await writeAuditLog({ actorId: admin.id, action: "confirm_order_handoff", targetType: "marketplace_order", targetId: orderId, details });
   return { ok: true };
 }
 
 export async function holdOrReleaseOrderEscrow(admin: User, orderId: string, action: "hold" | "release" | "refund", reason: string) {
+  const details = reasonOrThrow(reason);
   if (action === "hold") await freezeMarketplacePayment(orderId);
   if (action === "release") await releaseMarketplacePayment(orderId, { allowDisputed: true });
   if (action === "refund") await refundMarketplacePayment(orderId);
-  await writeAuditLog({ actorId: admin.id, action: `marketplace_escrow_${action}`, targetType: "marketplace_order", targetId: orderId, details: reasonOrThrow(reason) });
+  await writeAuditLog({ actorId: admin.id, action: `marketplace_escrow_${action}`, targetType: "marketplace_order", targetId: orderId, details });
   return { ok: true };
 }
 
@@ -163,11 +183,12 @@ export async function listPayoutAccounts() {
 }
 
 export async function setPayoutHold(admin: User, userId: string, hold: boolean, reason: string) {
+  const details = hold ? reasonOrThrow(reason) : reason.trim() || "Payout hold released";
   const user = await prisma.user.update({
     where: { id: userId },
-    data: { payoutHold: hold, payoutHoldReason: hold ? reasonOrThrow(reason) : "" },
+    data: { payoutHold: hold, payoutHoldReason: hold ? details : "" },
   });
-  await writeAuditLog({ actorId: admin.id, action: hold ? "hold_payouts" : "release_payouts", targetType: "user", targetId: userId, details: reason });
+  await writeAuditLog({ actorId: admin.id, action: hold ? "hold_payouts" : "release_payouts", targetType: "user", targetId: userId, details });
   return { user: { id: user.id, payoutHold: user.payoutHold } };
 }
 
@@ -225,22 +246,36 @@ export async function submitChargebackEvidence(admin: User, caseId: string, evid
 
 export async function financeReport(rangeDays = 30) {
   const since = new Date(Date.now() - rangeDays * 24 * 60 * 60 * 1000);
-  const [membership, jobs, refunds, market] = await Promise.all([
-    prisma.membershipPayment.aggregate({ where: { status: "approved", createdAt: { gte: since } }, _sum: { amount: true }, _count: true }),
-    prisma.jobPayment.aggregate({ where: { createdAt: { gte: since } }, _sum: { amount: true, refundedAmount: true } }),
-    prisma.jobPayment.aggregate({ where: { refundedAt: { gte: since } }, _sum: { refundedAmount: true } }),
-    prisma.marketplacePayment.aggregate({ where: { createdAt: { gte: since } }, _sum: { amountCents: true, refundedAmountCents: true } }),
+  const [membership, jobs, refunds, market, marketRefunds] = await Promise.all([
+    prisma.membershipPayment.findMany({ where: { status: "approved", createdAt: { gte: since } }, select: { amount: true, currency: true } }),
+    prisma.jobPayment.findMany({ where: { createdAt: { gte: since } }, select: { amount: true, currency: true } }),
+    prisma.jobPayment.findMany({ where: { refundedAt: { gte: since } }, select: { refundedAmount: true, currency: true } }),
+    prisma.marketplacePayment.findMany({ where: { createdAt: { gte: since } }, select: { amountCents: true, currency: true } }),
+    prisma.marketplacePayment.findMany({ where: { refundedAt: { gte: since } }, select: { refundedAmountCents: true, currency: true } }),
   ]);
+  const byCurrency: Record<string, { membershipRevenue: number; jobGmv: number; jobRefunds: number; marketplaceGmv: number; marketplaceRefunds: number }> = {};
+  const bucket = (currency: string) => {
+    const key = currency || "USD";
+    byCurrency[key] ||= { membershipRevenue: 0, jobGmv: 0, jobRefunds: 0, marketplaceGmv: 0, marketplaceRefunds: 0 };
+    return byCurrency[key]!;
+  };
+  for (const row of membership) bucket(row.currency).membershipRevenue += row.amount;
+  for (const row of jobs) bucket(row.currency).jobGmv += row.amount;
+  for (const row of refunds) bucket(row.currency).jobRefunds += row.refundedAmount;
+  for (const row of market) bucket(row.currency).marketplaceGmv += row.amountCents / 100;
+  for (const row of marketRefunds) bucket(row.currency).marketplaceRefunds += row.refundedAmountCents / 100;
+  const usd = byCurrency.USD || { membershipRevenue: 0, jobGmv: 0, jobRefunds: 0, marketplaceGmv: 0, marketplaceRefunds: 0 };
   return {
     rangeDays,
-    membershipRevenue: membership._sum.amount || 0,
-    membershipCount: membership._count,
-    jobGmv: jobs._sum.amount || 0,
-    jobRefunds: refunds._sum.refundedAmount || 0,
-    marketplaceGmv: (market._sum.amountCents || 0) / 100,
-    marketplaceRefunds: (market._sum.refundedAmountCents || 0) / 100,
+    membershipRevenue: usd.membershipRevenue,
+    membershipCount: membership.length,
+    jobGmv: usd.jobGmv,
+    jobRefunds: usd.jobRefunds,
+    marketplaceGmv: usd.marketplaceGmv,
+    marketplaceRefunds: usd.marketplaceRefunds,
+    byCurrency,
     fees: 0,
-    taxNote: "Stripe Tax is calculated at Checkout. This report uses Bunny ledger totals for the selected period.",
+    taxNote: "Stripe Tax is calculated at Checkout. Totals are grouped by currency; the headline figures are USD only.",
   };
 }
 

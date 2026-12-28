@@ -94,6 +94,9 @@ export async function releaseJobPayment(jobId: string, opts?: { allowDisputed?: 
 
   const payoutAmount = opts?.amount ?? payment.amount - payment.refundedAmount;
 
+  if (payment.worker.payoutHold) {
+    throw new HttpError(409, "Payouts are on hold for this worker", "PAYOUT_HOLD");
+  }
   if (payment.worker.payoutAccountStatus !== "active") {
     return prisma.jobPayment.update({
       where: { id: payment.id },
