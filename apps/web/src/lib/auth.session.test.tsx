@@ -121,4 +121,75 @@ describe("session restore", () => {
     expect(host.textContent).toBe("user:maya@bunny.app");
     expect(localStorage.getItem("bunny_token")).toBe("stored-token");
   });
+
+  it("applies a successful restore even if the window refocuses while /api/auth/me is in flight", async () => {
+    const pending: Array<(value: Response) => void> = [];
+    const fetchMock = vi.fn().mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.push(resolve);
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await renderAuth();
+    expect(host.textContent).toBe("loading");
+
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    await act(async () => {
+      for (const resolve of pending) {
+        resolve(new Response(JSON.stringify({ user: sessionUser }), { status: 200 }));
+      }
+      await Promise.resolve();
+    });
+    expect(host.textContent).toBe("user:maya@bunny.app");
+    expect(localStorage.getItem("bunny_token")).toBe("stored-token");
+  });
+
+  it("stops restoring after an 8s timeout and one retry, and keeps the token", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockImplementation(() => new Promise(() => undefined));
+    vi.stubGlobal("fetch", fetchMock);
+    await renderAuth();
+    expect(host.textContent).toBe("loading");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8000);
+    });
+    expect(host.textContent).toBe("loading");
+    expect(localStorage.getItem("bunny_token")).toBe("stored-token");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8000);
+    });
+    expect(host.textContent).toBe("signed-out");
+    expect(localStorage.getItem("bunny_token")).toBe("stored-token");
+  });
+
+  it("retries once after a hung restore and then shows the signed-in user", async () => {
+    vi.useFakeTimers();
+    let allowSuccess = false;
+    const fetchMock = vi.fn().mockImplementation(() => {
+      if (!allowSuccess) return new Promise(() => undefined);
+      return Promise.resolve(new Response(JSON.stringify({ user: sessionUser }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await renderAuth();
+    expect(host.textContent).toBe("loading");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8000);
+    });
+    allowSuccess = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(host.textContent).toBe("user:maya@bunny.app");
+    expect(localStorage.getItem("bunny_token")).toBe("stored-token");
+  });
 });

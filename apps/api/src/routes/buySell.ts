@@ -63,6 +63,21 @@ function asRecord(body: unknown) {
   return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
 }
 
+function readMarketplaceOfferAmountCents(body: unknown) {
+  const record = asRecord(body);
+  const raw = record.amountCents ?? (record.amount == null || record.amount === "" ? undefined : Number(record.amount) * 100);
+  if (raw === undefined || raw === null || raw === "") {
+    throw new HttpError(400, "Offer amount must be greater than zero");
+  }
+  const amountCents = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(amountCents)) {
+    throw new HttpError(400, "Offer amount must be a number greater than zero");
+  }
+  const rounded = Math.round(amountCents);
+  if (rounded <= 0) throw new HttpError(400, "Offer amount must be greater than zero");
+  return rounded;
+}
+
 buySellRouter.get(
   "/photos/:id",
   optionalAuth,
@@ -506,9 +521,8 @@ buySellRouter.post(
     if (!listing || listing.status !== "active") throw new HttpError(404, "Listing not found");
     if (listing.sellerId === user.id) throw new HttpError(400, "You cannot make an offer on your own listing");
     await assertMarketplaceNotBlocked(user.id, listing.sellerId);
-    const amountCents = Math.round(Number(req.body?.amountCents ?? Number(req.body?.amount) * 100));
+    const amountCents = readMarketplaceOfferAmountCents(req.body);
     const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
-    if (!Number.isFinite(amountCents) || amountCents < 0) throw new HttpError(400, "Enter an offer amount");
     assertNoMarketplaceContent(message);
     assertNoMarketplaceProhibitedItems(message);
     const offer = await prisma.marketplaceOffer.upsert({
