@@ -51,6 +51,7 @@ type Section =
 const NAV: Array<{ id: Section; label: string }> = [
   { id: "overview", label: "Overview" },
   { id: "reports", label: "Reports" },
+  { id: "members", label: "Members" },
   { id: "messages", label: "Messages" },
   { id: "dating", label: "Dating" },
   { id: "settings", label: "Settings" },
@@ -502,7 +503,6 @@ export function AdminControlCenter() {
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/users/${dossier.user.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !dossier.user.verifiedBadge }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Toggle verified badge</button>
                   <button className="btn" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/membership/grant`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Comp membership</button>
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/membership/cancel`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Cancel membership</button>
-                  <button className="btn secondary" onClick={() => void run(async () => { const preview = await api<{ preview: { name: string; jobs: Array<{ title: string }>; services: Array<{ title: string }>; listings: Array<{ title: string }> } }>(`/api/admin/members/${dossier.user.id}/preview`); setNotice(`Preview as ${preview.preview.name}: ${preview.preview.jobs.length} jobs, ${preview.preview.services.length} services, ${preview.preview.listings.length} listings`); })}>Preview as user</button>
                   {!dossier.user.isAdmin ? (
                     <button className="btn danger" onClick={() => setPendingDelete({
                       title: "Permanently delete this account?",

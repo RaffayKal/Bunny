@@ -59,8 +59,8 @@ Items 1–30 are additions on top of the original brief. Nothing in either list 
 | Core | Feature flags and settings, locked $0.99 membership, Dating confirm | PR 1 Core moderation | Implemented |
 | Core | Full audit log | PR 1 Core moderation | Implemented |
 | Core | Global search and command palette | PR 1 Core moderation | Implemented |
-| Core | Members dossier plus server-side suspend / ban / delete enforcement | PR 2 Members | Scheduled |
-| Core | Bulk member actions | PR 2 Members | Scheduled |
+| Core | Members dossier plus server-side suspend / ban / delete enforcement | PR 2 Members | Implemented |
+| Core | Bulk member actions | PR 2 Members | Implemented |
 | Core | Bookings, jobs, and services list / hide / complete / cancel / remove | PR 3 Bookings and services | Scheduled |
 | Core | Marketplace listings and orders, cancel and refund | PR 3 Bookings and services | Scheduled |
 | Core | Payments list and refunds | PR 4 Payments | Scheduled |
