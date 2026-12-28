@@ -8,7 +8,7 @@ import { useMembershipPrice } from "../lib/membershipPrice";
 import { CardCorner, CrownArch, DividerGem, HeartCrest } from "../components/Ornaments";
 
 export function MembershipPage() {
-  const { user, setUser } = useAuth();
+  const { user, loading: authLoading, setUser } = useAuth();
   const livePrice = useMembershipPrice();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -99,6 +99,15 @@ export function MembershipPage() {
   const priceLabel = livePrice.priceLabel || info?.priceLabel || "$0.99/month";
   const priceUsd = livePrice.priceUsd || priceLabel.replace("/month", " USD/month");
   const priceUsdWithTax = livePrice.priceUsdWithTax || `${priceUsd} + applicable taxes`;
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <h1>Membership</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

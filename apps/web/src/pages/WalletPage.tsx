@@ -46,7 +46,7 @@ function payoutMethodLabel(user: SessionUser, earnings: EarningsSummary | null) 
 }
 
 export function WalletPage() {
-  const { user, setUser } = useAuth();
+  const { user, loading: authLoading, setUser } = useAuth();
   const [params] = useSearchParams();
   const returnTo = params.get("returnTo") || readReturnTo();
   const [methods, setMethods] = useState<SavedPaymentMethod[]>([]);
@@ -136,6 +136,15 @@ export function WalletPage() {
     const target = bannerTarget === "payouts" ? payoutBannerRef.current : paymentBannerRef.current;
     target?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [error, notice, bannerTarget]);
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <h1>Wallet</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

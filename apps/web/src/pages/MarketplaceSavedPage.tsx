@@ -7,7 +7,7 @@ import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../compon
 import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function MarketplaceSavedPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -37,6 +37,15 @@ export function MarketplaceSavedPage() {
   useLiveReload(() => {
     void load();
   });
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <h1>Saved Items</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

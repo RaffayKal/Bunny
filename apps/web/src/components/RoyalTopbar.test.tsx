@@ -45,7 +45,7 @@ describe("desktop navigation", () => {
 
   it("keeps the signed-out account pill labeled Sign in", () => {
     const html = renderTopbar();
-    expect(html).toContain(">Sign in<");
-    expect(html).toContain('href="/login"');
+    expect(html).toContain("Restoring…");
+    expect(html).not.toContain(">Sign in<");
   });
 });

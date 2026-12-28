@@ -13,7 +13,7 @@ import { MarketplacePhoto } from "../components/MarketplacePhoto";
 import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function MarketplaceMinePage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [listings, setListings] = useState<MarketplaceListingDto[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -38,6 +38,15 @@ export function MarketplaceMinePage() {
     if (!user) return;
     void load().catch((err) => setError(err instanceof Error ? err.message : "Could not load listings"));
   });
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <h1>My Listings</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
