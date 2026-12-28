@@ -16,7 +16,7 @@
             android:resource="@string/asset_statements" />
 
         <activity
-            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:name="app.playbunny.android.BunnyLauncherActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:theme="@style/Theme.Bunny.Splash">
