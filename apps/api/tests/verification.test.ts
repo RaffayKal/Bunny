@@ -150,55 +150,57 @@ describe("Bunny identity verification", () => {
 
   it("returns a clean 400 when Stripe Identity is unavailable", async () => {
     const member = await signup("stripe-identity-missing@example.com", "Stripe Missing");
-    const unconfigured = await request(app)
-      .post("/api/verification/stripe-identity")
-      .set("Authorization", `Bearer ${member.token}`);
-    expect(unconfigured.status).toBe(400);
-    expect(unconfigured.body.error).toMatch(/Stripe Identity isn't enabled yet/);
-    expect(unconfigured.body.error).toMatch(/Quick Selfie Verification/);
-    expect(JSON.stringify(unconfigured.body)).not.toMatch(/Something went wrong/);
-
     const previousKey = process.env.STRIPE_SECRET_KEY;
+    const previousEnabled = process.env.STRIPE_IDENTITY_ENABLED;
+    delete process.env.STRIPE_IDENTITY_ENABLED;
     process.env.STRIPE_SECRET_KEY = "sk_test_identity";
+    let createdSessions = 0;
     setStripeForTests({
       identity: {
         verificationSessions: {
           create: async () => {
-            throw Object.assign(new Error("This account is not enabled for Identity"), {
-              type: "StripeInvalidRequestError",
-            });
+            createdSessions += 1;
+            return {
+              id: "vs_test_created",
+              url: "https://verify.stripe.com/test",
+              client_secret: "vs_secret_test",
+            };
           },
-          retrieve: async () => {
-            throw Object.assign(new Error("This account is not enabled for Identity"), {
-              type: "StripeInvalidRequestError",
-            });
-          },
+          retrieve: async () => ({ status: "verified" }),
         },
       },
     } as never);
     try {
-      const stripeError = await request(app)
+      const unconfigured = await request(app)
         .post("/api/verification/stripe-identity")
         .set("Authorization", `Bearer ${member.token}`);
-      expect(stripeError.status).toBe(400);
-      expect(stripeError.body.error).toMatch(/Stripe Identity isn't enabled yet/);
-      expect(stripeError.body.error).toMatch(/Quick Selfie Verification/);
-      expect(stripeError.body.code).toBe("STRIPE_IDENTITY_UNAVAILABLE");
-      expect(JSON.stringify(stripeError.body)).not.toMatch(/Something went wrong/);
+      expect(unconfigured.status).toBe(400);
+      expect(unconfigured.body.error).toMatch(/Stripe Identity isn't enabled yet/);
+      expect(unconfigured.body.error).toMatch(/Quick Selfie Verification/);
+      expect(unconfigured.body.code).toBe("STRIPE_IDENTITY_UNAVAILABLE");
+      expect(JSON.stringify(unconfigured.body)).not.toMatch(/Something went wrong/);
+      expect(createdSessions).toBe(0);
 
-      await prisma.user.update({
-        where: { id: member.user.id },
-        data: { stripeIdentitySessionId: "vs_test_unavailable" },
-      });
-      const syncError = await request(app)
+      const syncDisabled = await request(app)
         .post("/api/verification/stripe-identity/sync")
         .set("Authorization", `Bearer ${member.token}`);
-      expect(syncError.status).toBe(400);
-      expect(syncError.body.error).toMatch(/Stripe Identity isn't enabled yet/);
-      expect(JSON.stringify(syncError.body)).not.toMatch(/Something went wrong/);
+      expect(syncDisabled.status).toBe(400);
+      expect(syncDisabled.body.code).toBe("STRIPE_IDENTITY_UNAVAILABLE");
+      expect(JSON.stringify(syncDisabled.body)).not.toMatch(/Something went wrong/);
+
+      process.env.STRIPE_IDENTITY_ENABLED = "true";
+      const created = await request(app)
+        .post("/api/verification/stripe-identity")
+        .set("Authorization", `Bearer ${member.token}`);
+      expect(created.status).toBe(200);
+      expect(created.body.sessionId).toBe("vs_test_created");
+      expect(created.body.url).toBe("https://verify.stripe.com/test");
+      expect(createdSessions).toBe(1);
     } finally {
       setStripeForTests(undefined);
       process.env.STRIPE_SECRET_KEY = previousKey || "";
+      if (previousEnabled === undefined) delete process.env.STRIPE_IDENTITY_ENABLED;
+      else process.env.STRIPE_IDENTITY_ENABLED = previousEnabled;
     }
   });
 
