@@ -2996,6 +2996,10 @@ html.admin-dark .royal-listing h3 { color: #f7f1ea; }
   font-weight: 700;
 }
 .admin-member-menu button.danger { color: var(--danger); }
+html.dark .admin-member-menu button.danger,
+html.admin-dark .admin-member-menu button.danger { color: #fecaca; }
+html.dark .country-select-code,
+html.admin-dark .country-select-code { color: #f6e2a1; }
 .admin-bulk-bar { display: grid; gap: 8px; margin: 12px 0; }
 
 html.dark .owner-command-chips button,

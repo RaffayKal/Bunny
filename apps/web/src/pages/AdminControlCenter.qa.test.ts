@@ -77,6 +77,8 @@ describe("Control Center QA polish", () => {
     expect(memberActions).toContain("Preview as user");
     expect(memberActions).toContain("Delete account");
     expect(memberActions).toContain("createPortal");
+    expect(memberActions).toContain("menuRef.current?.contains(event.target as Node)");
+    expect(css).toContain("#fecaca");
     expect(page).toContain("AdminMemberActions");
     expect(css).toContain("position: fixed");
     expect(css).toContain("z-index: 120");

@@ -92,20 +92,50 @@ export function AdminMemberActions({
       setOpen(false);
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+        return;
+      }
+      if (!menuRef.current) return;
+      const items = Array.from(menuRef.current.querySelectorAll<HTMLButtonElement>("[role='menuitem']"));
+      if (!items.length) return;
+      const index = items.indexOf(document.activeElement as HTMLButtonElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const next = event.key === "ArrowDown"
+          ? items[(index + 1 + items.length) % items.length]
+          : items[(index - 1 + items.length) % items.length];
+        next?.focus();
+        next?.scrollIntoView({ block: "nearest" });
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        items[0]?.focus();
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        items[items.length - 1]?.focus();
+      }
     }
-    function onReposition() {
+    function onPageScroll(event: Event) {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    }
+    function onResize() {
       setOpen(false);
     }
     document.addEventListener("mousedown", onPointer);
     document.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onReposition);
-    window.addEventListener("scroll", onReposition, true);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onPageScroll, true);
+    const first = menuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']");
+    first?.focus();
     return () => {
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onReposition);
-      window.removeEventListener("scroll", onReposition, true);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onPageScroll, true);
     };
   }, [open]);
 
