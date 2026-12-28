@@ -181,6 +181,73 @@ describe("Bunny wallet payment and payout methods", () => {
 
     const listed = await request(app).get("/api/payments/methods").set("Authorization", `Bearer ${helper.token}`);
     expect(listed.body.methods).toHaveLength(2);
+
+    const syncedAgain = await request(app)
+      .post("/api/payments/methods/sync")
+      .set("Authorization", `Bearer ${helper.token}`);
+    expect(syncedAgain.status).toBe(200);
+    expect(syncedAgain.body.methods).toHaveLength(2);
+  });
+
+  it("starts a card-only Stripe Checkout setup session", async () => {
+    const created: Array<Record<string, unknown>> = [];
+    setStripeForTests({
+      customers: {
+        create: async () => ({ id: "cus_wallet_card_setup" }),
+      },
+      checkout: {
+        sessions: {
+          create: async (params: Record<string, unknown>) => {
+            created.push(params);
+            return { url: "https://checkout.stripe.test/card-setup" };
+          },
+        },
+      },
+    } as never);
+
+    const helper = await signup("wallet-card-setup@example.com", "Wallet Card Setup");
+    const setup = await request(app)
+      .post("/api/payments/methods/setup-session")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ methodType: "card" });
+    expect(setup.status).toBe(200);
+    expect(setup.body.url).toBe("https://checkout.stripe.test/card-setup");
+    expect(created[0]?.mode).toBe("setup");
+    expect(created[0]?.payment_method_types).toEqual(["card"]);
+    expect(created[0]?.success_url).toMatch(/\/wallet\?setup=success/);
+  });
+
+  it("rejects raw card numbers when Stripe is enabled", async () => {
+    process.env.STRIPE_SECRET_KEY = "sk_test_wallet_live";
+    setStripeForTests({} as never);
+
+    const helper = await signup("wallet-raw-card@example.com", "Wallet Raw Card");
+    const card = await request(app)
+      .post("/api/payments/methods/card")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        cardholderName: "Wallet Raw Card",
+        cardNumber: "4242424242424242",
+        expiry: "12/30",
+        cvc: "123",
+      });
+    expect(card.status).toBe(400);
+    expect(card.body.error).toMatch(/setup-session/);
+    expect(card.body.code).toBe("STRIPE_CHECKOUT_REQUIRED");
+
+    const payout = await request(app)
+      .post("/api/payments/payouts/card")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({
+        cardholderName: "Wallet Raw Card",
+        cardNumber: "4242424242424242",
+        expiry: "12/30",
+        cvc: "123",
+        country: "US",
+      });
+    expect(payout.status).toBe(400);
+    expect(payout.body.error).toMatch(/payouts\/connect/);
+    expect(payout.body.code).toBe("STRIPE_CONNECT_REQUIRED");
   });
 
   it("saves live payout bank and debit card methods when Stripe is enabled and demo membership is off", async () => {

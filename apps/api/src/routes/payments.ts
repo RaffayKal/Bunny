@@ -232,6 +232,35 @@ paymentsRouter.post(
 );
 
 paymentsRouter.post(
+  "/methods/setup-session",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = (req as AuthedRequest).user;
+    const body = z
+      .object({
+        methodType: z.enum(["card", "cashapp", "us_bank_account", "bacs_debit", "sepa_debit", "acss_debit"]).optional(),
+        methodTypes: z
+          .array(z.enum(["card", "cashapp", "us_bank_account", "bacs_debit", "sepa_debit", "acss_debit"]))
+          .optional(),
+      })
+      .parse(req.body ?? {});
+    const methodTypes = body.methodTypes?.length ? body.methodTypes : [body.methodType || "card"];
+    try {
+      const session = await createSetupCheckoutSession({
+        user,
+        methodTypes,
+        metadata: { purpose: methodTypes.length === 1 && methodTypes[0] === "card" ? "card_setup" : "payment_method_setup" },
+        bankMethod: methodTypes.find((type) => type !== "card" && type !== "cashapp"),
+      });
+      res.json({ url: session.url });
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw stripeSetupError(err);
+    }
+  }),
+);
+
+paymentsRouter.post(
   "/methods/card",
   requireAuth,
   asyncHandler(async (req, res) => {
@@ -247,50 +276,20 @@ paymentsRouter.post(
       })
       .parse(req.body ?? {});
     const card = assertCardInput(body);
+    if (stripeEnabled()) {
+      throw new HttpError(
+        400,
+        "Save cards with Stripe Checkout setup at /api/payments/methods/setup-session. Bunny never accepts raw card numbers when Stripe is enabled.",
+        "STRIPE_CHECKOUT_REQUIRED",
+      );
+    }
     const stripe = getStripe();
     if (stripe) {
-      try {
-        const { customerId } = await ensureStripeCustomer(user);
-        let paymentMethodId = body.stripePaymentMethodId || "";
-        if (!paymentMethodId && body.stripeToken) {
-          const created = await stripe.paymentMethods.create({
-            type: "card",
-            card: { token: body.stripeToken },
-          });
-          paymentMethodId = created.id;
-        }
-        if (!paymentMethodId) {
-          const token = await stripeTokens(stripe).create({
-            card: {
-              number: card.cardNumber,
-              exp_month: card.expiry.month,
-              exp_year: card.expiry.year,
-              cvc: card.cvc,
-              name: card.cardholderName,
-            },
-          });
-          const created = await stripe.paymentMethods.create({
-            type: "card",
-            card: { token: token.id },
-          });
-          paymentMethodId = created.id;
-        }
-        await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId });
-        const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
-        const saved = await saveStripePaymentMethod(user.id, pm, { makeDefault: true });
-        await writeSecurityAudit({
-          actorId: user.id,
-          action: "payment_method_added",
-          targetType: "payment_method",
-          targetId: saved.id,
-          details: `Saved ${saved.brand || "card"} ending ${saved.last4}`,
-        });
-        res.status(201).json({ method: serializePaymentMethod(saved) });
-        return;
-      } catch (err) {
-        if (err instanceof HttpError) throw err;
-        throw stripeSetupError(err);
-      }
+      throw new HttpError(
+        400,
+        "Save cards with Stripe Checkout setup at /api/payments/methods/setup-session. Bunny never accepts raw card numbers when Stripe is enabled.",
+        "STRIPE_CHECKOUT_REQUIRED",
+      );
     }
     await prisma.savedPaymentMethod.updateMany({ where: { userId: user.id }, data: { isDefault: false } });
     const method = await prisma.savedPaymentMethod.create({
@@ -419,6 +418,28 @@ paymentsRouter.post(
   }),
 );
 
+async function syncCustomerPaymentMethods(userId: string, customerId: string, country?: string | null) {
+  const stripe = getStripe();
+  if (!stripe) throw new HttpError(400, "Stripe is not configured");
+  const bankMethod = stripeBankMethodForCountry(country || "US");
+  const types = Array.from(new Set(["card", "us_bank_account", "cashapp", bankMethod]));
+  for (const type of types) {
+    try {
+      const listed = await stripe.paymentMethods.list({
+        customer: customerId,
+        type: type as "card" | "us_bank_account" | "cashapp" | "bacs_debit" | "sepa_debit" | "acss_debit",
+        limit: 100,
+      });
+      for (const pm of listed.data) {
+        await saveStripePaymentMethod(userId, pm, { makeDefault: false });
+      }
+    } catch (err) {
+      if (type === "card" || type === "us_bank_account") throw err;
+    }
+  }
+  await ensureDefaultPaymentMethod(userId);
+}
+
 paymentsRouter.post(
   "/methods/sync",
   requireAuth,
@@ -426,16 +447,10 @@ paymentsRouter.post(
     const user = (req as AuthedRequest).user;
     const stripe = getStripe();
     if (!stripe) throw new HttpError(400, "Stripe is not configured");
-    if (user.stripeCustomerId) {
+    const customerId = user.stripeCustomerId;
+    if (customerId) {
       try {
-        const listed = await stripe.paymentMethods.list({
-          customer: user.stripeCustomerId,
-          limit: 100,
-        });
-        for (const pm of listed.data) {
-          await saveStripePaymentMethod(user.id, pm, { makeDefault: false });
-        }
-        await ensureDefaultPaymentMethod(user.id);
+        await syncCustomerPaymentMethods(user.id, customerId, user.country);
       } catch (err) {
         if (err instanceof HttpError) throw err;
         throw stripeSetupError(err);
@@ -624,47 +639,15 @@ paymentsRouter.post(
       .parse(req.body ?? {});
     const card = assertCardInput(body);
     const country = (body.country || current.country || "US").toUpperCase();
-    const stripe = getStripe();
-    let tokenId = demoBankToken();
-    let brand = card.brand;
-    if (stripe) {
-      try {
-        const token = body.stripeToken
-          ? await stripeTokens(stripe).retrieve(body.stripeToken)
-          : await stripeTokens(stripe).create({
-              card: {
-                number: card.cardNumber,
-                exp_month: card.expiry.month,
-                exp_year: card.expiry.year,
-                cvc: card.cvc,
-                name: card.cardholderName,
-                currency: (current.currency || "usd").toLowerCase(),
-              },
-            });
-        tokenId = token.id;
-        brand = (token as { card?: { brand?: string } }).card?.brand || brand;
-        let accountId = current.stripeConnectAccountId;
-        if (!accountId) {
-          const account = await stripe.accounts.create({
-            type: "custom",
-            country,
-            email: current.email,
-            capabilities: { transfers: { requested: true } },
-            business_type: "individual",
-            metadata: { userId: current.id },
-          });
-          accountId = account.id;
-        }
-        await stripe.accounts.createExternalAccount(accountId, { external_account: token.id });
-        await prisma.user.update({
-          where: { id: current.id },
-          data: { stripeConnectAccountId: accountId },
-        });
-      } catch (err) {
-        if (err instanceof HttpError) throw err;
-        throw stripeConnectError(err);
-      }
+    if (stripeEnabled() || getStripe()) {
+      throw new HttpError(
+        400,
+        "Add payout debit cards through Stripe Express onboarding at /api/payments/payouts/connect. Bunny never accepts raw card numbers when Stripe is enabled.",
+        "STRIPE_CONNECT_REQUIRED",
+      );
     }
+    const tokenId = demoBankToken();
+    const brand = card.brand;
     const user = await prisma.user.update({
       where: { id: current.id },
       data: {
