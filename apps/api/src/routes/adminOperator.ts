@@ -255,12 +255,32 @@ export function registerAdminOperatorRoutes(adminRouter: Router) {
     const body = z.object({ kind: z.string(), name: z.string().min(2), groupName: z.string().optional() }).parse(req.body ?? {});
     const slug = body.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const item = await prisma.catalogItem.create({ data: { kind: body.kind, slug, name: body.name, groupName: body.groupName || "", sortOrder: await prisma.catalogItem.count({ where: { kind: body.kind } }) } });
+    if (body.kind === "job" || body.kind === "job_category" || body.kind === "category") {
+      await prisma.platformCategory.upsert({
+        where: { slug },
+        update: { name: body.name, group: body.groupName || "Other", active: true },
+        create: { slug, name: body.name, group: body.groupName || "Other", description: body.name, active: true, sortOrder: item.sortOrder },
+      });
+    }
     await writeAuditLog({ actorId: admin.id, action: "create_catalog_item", targetType: "catalog", targetId: item.id, details: `${body.kind}:${body.name}` });
     res.status(201).json({ item });
   }));
   adminRouter.patch("/catalog/:id", asyncHandler(async (req, res) => {
+    const admin = adminOf(req);
+    assertPermission(admin, "catalog");
     const body = z.object({ name: z.string().optional(), active: z.boolean().optional(), sortOrder: z.number().int().optional() }).parse(req.body ?? {});
-    res.json({ item: await prisma.catalogItem.update({ where: { id: routeParam(req.params.id) }, data: body }) });
+    const item = await prisma.catalogItem.update({ where: { id: routeParam(req.params.id) }, data: body });
+    if (item.kind === "job" || item.kind === "job_category" || item.kind === "category") {
+      await prisma.platformCategory.updateMany({
+        where: { slug: item.slug },
+        data: {
+          ...(body.name ? { name: body.name } : {}),
+          ...(body.active !== undefined ? { active: body.active } : {}),
+          ...(body.sortOrder !== undefined ? { sortOrder: body.sortOrder } : {}),
+        },
+      });
+    }
+    res.json({ item });
   }));
 
   adminRouter.get("/cms", asyncHandler(async (_req, res) => {
@@ -354,22 +374,8 @@ export function registerAdminOperatorRoutes(adminRouter: Router) {
     if (!event) throw new HttpError(404, "Webhook event not found");
     if (!event.payload) throw new HttpError(409, "This webhook has no stored payload to replay");
     const parsed = JSON.parse(event.payload) as { type?: string; data?: { object?: Record<string, unknown> } };
-    if (parsed.type === "checkout.session.completed") {
-      const session = parsed.data?.object || {};
-      const userId = typeof session.metadata === "object" && session.metadata && "userId" in session.metadata
-        ? String((session.metadata as { userId?: string }).userId || "")
-        : "";
-      if (userId) {
-        const { activatePaidMembership, membershipExpiry } = await import("../lib/membership.js");
-        await activatePaidMembership({
-          userId,
-          source: "stripe",
-          expiresAt: membershipExpiry(),
-          stripeSessionId: typeof session.id === "string" ? session.id : undefined,
-          methodLabel: "Stripe Checkout replay",
-        });
-      }
-    }
+    const { applyStripeWebhookEvent } = await import("../lib/stripeWebhookApply.js");
+    await applyStripeWebhookEvent(parsed);
     await writeAuditLog({ actorId: admin.id, action: "replay_webhook", targetType: "webhook", targetId: event.id, details: event.type });
     res.json({ ok: true, replayed: true, type: event.type });
   }));

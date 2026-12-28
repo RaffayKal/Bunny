@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 
-import { asyncHandler } from "../lib/http.js";
+import { asyncHandler, HttpError } from "../lib/http.js";
+import { authRateLimit } from "../lib/rateLimit.js";
 import { optionalAuth, requireAuth, requireAuthAllowSuspended, type AuthedRequest } from "../middleware/auth.js";
 import { acceptStaffInvite, createAppeal, createTicket } from "../lib/operator.js";
 
@@ -41,6 +42,7 @@ publicOpsRouter.post(
 
 publicOpsRouter.post(
   "/appeals",
+  authRateLimit,
   asyncHandler(async (req, res) => {
     const body = z.object({
       email: z.string().email(),
@@ -49,8 +51,8 @@ publicOpsRouter.post(
     }).parse(req.body ?? {});
     const bcrypt = (await import("bcryptjs")).default;
     const user = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
-    if (!user || !(await bcrypt.compare(body.password, user.passwordHash))) {
-      throw new (await import("../lib/http.js")).HttpError(401, "Email or password is incorrect");
+    if (!user || !(await bcrypt.compare(body.password, user.passwordHash)) || (!user.suspended && !user.banned)) {
+      throw new HttpError(401, "Email or password is incorrect");
     }
     const appeal = await createAppeal(user, body.reason);
     res.status(201).json({ appeal: { id: appeal.id, status: appeal.status } });

@@ -40,6 +40,7 @@ import { sendOwnerBroadcast } from "../lib/broadcast.js";
 import { executeOwnerWrite, OWNER_HELPERS, runOwnerAssistant } from "../lib/ownerAssistant.js";
 import { isMembershipActive, reliabilityStats } from "../lib/users.js";
 import { requireAdmin, requireAuth, type AuthedRequest } from "../middleware/auth.js";
+import { enforceStaffAccess } from "../lib/permissions.js";
 import { communityOverviewCounts } from "../lib/adminCommunity.js";
 import { getAdminMetricDrilldown } from "../lib/adminMetrics.js";
 import { permanentlyDeleteUserAccount } from "../lib/accountDeletion.js";
@@ -67,6 +68,14 @@ import {
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireAdmin);
+adminRouter.use((req, _res, next) => {
+  try {
+    enforceStaffAccess((req as AuthedRequest).user, req.method, req.path);
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 registerAdminCommunityRoutes(adminRouter);
 registerAdminControlRoutes(adminRouter);
 registerAdminOperatorRoutes(adminRouter);

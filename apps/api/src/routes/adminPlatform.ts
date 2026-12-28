@@ -36,31 +36,31 @@ export function registerAdminPlatformRoutes(adminRouter: Router) {
     res.json(await listHandoffs());
   }));
   adminRouter.post("/handoffs/jobs/:id/reset-pin", asyncHandler(async (req, res) => {
-    const body = z.object({ reason: z.string().min(3) }).parse(req.body ?? {});
+    const body = z.object({ reason: z.string().trim().min(3) }).parse(req.body ?? {});
     res.json(await resetJobPin(adminOf(req), routeParam(req.params.id), body.reason));
   }));
   adminRouter.post("/handoffs/jobs/:id/confirm", asyncHandler(async (req, res) => {
-    const body = z.object({ reason: z.string().min(3) }).parse(req.body ?? {});
+    const body = z.object({ reason: z.string().trim().min(3) }).parse(req.body ?? {});
     res.json(await confirmJobHandoff(adminOf(req), routeParam(req.params.id), body.reason));
   }));
   adminRouter.post("/handoffs/jobs/:id/void", asyncHandler(async (req, res) => {
-    const body = z.object({ reason: z.string().min(3) }).parse(req.body ?? {});
+    const body = z.object({ reason: z.string().trim().min(3) }).parse(req.body ?? {});
     res.json(await voidJobHandoff(adminOf(req), routeParam(req.params.id), body.reason));
   }));
   adminRouter.post("/handoffs/jobs/:id/escrow", asyncHandler(async (req, res) => {
-    const body = z.object({ action: z.enum(["hold", "release", "refund"]), reason: z.string().min(3) }).parse(req.body ?? {});
+    const body = z.object({ action: z.enum(["hold", "release", "refund"]), reason: z.string().trim().min(3) }).parse(req.body ?? {});
     res.json(await holdOrReleaseJobEscrow(adminOf(req), routeParam(req.params.id), body.action, body.reason));
   }));
   adminRouter.post("/handoffs/orders/:id/reset-pin", asyncHandler(async (req, res) => {
-    const body = z.object({ reason: z.string().min(3) }).parse(req.body ?? {});
+    const body = z.object({ reason: z.string().trim().min(3) }).parse(req.body ?? {});
     res.json(await resetOrderPin(adminOf(req), routeParam(req.params.id), body.reason));
   }));
   adminRouter.post("/handoffs/orders/:id/confirm", asyncHandler(async (req, res) => {
-    const body = z.object({ reason: z.string().min(3) }).parse(req.body ?? {});
+    const body = z.object({ reason: z.string().trim().min(3) }).parse(req.body ?? {});
     res.json(await confirmOrderHandoff(adminOf(req), routeParam(req.params.id), body.reason));
   }));
   adminRouter.post("/handoffs/orders/:id/escrow", asyncHandler(async (req, res) => {
-    const body = z.object({ action: z.enum(["hold", "release", "refund"]), reason: z.string().min(3) }).parse(req.body ?? {});
+    const body = z.object({ action: z.enum(["hold", "release", "refund"]), reason: z.string().trim().min(3) }).parse(req.body ?? {});
     res.json(await holdOrReleaseOrderEscrow(adminOf(req), routeParam(req.params.id), body.action, body.reason));
   }));
 

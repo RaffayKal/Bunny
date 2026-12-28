@@ -513,16 +513,21 @@ export async function listUnifiedReports(query: {
       : undefined,
   };
   const skip = (query.page - 1) * query.pageSize;
-  const [total, reports] = await Promise.all([
+  const severityRank: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
+  const ranked = await prisma.platformReport.findMany({
+    where,
+    select: { id: true, severity: true, createdAt: true },
+  });
+  ranked.sort((a, b) => (severityRank[b.severity] || 0) - (severityRank[a.severity] || 0) || b.createdAt.getTime() - a.createdAt.getTime());
+  const pageIds = ranked.slice(skip, skip + query.pageSize).map((row) => row.id);
+  const [total, unordered] = await Promise.all([
     prisma.platformReport.count({ where }),
     prisma.platformReport.findMany({
-      where,
+      where: { id: { in: pageIds } },
       include: { reporter: true, reportedUser: true, assignedTo: true },
-      orderBy: [{ severity: "desc" }, { createdAt: "desc" }],
-      skip,
-      take: query.pageSize,
     }),
   ]);
+  const reports = pageIds.map((id) => unordered.find((report) => report.id === id)).filter((report): report is NonNullable<typeof report> => Boolean(report));
   return {
     reports: reports.map((report) => ({
       id: report.id,
@@ -591,13 +596,7 @@ async function loadReportContext(reportId: string) {
         createdAt: message.createdAt.toISOString(),
         senderName: message.sender.name,
       }));
-      await writeAuditLog({
-        actorId: report.assignedToId || report.reporterId,
-        action: "view_reported_thread",
-        targetType: "message",
-        targetId: jobMessage.id,
-        details: `Opened reported job thread ${jobMessage.job.title}`,
-      }).catch(() => undefined);
+      // Thread access is audited by the requesting admin in the report route.
     } else {
       const marketMessage = await prisma.marketplaceMessage.findUnique({
         where: { id: report.targetId },
@@ -776,6 +775,7 @@ export async function actOnReport(opts: {
       data: { status: "resolved", resolution: "warn", resolutionNote: reason, resolvedAt: new Date() },
     });
   } else if (opts.action === "remove_content") {
+    if (report.targetType === "user") throw new HttpError(400, "Account reports cannot remove content. Warn, suspend, or ban the member instead.");
     await removeReportedContent(report, opts.admin.id);
     await prisma.platformReport.update({
       where: { id: report.id },
@@ -803,12 +803,12 @@ export async function actOnReport(opts: {
     });
   }
 
-  if (report.source === "dating" && report.sourceReportId && ["resolve", "dismiss", "remove_content", "suspend", "ban"].includes(opts.action)) {
+  if (report.source === "dating" && report.sourceReportId && ["resolve", "dismiss", "warn", "remove_content", "suspend", "ban"].includes(opts.action)) {
     const datingAction =
       opts.action === "dismiss" ? "dismiss" : opts.action === "remove_content" ? "hide_profile" : opts.action === "suspend" || opts.action === "ban" ? "suspend_user" : "resolve";
     await resolveDatingReport({ adminId: opts.admin.id, reportId: report.sourceReportId, action: datingAction }).catch(() => undefined);
   }
-  if (report.source === "marketplace" && report.sourceReportId && ["resolve", "dismiss", "remove_content", "suspend", "ban"].includes(opts.action)) {
+  if (report.source === "marketplace" && report.sourceReportId && ["resolve", "dismiss", "warn", "remove_content", "suspend", "ban"].includes(opts.action)) {
     const marketAction =
       opts.action === "dismiss" ? "dismiss" : opts.action === "remove_content" ? "remove_listing" : opts.action === "suspend" || opts.action === "ban" ? "suspend_seller" : "resolve";
     await resolveMarketplaceReport({ adminId: opts.admin.id, reportId: report.sourceReportId, action: marketAction }).catch(() => undefined);
@@ -930,6 +930,13 @@ export async function updateAdminBooking(opts: {
       status: opts.patch.status,
     },
   });
+  if (opts.patch.status === "completed") {
+    const payment = await prisma.jobPayment.findUnique({ where: { jobId: job.id } });
+    if (payment && payment.status !== "released" && payment.status !== "refunded") {
+      const { releaseJobPayment } = await import("./payments.js");
+      await releaseJobPayment(job.id, { allowDisputed: true });
+    }
+  }
   await writeAuditLog({
     actorId: opts.admin.id,
     action: opts.patch.hiddenFromPublic === true ? "hide_job" : opts.patch.status === "completed" ? "complete_booking" : "edit_booking",

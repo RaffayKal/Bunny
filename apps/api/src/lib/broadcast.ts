@@ -14,11 +14,12 @@ export async function listBroadcastRecipients(audience: BroadcastAudience) {
       suspended: true,
       membershipStatus: true,
       membershipExpiresAt: true,
+      banned: true,
     },
   });
 
   return users.filter((user) => {
-    if (isDeletedAccount(user) || user.suspended) return false;
+    if (isDeletedAccount(user) || user.suspended || user.banned) return false;
     if (user.notifyEmail === false) return false;
     if (audience === "active_members") return isMembershipActive(user);
     return true;
