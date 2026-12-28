@@ -2962,6 +2962,40 @@ html.admin-dark .royal-listing h3 { color: #f7f1ea; }
 .admin-member-row { align-items: center; gap: 8px; min-width: 0; }
 .admin-member-row .row { min-width: 0; flex: 1 1 160px; }
 .admin-member-row .muted { min-width: 0; overflow-wrap: anywhere; }
+.admin-member-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+.admin-member-status.banned {
+  background: #7f1d1d;
+  color: #fff7f7;
+  border: 1px solid #991b1b;
+}
+.admin-member-status.suspended {
+  background: #9d174d;
+  color: #fff7fb;
+  border: 1px solid #be185d;
+}
+.admin-dark .admin-member-status.banned,
+html.dark .admin-member-status.banned,
+html.admin-dark .admin-member-status.banned {
+  background: #fecaca;
+  color: #7f1d1d;
+  border-color: #fca5a5;
+}
+.admin-dark .admin-member-status.suspended,
+html.dark .admin-member-status.suspended,
+html.admin-dark .admin-member-status.suspended {
+  background: #fbcfe8;
+  color: #9d174d;
+  border-color: #f9a8d4;
+}
 .admin-member-actions { position: relative; flex: 0 0 auto; }
 .admin-member-kebab {
   min-width: 40px;

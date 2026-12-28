@@ -10,6 +10,7 @@ import { AdminOperatorPanels } from "./AdminOperatorPanels";
 import { AdminPlatformPanels } from "./AdminPlatformPanels";
 import { AdminSectionNav, type AdminNavGroup } from "../components/AdminSectionNav";
 import { AdminMemberActions, isProtectedTesterEmail, type MemberActionId } from "../components/AdminMemberActions";
+import { AdminMemberStatus } from "../components/AdminMemberStatus";
 import { AdminVerificationQueue, type AdminVerificationQueueData } from "./AdminVerificationQueue";
 
 type Section =
@@ -775,7 +776,7 @@ export function AdminControlCenter() {
                 {members.map((member) => (
                   <div key={member.id} className="spread admin-row">
                     <button className="linkish" onClick={() => { setSection("members"); void run(async () => { const data = await api<any>(`/api/admin/members/${member.id}`); setDossier(data); setEditProfile({ name: data.user.name, city: data.user.city, bio: data.user.bio || "" }); }); }}>{member.name}</button>
-                    <span className="muted">{member.suspended ? "Suspended" : member.banned ? "Banned" : member.membershipStatus}</span>
+                    <span className="muted"><AdminMemberStatus banned={member.banned} suspended={member.suspended} fallback={member.membershipStatus} /></span>
                     {member.suspended ? (
                       <button className="btn secondary" disabled={busy} onClick={() => void run(async () => {
                         await api(`/api/admin/members/${member.id}/unsuspend`, { method: "POST", body: JSON.stringify({ reason: "Unsuspended from overview" }) });
@@ -959,7 +960,7 @@ export function AdminControlCenter() {
                       setEditProfile({ name: data.user.name, city: data.user.city, bio: data.user.bio || "" });
                     })}>{member.name}</button>
                   </label>
-                  <span className="muted">{member.email} · {member.suspended ? "Suspended" : member.banned ? "Banned" : member.membershipStatus}</span>
+                  <span className="muted">{member.email} · <AdminMemberStatus banned={member.banned} suspended={member.suspended} fallback={member.membershipStatus} /></span>
                   <AdminMemberActions
                     memberName={member.name}
                     memberEmail={member.email}

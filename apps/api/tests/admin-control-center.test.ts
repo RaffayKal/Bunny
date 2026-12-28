@@ -129,6 +129,7 @@ describe("Owner Control Center", () => {
       .set("Authorization", `Bearer ${admin.token}`);
     expect(listedBanned.status).toBe(200);
     expect(listedBanned.body.users[0]?.banned).toBe(true);
+    expect(listedBanned.body.users[0]?.suspended).toBe(true);
 
     const bannedSignin = await request(app).post("/api/auth/signin").send({
       email: member.user.email,
