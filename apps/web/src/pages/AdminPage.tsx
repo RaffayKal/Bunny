@@ -15,6 +15,7 @@ import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
 import { AdminHelpersPanel } from "./AdminHelpersPanel";
 import type { AdminHomeMetricKey, AdminMetricDrilldown } from "../lib/adminMetrics";
 import { AdminVerificationQueue, type AdminVerificationQueueData } from "./AdminVerificationQueue";
+import { AdminMemberActions, isProtectedTesterEmail, type MemberActionId } from "../components/AdminMemberActions";
 import { isCurrentLoad, notifyPlatformControls, useLiveReload } from "../lib/liveSync";
 
 export type AdminCommandTab = "overview" | "verifications" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
@@ -426,6 +427,144 @@ export function AdminPage({
     }
   }
 
+  async function runUserMenuAction(item: AdminUser, action: MemberActionId) {
+    if (isProtectedTesterEmail(item.email) && ["suspend", "ban", "delete", "reset-sessions"].includes(action)) {
+      throw new Error("Play tester accounts cannot be changed");
+    }
+    setSelectedUser(item);
+    if (action === "profile" || action === "reports" || action === "bookings" || action === "listings" || action === "payments" || action === "payouts") {
+      const data = await api<any>(`/api/admin/members/${item.id}`);
+      const lines =
+        action === "profile"
+          ? [`${data.user.email} · ${data.user.city}`, `Membership ${data.user.membershipStatus}`]
+          : action === "reports"
+            ? [...(data.reportsAgainst || []), ...(data.reportsFiled || [])].map((row: any) => `${row.reason || row.id} · ${row.status}`)
+            : action === "bookings"
+              ? (data.bookings || []).map((row: any) => `${row.title} · ${row.status}`)
+              : action === "listings"
+                ? (data.listings || []).map((row: any) => `${row.title} · ${row.status}`)
+                : (data.payments || []).map((row: any) => `${row.jobTitle} · ${row.status}`);
+      setUserActionNotice(lines.length ? lines.join(" · ") : "No records yet.");
+      return;
+    }
+    if (action === "timeline") {
+      const data = await api<{ events: Array<{ action: string; details: string }> }>(`/api/admin/timeline/user/${item.id}`);
+      setUserActionNotice(data.events.length ? data.events.map((event) => `${event.action}: ${event.details}`).join(" · ") : "No timeline events yet.");
+      return;
+    }
+    if (action === "preview") {
+      const preview = await api<{ preview: { name: string; jobs: unknown[]; services: unknown[]; listings: unknown[] } }>(`/api/admin/members/${item.id}/preview`);
+      setUserActionNotice(`Preview as ${preview.preview.name}: ${preview.preview.jobs.length} jobs, ${preview.preview.services.length} services, ${preview.preview.listings.length} listings`);
+      return;
+    }
+    if (action === "notify") {
+      const subject = window.prompt("Message subject") || "";
+      const message = window.prompt("Message") || "";
+      if (!subject.trim() || !message.trim()) throw new Error("Enter a subject and message");
+      await api("/api/admin/notify", { method: "POST", body: JSON.stringify({ audience: "one", userId: item.id, subject, message }) });
+      setUserActionNotice(`Message sent to ${item.name}.`);
+      return;
+    }
+    if (action === "warn") {
+      const reason = window.prompt("Warning reason") || "";
+      if (reason.trim().length < 3) throw new Error("Enter a reason");
+      await api(`/api/admin/members/${item.id}/warn`, { method: "POST", body: JSON.stringify({ reason }) });
+      setUserActionNotice(`${item.name} warned.`);
+      return;
+    }
+    if (action === "suspend") {
+      const reason = window.prompt("Suspension reason") || "";
+      const hours = window.prompt("Duration in hours", "24") || "24";
+      if (reason.trim().length < 3) throw new Error("Enter a reason");
+      if (!window.confirm(`Suspend ${item.name}?`)) return;
+      await api(`/api/admin/members/${item.id}/suspend`, { method: "POST", body: JSON.stringify({ reason, durationHours: Number(hours) || undefined }) });
+      await loadTab("users");
+      return;
+    }
+    if (action === "unsuspend") {
+      await api(`/api/admin/members/${item.id}/unsuspend`, { method: "POST", body: JSON.stringify({ reason: "Unsuspended by owner" }) });
+      await loadTab("users");
+      return;
+    }
+    if (action === "ban") {
+      const reason = window.prompt("Ban reason") || "";
+      if (reason.trim().length < 3) throw new Error("Enter a reason");
+      if (!window.confirm(`Ban ${item.name}?`)) return;
+      await api(`/api/admin/members/${item.id}/ban`, { method: "POST", body: JSON.stringify({ reason }) });
+      await loadTab("users");
+      return;
+    }
+    if (action === "unban") {
+      await api(`/api/admin/members/${item.id}/unban`, { method: "POST", body: JSON.stringify({ reason: "Unbanned by owner" }) });
+      await loadTab("users");
+      return;
+    }
+    if (action === "reset-sessions") {
+      await api(`/api/admin/members/${item.id}/force-logout`, { method: "POST", body: JSON.stringify({ reason: "Sessions reset by owner" }) });
+      setUserActionNotice(`${item.name} signed out of all sessions.`);
+      return;
+    }
+    if (action === "grant" || action === "extend") {
+      if (action === "extend") await api(`/api/admin/members/${item.id}/membership/extend`, { method: "POST", body: JSON.stringify({ days: 30 }) });
+      else await api(`/api/admin/users/${item.id}/membership/grant`, { method: "POST" });
+      await loadTab("users");
+      return;
+    }
+    if (action === "revoke") {
+      await api(`/api/admin/users/${item.id}/membership/revoke`, { method: "POST" });
+      await loadTab("users");
+      return;
+    }
+    if (action === "verified") {
+      await api(`/api/admin/users/${item.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !item.verifiedBadge }) });
+      await loadTab("users");
+      return;
+    }
+    if (action === "background") {
+      await api(`/api/admin/users/${item.id}/background-checked`, { method: "POST", body: JSON.stringify({ backgroundChecked: !item.backgroundCheckedBadge }) });
+      await loadTab("users");
+      return;
+    }
+    if (action === "role") {
+      await api(`/api/admin/users/${item.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !item.isAdmin }) });
+      await loadTab("users");
+      return;
+    }
+    if (action === "tag") {
+      const tag = window.prompt("Tag") || "";
+      if (!tag.trim()) throw new Error("Enter a tag");
+      await api(`/api/admin/members/${item.id}/tags`, { method: "POST", body: JSON.stringify({ tag }) });
+      setUserActionNotice(`Tagged ${item.name}.`);
+      return;
+    }
+    if (action === "note") {
+      const body = window.prompt("Staff note") || "";
+      if (body.trim().length < 3) throw new Error("Enter a note");
+      await api(`/api/admin/members/${item.id}/notes`, { method: "POST", body: JSON.stringify({ body }) });
+      setUserActionNotice("Note saved.");
+      return;
+    }
+    if (action === "verify-approve" || action === "verify-reject") {
+      const queue = await api<{ submissions: Array<{ id: string; userId: string; status: string }> }>("/api/admin/verifications");
+      const pending = queue.submissions.find((row) => row.userId === item.id && row.status === "pending");
+      if (!pending) throw new Error("No pending verification for this member");
+      if (action === "verify-approve") await api(`/api/admin/verifications/${pending.id}/approve`, { method: "POST" });
+      else await api(`/api/admin/verifications/${pending.id}/reject`, { method: "POST", body: JSON.stringify({ reason: "Rejected by owner" }) });
+      setUserActionNotice(`Verification ${action === "verify-approve" ? "approved" : "rejected"}.`);
+      return;
+    }
+    if (action === "delete") {
+      if (!window.confirm(`Delete ${item.name}? Type DELETE on the next prompt.`)) return;
+      const confirmText = window.prompt("Type DELETE to confirm") || "";
+      if (confirmText !== "DELETE") throw new Error("Type DELETE to confirm permanent account deletion");
+      const reason = window.prompt("Deletion reason") || "";
+      if (reason.trim().length < 3) throw new Error("Enter a deletion reason");
+      await api(`/api/admin/members/${item.id}`, { method: "DELETE", body: JSON.stringify({ reason, confirm: "DELETE" }) });
+      setSelectedUser(null);
+      await loadTab("users");
+    }
+  }
+
   const bookingTotalLabel = useMemo(() => {
     if (!overview) return "";
     const b = overview.totals.bookings;
@@ -673,7 +812,7 @@ export function AdminPage({
           </form>
           <div className="table-wrap admin-users-table-wrap">
           <table className="table admin-users-table">
-            <thead><tr><th>User</th><th>Location</th><th>Membership</th><th className="admin-users-reliability">Reliability</th><th className="admin-users-status">Status</th></tr></thead>
+            <thead><tr><th>User</th><th>Location</th><th>Membership</th><th className="admin-users-reliability">Reliability</th><th className="admin-users-status">Status</th><th>Actions</th></tr></thead>
             <tbody>
               {users.map((item) => (
                 <tr key={item.id}>
@@ -682,6 +821,14 @@ export function AdminPage({
                   <td>{item.membershipStatus}{item.membershipExpiresAt ? ` · ${new Date(item.membershipExpiresAt).toLocaleDateString()}` : ""}</td>
                   <td className="admin-users-reliability">{item.reliabilityPercent}% · {item.completedJobsCount} jobs · {item.helperCancelCount} cancels · {item.noShowCount} no-shows</td>
                   <td className="admin-users-status">{item.suspended ? "Suspended" : item.isAdmin ? "Admin" : item.offerServices ? "Helper" : "Hirer"}{item.verifiedBadge ? " · Verified" : ""}{item.backgroundCheckedBadge ? " · Background Checked" : ""}</td>
+                  <td>
+                    <AdminMemberActions
+                      memberName={item.name}
+                      memberEmail={item.email}
+                      suspended={item.suspended}
+                      onAction={(action) => void runAdminAction(() => runUserMenuAction(item, action))}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -307,7 +307,7 @@ export function registerAdminControlRoutes(adminRouter: Router) {
       const body = z
         .object({
           userIds: z.array(z.string()).min(1).max(50),
-          action: z.enum(["suspend", "unsuspend", "ban", "warn"]),
+          action: z.enum(["suspend", "unsuspend", "ban", "warn", "force_logout", "grant_membership", "revoke_membership"]),
           reason: z.string().trim().min(3).max(500),
           durationHours: z.number().positive().optional().nullable(),
         })

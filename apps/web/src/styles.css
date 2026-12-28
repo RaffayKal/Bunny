@@ -2751,11 +2751,24 @@ html.dark .bottom-tabs a, html.admin-dark .bottom-tabs a { color: #d9c8d0; }
 .admin-row { width: 100%; text-align: left; margin-top: 8px; }
 .admin-pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow: auto; }
 .admin-users-table-wrap { overflow-x: auto; max-width: 100%; }
-.admin-users-table { min-width: 860px; }
+.admin-users-table { min-width: 1080px; }
+.admin-users-table th:first-child,
+.admin-users-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 180px;
+  background: var(--card);
+}
+.admin-users-table th:last-child,
+.admin-users-table td:last-child {
+  min-width: 72px;
+  text-align: right;
+}
 .admin-users-status { min-width: 168px; white-space: nowrap; }
 @media (max-width: 1100px) {
   .admin-users-reliability { display: none; }
-  .admin-users-table { min-width: 680px; }
+  .admin-users-table { min-width: 760px; }
 }
 .admin-dark { background: #1a1220; color: #f7f1ea; }
 .admin-dark .card,
@@ -2945,3 +2958,83 @@ html.dark .royal-listing-body,
 html.admin-dark .royal-listing-body,
 html.dark .royal-listing h3,
 html.admin-dark .royal-listing h3 { color: #f7f1ea; }
+
+.admin-member-row { align-items: center; gap: 8px; min-width: 0; }
+.admin-member-row .row { min-width: 0; flex: 1 1 160px; }
+.admin-member-row .muted { min-width: 0; overflow-wrap: anywhere; }
+.admin-member-actions { position: relative; flex: 0 0 auto; }
+.admin-member-kebab {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.admin-member-menu {
+  position: fixed;
+  z-index: 120;
+  display: grid;
+  width: 260px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+}
+.admin-member-menu button {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.admin-member-menu button.danger { color: var(--danger); }
+.admin-bulk-bar { display: grid; gap: 8px; margin: 12px 0; }
+
+html.dark .owner-command-chips button,
+html.admin-dark .owner-command-chips button,
+html.dark .owner-helper-pills button,
+html.admin-dark .owner-helper-pills button,
+html.dark .admin-tabs button,
+html.admin-dark .admin-tabs button,
+html.dark .owner-os-hero,
+html.admin-dark .owner-os-hero,
+html.dark .royal-kill-switch,
+html.admin-dark .royal-kill-switch,
+html.dark .owner-ai-turn,
+html.admin-dark .owner-ai-turn,
+html.dark .owner-ai-console,
+html.admin-dark .owner-ai-console {
+  background: var(--card);
+  color: #f7f1ea;
+  border-color: rgba(212, 175, 55, 0.28);
+}
+html.dark .owner-helper-pills button.active,
+html.admin-dark .owner-helper-pills button.active,
+html.dark .admin-tabs button.active,
+html.admin-dark .admin-tabs button.active { background: var(--pink); color: #fff; }
+html.dark .royal-kill-switch-title,
+html.admin-dark .royal-kill-switch-title,
+html.dark .owner-os-hero h1,
+html.admin-dark .owner-os-hero h1,
+html.dark .owner-ai-console h2,
+html.admin-dark .owner-ai-console h2 { color: #f7f1ea; }
+html.dark .royal-kill-pill.live,
+html.admin-dark .royal-kill-pill.live,
+html.dark .royal-kill-pill.on,
+html.admin-dark .royal-kill-pill.on { background: #14532d; color: #dcfce7; }
+html.dark .royal-kill-pill.paused,
+html.admin-dark .royal-kill-pill.paused,
+html.dark .royal-kill-pill.off,
+html.admin-dark .royal-kill-pill.off { background: #7f1d1d; color: #ffe4e6; }
+html.dark .admin-member-menu,
+html.admin-dark .admin-member-menu,
+html.dark .admin-member-kebab,
+html.admin-dark .admin-member-kebab { background: #24182c; color: #f7f1ea; }
