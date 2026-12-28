@@ -79,6 +79,7 @@ export function OAuthButtons({
   const exchangingRef = useRef(false);
   const pollTimerRef = useRef<number | null>(null);
   const pollStopRef = useRef<(() => void) | null>(null);
+  const popupRef = useRef<Window | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,6 +104,15 @@ export function OAuthButtons({
     };
   }, []);
 
+  function closePopup() {
+    try {
+      popupRef.current?.close();
+    } catch {
+      // Ignore popup close failures from the browser.
+    }
+    popupRef.current = null;
+  }
+
   function stopPolling() {
     pollStopRef.current?.();
     pollStopRef.current = null;
@@ -111,6 +121,7 @@ export function OAuthButtons({
       pollTimerRef.current = null;
     }
     exchangingRef.current = false;
+    closePopup();
     setWaiting(false);
     setActiveProvider(null);
   }
@@ -134,6 +145,7 @@ export function OAuthButtons({
     const finishWaiting = () => {
       cleanup();
       pollStopRef.current = null;
+      closePopup();
       setWaiting(false);
       setActiveProvider(null);
     };
@@ -165,6 +177,7 @@ export function OAuthButtons({
               body: JSON.stringify({ code: result.code }),
             });
             applySession(data.token, data.user);
+            closePopup();
             const redirect = result.redirect || consumeReturnTo() || "/";
             const nextMode = result.mode || mode;
             if (nextMode === "signup") {
@@ -174,6 +187,7 @@ export function OAuthButtons({
             }
           } catch (err) {
             exchangingRef.current = false;
+            closePopup();
             setWaiting(false);
             setActiveProvider(null);
             onError(err instanceof Error ? err.message : "Social sign-in could not be completed. Please try again.");
@@ -229,6 +243,7 @@ export function OAuthButtons({
     }
 
     stopPolling();
+    popupRef.current = popup;
     setWaiting(true);
     setActiveProvider(provider.id);
     startPolling(pollId);
