@@ -84,6 +84,9 @@ verificationRouter.post(
   "/stripe-identity",
   requireAuth,
   asyncHandler(async (req, res) => {
+    if (process.env.STRIPE_IDENTITY_ENABLED !== "true") {
+      throw stripeIdentityUnavailable();
+    }
     const user = (req as AuthedRequest).user;
     const stripe = getStripe();
     if (!stripe) {
@@ -116,6 +119,9 @@ verificationRouter.post(
   "/stripe-identity/sync",
   requireAuth,
   asyncHandler(async (req, res) => {
+    if (process.env.STRIPE_IDENTITY_ENABLED !== "true") {
+      throw stripeIdentityUnavailable();
+    }
     const user = (req as AuthedRequest).user;
     const stripe = getStripe();
     if (!stripe || !user.stripeIdentitySessionId || isLocalVerificationMarker(user.stripeIdentitySessionId)) {

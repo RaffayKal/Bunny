@@ -64,8 +64,6 @@ export function ProfilePage() {
   const [contactValue, setContactValue] = useState(user?.email || "");
   const [selfiePreview, setSelfiePreview] = useState("");
   const [selfieBusy, setSelfieBusy] = useState(false);
-  const [stripeBusy, setStripeBusy] = useState(false);
-  const [refreshingIdentity, setRefreshingIdentity] = useState(false);
   const [refreshingBackground, setRefreshingBackground] = useState(false);
   const [identitySaved, setIdentitySaved] = useState("");
   const [identityError, setIdentityError] = useState("");
@@ -598,7 +596,7 @@ export function ProfilePage() {
 
       <div className="card verification-card" id="verification">
         <h2>Identity verification</h2>
-        <p>Submit a free selfie for admin review, or use Stripe Identity. A Verified badge appears on your profile only after an admin approves your photo, or after Stripe Identity completes.</p>
+        <p>Submit a free selfie for admin review. A Verified badge appears on your profile only after an admin approves your photo.</p>
         {returnTo.startsWith("/") ? (
           <p className="muted">After you are verified, Bunny will return you to {returnTo === "/dating" ? "Dating" : "where you left off"}.</p>
         ) : null}
@@ -712,65 +710,8 @@ export function ProfilePage() {
                 {selfieBusy ? "Submitting…" : verificationStatus?.status === "rejected" ? "Submit a new verification photo" : "Submit verification photo"}
               </button>
             </div>
-            <div className="identity-method">
-              <h3>Verify with Stripe Identity</h3>
-              <p className="muted">Use Stripe Identity as an alternative document check.</p>
-              <button
-                className="btn secondary"
-                type="button"
-                disabled={stripeBusy}
-                onClick={async () => {
-                  setIdentityError("");
-                  setIdentitySaved("");
-                  setStripeBusy(true);
-                  try {
-                    const data = await api<{ simulated: boolean; url?: string; user?: SessionUser }>("/api/verification/stripe-identity", { method: "POST" });
-                    if (data.url) {
-                      window.location.href = data.url;
-                      return;
-                    }
-                    if (data.user) {
-                      setUser(data.user);
-                      if (data.user.verifiedBadge) {
-                        const next = consumeReturnTo(location.search);
-                        if (next.startsWith("/")) navigate(next);
-                      }
-                    }
-                    setIdentitySaved("Identity verification started");
-                  } catch (err) {
-                    setIdentityError(err instanceof Error ? err.message : "Could not start identity verification");
-                  } finally {
-                    setStripeBusy(false);
-                  }
-                }}
-              >
-                {stripeBusy ? "Starting Stripe Identity…" : "Verify with Stripe Identity"}
-              </button>
-            </div>
           </div>
         )}
-        <button
-          className="btn secondary"
-          type="button"
-          disabled={refreshingIdentity}
-          onClick={async () => {
-            setIdentityError("");
-            setIdentitySaved("");
-            setRefreshingIdentity(true);
-            try {
-              const data = await api<{ user: SessionUser; verified?: boolean }>("/api/verification/stripe-identity/sync", { method: "POST" });
-              setUser(data.user);
-              await refreshVerificationStatus();
-              setIdentitySaved(data.user.verifiedBadge ? "Verification status refreshed" : "Verification is not complete yet");
-            } catch (err) {
-              setIdentityError(err instanceof Error ? err.message : "Could not refresh verification status");
-            } finally {
-              setRefreshingIdentity(false);
-            }
-          }}
-        >
-          {refreshingIdentity ? "Refreshing…" : "Refresh verification status"}
-        </button>
       </div>
       {user.offerServices && checkrReady && (checkrEnabled || import.meta.env.DEV) ? (
       <div className="card">
