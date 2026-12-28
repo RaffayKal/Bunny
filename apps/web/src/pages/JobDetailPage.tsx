@@ -74,6 +74,7 @@ export function JobDetailPage() {
       setError("Sign in to view this booking");
       return;
     }
+    setError("");
     setJob(data.job);
     setReviews(data.reviews);
     setPayment(data.payment);
@@ -90,6 +91,7 @@ export function JobDetailPage() {
   }
 
   useEffect(() => {
+    if (authLoading) return;
     void load().catch((err) => {
       if (!user) {
         setJob(null);
@@ -98,7 +100,7 @@ export function JobDetailPage() {
       }
       setError(err instanceof Error ? err.message : "Could not load this booking");
     });
-  }, [id, user?.id]);
+  }, [id, user?.id, authLoading]);
 
   useLiveReload(() => {
     void load().catch((err) => {
