@@ -55,6 +55,7 @@ const NAV: Array<{ id: Section; label: string }> = [
   { id: "bookings", label: "Bookings" },
   { id: "services", label: "Services" },
   { id: "marketplace", label: "Marketplace" },
+  { id: "payments", label: "Payments" },
   { id: "messages", label: "Messages" },
   { id: "dating", label: "Dating" },
   { id: "settings", label: "Settings" },

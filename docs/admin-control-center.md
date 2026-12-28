@@ -63,7 +63,7 @@ Items 1–30 are additions on top of the original brief. Nothing in either list 
 | Core | Bulk member actions | PR 2 Members | Implemented |
 | Core | Bookings, jobs, and services list / hide / complete / cancel / remove | PR 3 Bookings and services | Implemented |
 | Core | Marketplace listings and orders, cancel and refund | PR 3 Bookings and services | Implemented |
-| Core | Payments list and refunds | PR 4 Payments | Scheduled |
+| Core | Payments list and refunds | PR 4 Payments | Implemented |
 | Core | Zero-refresh Control Center UI, mobile layout, dark mode | PR 1 Core moderation | Implemented |
 
 ### Additions 1–30
