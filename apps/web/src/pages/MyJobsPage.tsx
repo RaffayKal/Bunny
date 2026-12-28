@@ -13,7 +13,7 @@ const ACTIVE_STATUSES = new Set(["pending_acceptance", "hired", "in_progress", "
 const CANCELED_STATUSES = new Set(["cancelled", "declined", "no_show"]);
 
 export function MyJobsPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [openPosts, setOpenPosts] = useState<JobSummary[]>([]);
   const [bookings, setBookings] = useState<JobSummary[]>([]);
   const [tab, setTab] = useState<BookingTab>("active");
@@ -50,6 +50,15 @@ export function MyJobsPage() {
   const active = useMemo(() => bookings.filter((job) => ACTIVE_STATUSES.has(job.status)), [bookings]);
   const completed = useMemo(() => bookings.filter((job) => job.status === "completed"), [bookings]);
   const canceled = useMemo(() => bookings.filter((job) => CANCELED_STATUSES.has(job.status)), [bookings]);
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <h1>My bookings</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

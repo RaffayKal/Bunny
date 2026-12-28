@@ -161,7 +161,7 @@ export function AdminPage({
   initialTab?: AdminCommandTab;
   embedded?: boolean;
 } = {}) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [tab, setTab] = useState<Tab>(initialTab || "overview");
   const [error, setError] = useState("");
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -608,6 +608,15 @@ export function AdminPage({
       setActionNotice(datingEnabled ? "Dating is SHOWN (Phase 3)." : "Dating is HIDDEN (Phase 1). Profiles and data are preserved.");
       await loadTab("settings");
     });
+  }
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <h1>Owner Command Center</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
   }
 
   if (!user?.isAdmin) {

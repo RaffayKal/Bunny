@@ -11,7 +11,7 @@ import { usePlatformControls } from "../lib/platformControls";
 import { readStoredTheme, subscribeTheme, toggleTheme, type BunnyTheme } from "../lib/theme";
 
 export function RoyalTopbar() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { datingEnabled } = usePlatformControls();
   const { country, city, setCountry, setCity, locationTrigger } = useRoyalLocation();
   const { count: alertCount, items: alerts, error: alertError, dismiss, dismissAll } = useAvailabilityAlerts();
@@ -127,6 +127,8 @@ export function RoyalTopbar() {
             <span className="royal-account-full royal-account-name">{user.name}</span>
             <span className="royal-account-short royal-account-name">{user.isAdmin ? firstName || initials : user.name}</span>
           </Link>
+        ) : loading ? (
+          <span className="royal-account" aria-live="polite">Restoring…</span>
         ) : (
           <Link className="royal-account" to="/login">Sign in</Link>
         )}

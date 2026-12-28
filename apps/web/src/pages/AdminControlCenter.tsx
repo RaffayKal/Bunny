@@ -238,7 +238,7 @@ function readStoredSection(): Section {
 }
 
 export function AdminControlCenter() {
-  const { user, refresh } = useAuth();
+  const { user, loading, refresh } = useAuth();
   const [section, setSectionState] = useState<Section>(() => readStoredSection());
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -602,6 +602,15 @@ export function AdminControlCenter() {
         },
       });
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="card">
+        <h1>Owner Control Center</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
   }
 
   if (!user?.isAdmin) {

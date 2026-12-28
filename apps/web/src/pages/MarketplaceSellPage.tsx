@@ -37,7 +37,7 @@ async function filesToDataUrls(files: File[]) {
 type DraftPhoto = { id: string; dataUrl: string };
 
 export function MarketplaceSellPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -68,6 +68,15 @@ export function MarketplaceSellPage() {
     const cover = photos.find((photo) => photo.id === coverId);
     return cover ? [cover, ...photos.filter((photo) => photo.id !== coverId)] : photos;
   }, [photos, coverId]);
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <h1>Sell an Item</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

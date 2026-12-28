@@ -6,7 +6,7 @@ import { useAuth } from "../lib/auth";
 import { isCurrentLoad, useLiveReload } from "../lib/liveSync";
 
 export function FavoritesPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [favorites, setFavorites] = useState<HelperListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -36,6 +36,15 @@ export function FavoritesPage() {
   useLiveReload(() => {
     void load();
   });
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <h1>Favorites</h1>
+        <p>Restoring your session…</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

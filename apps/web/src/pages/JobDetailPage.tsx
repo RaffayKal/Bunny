@@ -35,7 +35,7 @@ type DisputeInfo = {
 
 export function JobDetailPage() {
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { priceMo, priceUsdWithTax } = useMembershipPrice();
   const navigate = useNavigate();
   const [job, setJob] = useState<JobSummary | null>(null);
@@ -115,7 +115,15 @@ export function JobDetailPage() {
     return (
       <div className="card">
         <p>{error || "Loading booking…"}</p>
-        {!user ? <Link className="btn" to="/login">Sign in</Link> : null}
+        {!authLoading && !user ? <Link className="btn" to="/login">Sign in</Link> : null}
+      </div>
+    );
+  }
+
+  if (authLoading) {
+    return (
+      <div className="card">
+        <p>Restoring your session…</p>
       </div>
     );
   }
