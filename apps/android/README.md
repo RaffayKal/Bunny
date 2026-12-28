@@ -22,9 +22,9 @@ The previous Play build was a native Expo UI. It did not use the pink/white/gold
 `https://playbunny.app/.well-known/assetlinks.json` must list:
 
 1. Upload cert SHA-256 `1F:48:55:9B:B1:19:4F:9C:F7:5F:5D:B8:10:BF:51:A7:8C:CC:E5:9E:D9:C2:79:13:B6:69:25:3B:52:32:53:F1`
-2. Play App Signing cert SHA-256, copied from Play Console → App integrity. Replace `REPLACE_WITH_PLAY_APP_SIGNING_CERT_SHA256` in `apps/web/public/.well-known/assetlinks.json`, then deploy the web app.
+2. Play App Signing cert SHA-256 `0F:69:E6:4B:15:64:7C:F4:57:2B:CF:5E:43:54:3F:54:CC:59:6B:D2:D0:84:48:DB:58:1F:DD:28:F5:B0:23:7D`
 
-Until the Play signing fingerprint is published, Chrome may show a URL bar instead of a full Trusted Web Activity.
+Deploy the web app after any fingerprint change so `https://playbunny.app/.well-known/assetlinks.json` stays current.
 
 ## Build on the owner machine
 
