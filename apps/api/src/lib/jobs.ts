@@ -1,17 +1,22 @@
 import type { Job, Offer, User } from "@prisma/client";
 import type { OfferDto, OfferStatus } from "@bunny/shared";
 import { prisma } from "../db.js";
-import { toPublicUser } from "./users.js";
+import { isMembershipActive, toPublicUser } from "./users.js";
 
 export async function serializeJob(
   job: Job & { poster: User; hiredHelper: User | null; _count?: { offers: number }; offers?: Offer[] },
   viewerId?: string | null,
+  opts?: { isAdmin?: boolean },
 ) {
   const offerCount =
     job._count?.offers ??
     job.offers?.length ??
     (await prisma.offer.count({ where: { jobId: job.id, status: "pending" } }));
   const showPin = Boolean(viewerId && viewerId === job.posterId && job.checkInPin);
+  const canSeeAddress =
+    Boolean(opts?.isAdmin) ||
+    Boolean(viewerId && viewerId === job.posterId) ||
+    Boolean(viewerId && viewerId === job.hiredHelperId && job.hiredHelper && isMembershipActive(job.hiredHelper));
   return {
     id: job.id,
     title: job.title,
@@ -24,7 +29,7 @@ export async function serializeJob(
     county: job.county,
     neighborhood: job.neighborhood,
     postalCode: job.postalCode,
-    address: job.address,
+    address: canSeeAddress ? job.address : "",
     preferredDate: job.preferredDate,
     preferredTime: job.preferredTime,
     budgetType: job.budgetType,
