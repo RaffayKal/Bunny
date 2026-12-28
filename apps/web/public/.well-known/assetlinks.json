@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "www.playbunny.app",
+      "sha256_cert_fingerprints": [
+        "1F:48:55:9B:B1:19:4F:9C:F7:5F:5D:B8:10:BF:51:A7:8C:CC:E5:9E:D9:C2:79:13:B6:69:25:3B:52:32:53:F1",
+        "REPLACE_WITH_PLAY_APP_SIGNING_CERT_SHA256"
+      ]
+    }
+  }
+]
