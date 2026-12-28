@@ -149,13 +149,12 @@ oauthRouter.post(
   asyncHandler(async (req, res) => {
     const body = z.object({ code: z.string().min(10) }).parse(req.body);
     const user = await consumeAuthToken(body.code, "oauth_exchange");
-    if (user.suspended) {
-      throw new HttpError(
-        403,
-        "Your Bunny account has been suspended. Contact the owner if you think this is a mistake.",
-        "ACCOUNT_SUSPENDED",
-      );
+    const { refreshAccountRestriction, accountRestriction } = await import("../lib/enforcement.js");
+    const current = await refreshAccountRestriction(user);
+    const restriction = accountRestriction(current);
+    if (restriction.blocked) {
+      throw new HttpError(403, restriction.message, restriction.code);
     }
-    res.json({ token: signToken(user.id), user: await toSessionUser(user) });
+    res.json({ token: signToken(current.id, current.tokenVersion), user: await toSessionUser(current) });
   }),
 );

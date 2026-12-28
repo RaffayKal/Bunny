@@ -18,6 +18,7 @@ import { useAuth } from "../lib/auth";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { AuthImage, filesToDataUrls } from "../components/AuthImage";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
+import { ReportContentForm } from "../components/ReportContentForm";
 import { EditorialPhoto, editorialAltForKind, editorialForKind } from "../components/EditorialPhoto";
 import { RoyalMember } from "../components/RoyalChrome";
 import { DividerGem } from "../components/Ornaments";
@@ -160,6 +161,7 @@ export function JobDetailPage() {
           <strong className="royal-price">{formatMoney(job.agreedAmount || job.budgetAmount, job.currency, localeForCountry(job.country))}</strong>
         </div>
         <h1>{job.title}</h1>
+        <ReportContentForm targetType="job" targetId={job.id} label="Report this job" />
         <p>{job.description}</p>
         <p className="muted">
           {job.address ? `${job.address}, ` : ""}{locationLabel(job)}

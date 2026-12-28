@@ -26,7 +26,7 @@ export async function refreshMembership(user: User) {
 
 export async function ratingStats(userId: string) {
   const agg = await prisma.review.aggregate({
-    where: { revieweeId: userId },
+    where: { revieweeId: userId, hidden: false },
     _avg: { rating: true },
     _count: { rating: true },
   });

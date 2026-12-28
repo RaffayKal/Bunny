@@ -603,12 +603,11 @@ export async function resolveOAuthUser(profile: OAuthProfile, agreedToTerms: boo
     if (isDeletedAccount(linked.user)) {
       throw new HttpError(401, "This social account is no longer available. Please create a new Bunny account.");
     }
-    if (linked.user.suspended) {
-      throw new HttpError(
-        403,
-        "Your Bunny account has been suspended. Contact the owner if you think this is a mistake.",
-        "ACCOUNT_SUSPENDED",
-      );
+    const { refreshAccountRestriction, accountRestriction } = await import("./enforcement.js");
+    const linkedUser = await refreshAccountRestriction(linked.user);
+    const linkedRestriction = accountRestriction(linkedUser);
+    if (linkedRestriction.blocked) {
+      throw new HttpError(403, linkedRestriction.message, linkedRestriction.code);
     }
     return { user: linked.user, created: false };
   }
@@ -619,12 +618,11 @@ export async function resolveOAuthUser(profile: OAuthProfile, agreedToTerms: boo
       if (isDeletedAccount(existing)) {
         throw new HttpError(401, "This social account is no longer available. Please create a new Bunny account.");
       }
-      if (existing.suspended) {
-        throw new HttpError(
-          403,
-          "Your Bunny account has been suspended. Contact the owner if you think this is a mistake.",
-          "ACCOUNT_SUSPENDED",
-        );
+      const { refreshAccountRestriction, accountRestriction } = await import("./enforcement.js");
+      const current = await refreshAccountRestriction(existing);
+      const restriction = accountRestriction(current);
+      if (restriction.blocked) {
+        throw new HttpError(403, restriction.message, restriction.code);
       }
       await prisma.socialAccount.create({
         data: {

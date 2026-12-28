@@ -25,6 +25,9 @@ export async function assertAccountCanBeDeleted(user: User) {
   if (user.isAdmin) {
     throw new HttpError(409, "Admin accounts cannot be deleted from the app", "ACCOUNT_DELETE_BLOCKED");
   }
+  if (user.legalHold) {
+    throw new HttpError(409, "This account is on legal hold and cannot be deleted", "ACCOUNT_DELETE_BLOCKED");
+  }
 
   const [activeJobs, openDisputes, heldPayments, reservedMeetups, openMarketplaceDisputes, heldMarketplacePayments, activeMarketplaceOrders] = await Promise.all([
     prisma.job.count({
@@ -236,6 +239,7 @@ export async function permanentlyDeleteUserAccount(user: User) {
   if (user.isAdmin) {
     throw new HttpError(403, "Owner and admin accounts cannot be deleted", "ACCOUNT_DELETE_BLOCKED");
   }
+  await assertAccountCanBeDeleted(user);
 
   await cancelStripeMembership(user);
 

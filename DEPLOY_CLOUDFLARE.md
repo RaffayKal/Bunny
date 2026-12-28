@@ -36,6 +36,11 @@ npx wrangler d1 migrations apply bunny-db --remote
 - `migrations/0011_geolocation_distance.sql` — optional latitude/longitude for closest-first Jobs, Marketplace, and Dating discovery
 - `migrations/0012_dating_gender_preferences.sql` — structured Dating gender and interested-in preferences for two-way matching
 - `migrations/0013_verification_review_queue.sql` — pending selfie verification submissions for admin review before a Verified badge is granted
+- `migrations/0014_marketplace_in_person_and_protected_payouts.sql` — Marketplace meetup PINs and Bunny-protected payouts
+- `migrations/0015_admin_control_center.sql` — Control Center enforcement fields, hidden services/jobs, unified reports, warnings, and admin notes
+- `migrations/0016_operator_platform.sql` — staff roles, 2FA, support, appeals, fraud, CMS, analytics support tables
+- `migrations/0017_platform_ops.sql` — handoff/payout holds, featuring, safety/legal, growth, localization, backups
+- `migrations/0018_webhook_payload_replay.sql` — stored Stripe webhook payloads for Control Center replay
 
 ## 3. Worker API (`bunny-api`)
 

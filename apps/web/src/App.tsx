@@ -13,7 +13,7 @@ import { GuidelinesPage, PrivacyPage, SafetyPage, TermsPage } from "./pages/Lega
 import { MembershipPage } from "./pages/MembershipPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { WalletPage } from "./pages/WalletPage";
-import { AdminPage } from "./pages/AdminPage";
+import { AdminControlCenter } from "./pages/AdminControlCenter";
 import { MyJobsPage } from "./pages/MyJobsPage";
 import { PublicProfilePage } from "./pages/PublicProfilePage";
 import { CustomRequestsPage } from "./pages/CustomRequestsPage";
@@ -106,7 +106,7 @@ export default function App() {
         <Route path="/partners" element={<PartnersPage />} />
         <Route path="/people/:id" element={<PublicProfilePage />} />
         <Route path="/wallet" element={<WalletPage />} />
-        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/admin" element={<AdminControlCenter />} />
         <Route path="/my-jobs" element={<MyJobsPage />} />
         <Route path="/favorites" element={<FavoritesPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

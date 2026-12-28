@@ -5,12 +5,13 @@ import { env } from "../env.js";
 import { prisma } from "../db.js";
 import { HttpError } from "../lib/http.js";
 import { isDeletedAccount } from "../lib/accountDeletion.js";
+import { accountRestriction, refreshAccountRestriction } from "../lib/enforcement.js";
 import { isMembershipActive, refreshMembership } from "../lib/users.js";
 
 export type AuthedRequest = Request & { user: User };
 
-export function signToken(userId: string) {
-  return jwt.sign({ sub: userId }, env.jwtSecret, { expiresIn: "30d" });
+export function signToken(userId: string, tokenVersion = 0) {
+  return jwt.sign({ sub: userId, tv: tokenVersion }, env.jwtSecret, { expiresIn: "30d" });
 }
 
 async function loadUser(req: Request) {
@@ -18,10 +19,11 @@ async function loadUser(req: Request) {
   const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
   if (!token) return null;
   try {
-    const payload = jwt.verify(token, env.jwtSecret) as { sub: string };
+    const payload = jwt.verify(token, env.jwtSecret) as { sub: string; tv?: number };
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
     if (!user || isDeletedAccount(user)) return null;
-    return refreshMembership(user);
+    if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) return null;
+    return refreshMembership(await refreshAccountRestriction(user));
   } catch {
     return null;
   }
@@ -36,14 +38,9 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const user = await loadUser(req);
   if (!user) return next(new HttpError(401, "Please sign in to continue"));
-  if (user.suspended) {
-    return next(
-      new HttpError(
-        403,
-        "Your Bunny account has been suspended. Contact the owner if you think this is a mistake.",
-        "ACCOUNT_SUSPENDED",
-      ),
-    );
+  const restriction = accountRestriction(user);
+  if (restriction.blocked) {
+    return next(new HttpError(403, restriction.message, restriction.code));
   }
   (req as AuthedRequest).user = user;
   next();

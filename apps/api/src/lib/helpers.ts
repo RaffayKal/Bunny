@@ -40,7 +40,7 @@ export async function toHelperListing(
   category?: string,
 ): Promise<HelperListing> {
   const publicUser = await toPublicUser(user);
-  const loaded = user.services ?? (await prisma.helperService.findMany({ where: { userId: user.id } }));
+  const loaded = (user.services ?? (await prisma.helperService.findMany({ where: { userId: user.id } }))).filter((service) => !service.hidden);
   const offering = helperOffersServices({ ...user, services: loaded });
   const services = offering ? loaded.map(serializeService) : [];
   const matched =
@@ -58,9 +58,10 @@ export async function toHelperListing(
 }
 
 export function helperOffersServices(user: User & { services?: HelperService[] }) {
-  if (user.suspended) return false;
+  if (user.suspended || ("banned" in user && user.banned)) return false;
   if (!user.offerServices) return false;
-  if (Array.isArray(user.services) && user.services.length === 0) return false;
+  const visible = Array.isArray(user.services) ? user.services.filter((service) => !service.hidden) : user.services;
+  if (Array.isArray(visible) && visible.length === 0) return false;
   return true;
 }
 
@@ -80,12 +81,13 @@ function listedHelperWhere(opts: {
 }) {
   return {
     suspended: false,
+    banned: false,
     offerServices: true,
     country: opts.country || undefined,
     availableToday: opts.availableToday ? true : undefined,
     bringsOwnTools: opts.bringsOwnTools ? true : undefined,
     hasTruckVan: opts.hasTruckVan ? true : undefined,
-    services: { some: {} },
+    services: { some: { hidden: false } },
     AND: [cityFilter(opts.city) || {}, opts.q ? { OR: helperSearchOr(opts.q) } : {}],
   };
 }
@@ -150,7 +152,7 @@ export async function listCustomServices(opts: {
   const helpers = await prisma.user.findMany({
     where: {
       ...listedHelperWhere({ country: opts.country, city: opts.city }),
-      services: { some: { isCustom: true } },
+      services: { some: { isCustom: true, hidden: false } },
     },
     include: { services: true },
     orderBy: { name: "asc" },
@@ -160,7 +162,7 @@ export async function listCustomServices(opts: {
   const listings: Array<CustomServiceListing & { helperRecord: User }> = [];
   for (const helper of helpers.filter(helperOffersServices)) {
     const listing = await toHelperListing(helper, opts.category || CUSTOM_CATEGORY_NAME);
-    for (const service of helper.services.filter((item) => item.isCustom)) {
+    for (const service of helper.services.filter((item) => item.isCustom && !item.hidden)) {
       if (catalog && !customServiceVisibleOnCategory(service, catalog) && service.category !== catalog.name) continue;
       if (
         q &&
@@ -241,7 +243,7 @@ export async function listBoardServices(opts: {
   const listings: Array<OfferedServiceListing & { helperRecord: User; createdAt: Date }> = [];
   for (const helper of helpers.filter(helperOffersServices)) {
     const listing = await toHelperListing(helper, opts.category);
-    for (const service of helper.services) {
+    for (const service of helper.services.filter((item) => !item.hidden)) {
       if (!serviceMatchesBoardCategory(service, opts.category)) continue;
       if (q && !boardServiceSearchText(service, helper).includes(q)) continue;
       listings.push({

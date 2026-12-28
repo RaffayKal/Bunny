@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { formatMoney, localeForCountry, locationLabel, type HelperListing, type PublicUser, type ReviewDto } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useLiveReload } from "../lib/liveSync";
+import { ReportContentForm } from "../components/ReportContentForm";
 
 export function PublicProfilePage() {
   const { id } = useParams();
@@ -54,6 +55,7 @@ export function PublicProfilePage() {
         <p>{user.bio || "No bio yet."}</p>
         <p>{user.skills.join(" · ")}</p>
         {user.offerServices && <Link className="btn" to={`/helpers/${user.id}`}>Book Helper</Link>}
+        <ReportContentForm targetType="user" targetId={user.id} label="Report this member" />
         <p>{user.averageRating ? `${user.averageRating}★ from ${user.reviewCount} reviews` : "No reviews yet"}</p>
         {user.offerServices && (
           <p className="muted">

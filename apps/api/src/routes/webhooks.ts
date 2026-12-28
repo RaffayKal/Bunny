@@ -61,7 +61,7 @@ webhooksRouter.post("/stripe", async (req: Request, res: Response) => {
     if (event.id) {
       try {
         await prisma.stripeWebhookEvent.create({
-          data: { id: event.id, type: event.type || "unknown" },
+          data: { id: event.id, type: event.type || "unknown", payload: JSON.stringify(event) },
         });
       } catch {
         return res.json({ received: true, duplicate: true });

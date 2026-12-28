@@ -433,6 +433,13 @@ describe("live no-refresh updates", () => {
       toggle?.click();
       await Promise.resolve();
       await Promise.resolve();
+    });
+    const confirm = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Confirm Dating change");
+    expect(confirm).toBeTruthy();
+    await act(async () => {
+      confirm?.click();
+      await Promise.resolve();
+      await Promise.resolve();
       await Promise.resolve();
     });
     expect(container.textContent).toContain("Dating hidden");

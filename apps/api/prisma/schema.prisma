@@ -28,6 +28,20 @@ model User {
   availability         String    @default("")
   serviceExperience    String    @default("")
   isAdmin              Boolean   @default(false)
+  staffRole            String    @default("")
+  totpSecret           String    @default("")
+  totpEnabled          Boolean   @default(false)
+  watchlisted          Boolean   @default(false)
+  legalHold            Boolean   @default(false)
+  legalHoldReason      String    @default("")
+  lastLoginAt          DateTime?
+  lastLoginIp          String    @default("")
+  signupIp             String    @default("")
+  signupUserAgent      String    @default("")
+  referralCode         String    @default("")
+  referredByCode       String    @default("")
+  payoutHold           Boolean   @default(false)
+  payoutHoldReason     String    @default("")
   membershipStatus     String    @default("none")
   membershipExpiresAt  DateTime?
   membershipSource     String?
@@ -51,6 +65,12 @@ model User {
   suspended            Boolean   @default(false)
   suspendedAt          DateTime?
   suspendedReason      String    @default("")
+  suspendedUntil       DateTime?
+  banned               Boolean   @default(false)
+  bannedAt             DateTime?
+  bannedReason         String    @default("")
+  warningCount         Int       @default(0)
+  tokenVersion         Int       @default(0)
   verifiedBadge        Boolean   @default(false)
   backgroundCheckedBadge Boolean @default(false)
   backgroundCheckStatus String   @default("none")
@@ -122,6 +142,21 @@ model User {
   opsEscalations     OpsEscalation[]
   verificationSubmissions VerificationSubmission[] @relation("VerificationSubmitter")
   verificationReviews     VerificationSubmission[] @relation("VerificationReviewer")
+  warningsReceived        UserWarning[]            @relation("WarnedUser")
+  warningsIssued          UserWarning[]            @relation("WarningActor")
+  reportsFiled            PlatformReport[]         @relation("ReportReporter")
+  reportsAgainst          PlatformReport[]         @relation("ReportReported")
+  reportsAssigned         PlatformReport[]         @relation("ReportAssignee")
+  reportNotes             ReportNote[]
+  adminNotesAuthored      AdminNote[]
+  staffInvitesSent        StaffInvite[]            @relation("StaffInviteSender")
+  adminSessions           AdminSession[]
+  supportTickets          SupportTicket[]
+  ticketMessages          SupportTicketMessage[]
+  appeals                 AccountAppeal[]
+  userTags                UserTag[]
+  privacyRequests         PrivacyRequest[]
+  inAppNotices            InAppNotice[]
 }
 
 model VerificationSubmission {
@@ -217,6 +252,8 @@ model HelperService {
   rateAmount    Float
   currency      String   @default("USD")
   experience    String   @default("")
+  hidden        Boolean  @default(false)
+  hiddenReason  String   @default("")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
@@ -356,6 +393,8 @@ model Job {
   signOffDeadline DateTime?
   cancelledBy    String   @default("")
   noShow         Boolean  @default(false)
+  hiddenFromPublic Boolean @default(false)
+  featured         Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -404,6 +443,9 @@ model Review {
   reviewee   User     @relation("Reviewee", fields: [revieweeId], references: [id])
   rating     Int
   comment    String   @default("")
+  hidden     Boolean  @default(false)
+  hiddenReason String @default("")
+  ownerReply String   @default("")
   createdAt  DateTime @default(now())
 
   @@unique([jobId, reviewerId])
@@ -470,6 +512,7 @@ model Dispute {
 model StripeWebhookEvent {
   id        String   @id
   type      String
+  payload   String   @default("")
   createdAt DateTime @default(now())
 }
 
@@ -655,6 +698,7 @@ model MarketplaceListing {
   longitude   Float?
   sellerNote  String   @default("")
   status      String   @default("draft")
+  featured    Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -898,4 +942,480 @@ model MarketplaceBlock {
   @@unique([blockerId, blockedId])
   @@index([blockedId])
   @@map("marketplace_blocks")
+}
+
+model PlatformReport {
+  id              String    @id @default(cuid())
+  reporterId      String
+  reporter        User      @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUserId  String?
+  reportedUser    User?     @relation("ReportReported", fields: [reportedUserId], references: [id], onDelete: SetNull)
+  targetType      String
+  targetId        String
+  reason          String
+  details         String    @default("")
+  severity        String    @default("medium")
+  status          String    @default("open")
+  assignedToId    String?
+  assignedTo      User?     @relation("ReportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  resolution      String    @default("")
+  resolutionNote  String    @default("")
+  source          String    @default("platform")
+  sourceReportId  String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  resolvedAt      DateTime?
+  notes           ReportNote[]
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([reportedUserId, status])
+  @@index([assignedToId, status])
+}
+
+model ReportNote {
+  id        String         @id @default(cuid())
+  reportId  String
+  report    PlatformReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime       @default(now())
+
+  @@index([reportId, createdAt])
+}
+
+model UserWarning {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("WarnedUser", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User     @relation("WarningActor", fields: [actorId], references: [id], onDelete: Cascade)
+  reason    String
+  reportId  String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model AdminNote {
+  id         String   @id @default(cuid())
+  targetType String
+  targetId   String
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, targetId, createdAt])
+}
+
+model StaffInvite {
+  id         String    @id @default(cuid())
+  email      String
+  role       String
+  tokenHash  String
+  invitedById String
+  invitedBy  User      @relation("StaffInviteSender", fields: [invitedById], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email])
+}
+
+model AdminSession {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHint  String    @default("")
+  ip         String    @default("")
+  userAgent  String    @default("")
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+
+  @@index([userId, createdAt])
+}
+
+model SupportTicket {
+  id           String    @id @default(cuid())
+  userId       String?
+  user         User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email        String    @default("")
+  name         String    @default("")
+  subject      String
+  status       String    @default("open")
+  priority     String    @default("normal")
+  assignedToId String    @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  messages     SupportTicketMessage[]
+
+  @@index([status, createdAt])
+}
+
+model SupportTicketMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  fromStaff Boolean       @default(false)
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model CannedResponse {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AccountAppeal {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason       String
+  status       String    @default("open")
+  decisionNote String    @default("")
+  reviewedById String    @default("")
+  createdAt    DateTime  @default(now())
+  reviewedAt   DateTime?
+
+  @@index([status, createdAt])
+}
+
+model BroadcastRecord {
+  id             String   @id @default(cuid())
+  actorId        String
+  audience       String
+  subject        String
+  message        String
+  recipientCount Int      @default(0)
+  sentCount      Int      @default(0)
+  createdAt      DateTime @default(now())
+}
+
+model RiskSignal {
+  id        String   @id @default(cuid())
+  userId    String   @default("")
+  kind      String
+  severity  String   @default("medium")
+  detail    String
+  status    String   @default("open")
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+model BlocklistEntry {
+  id        String   @id @default(cuid())
+  kind      String
+  value     String
+  reason    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([kind, value])
+}
+
+model UserTag {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag       String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, tag])
+}
+
+model ModerationRule {
+  id        String   @id @default(cuid())
+  kind      String
+  pattern   String
+  action    String   @default("flag")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CatalogItem {
+  id        String   @id @default(cuid())
+  kind      String
+  slug      String
+  name      String
+  groupName String   @default("")
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([kind, slug])
+}
+
+model CmsDocument {
+  id        String        @id @default(cuid())
+  slug      String        @unique
+  title     String
+  body      String
+  version   Int           @default(1)
+  updatedAt DateTime      @updatedAt
+  revisions CmsRevision[]
+}
+
+model CmsRevision {
+  id         String      @id @default(cuid())
+  documentId String
+  document   CmsDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version    Int
+  title      String
+  body       String
+  actorId    String      @default("")
+  createdAt  DateTime    @default(now())
+
+  @@index([documentId, version])
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  subject   String
+  body      String
+  updatedAt DateTime @updatedAt
+}
+
+model PromoCode {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  kind            String    @default("comp")
+  percentOff      Int       @default(0)
+  maxRedemptions  Int       @default(0)
+  redeemedCount   Int       @default(0)
+  active          Boolean   @default(true)
+  stripeCouponId  String    @default("")
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
+}
+
+model EmailDeliveryLog {
+  id        String   @id @default(cuid())
+  toEmail   String
+  subject   String
+  status    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model AppErrorLog {
+  id        String   @id @default(cuid())
+  path      String   @default("")
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model PrivacyRequest {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       String
+  status     String    @default("open")
+  note       String    @default("")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([status, createdAt])
+}
+
+model OwnerAlertRule {
+  id        String   @id @default(cuid())
+  event     String   @unique
+  email     Boolean  @default(true)
+  inApp     Boolean  @default(true)
+  active    Boolean  @default(true)
+}
+
+model OwnerAlert {
+  id        String   @id @default(cuid())
+  event     String
+  title     String
+  detail    String   @default("")
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model SavedAdminView {
+  id        String   @id @default(cuid())
+  actorId   String
+  name      String
+  section   String
+  filters   String   @default("{}")
+  createdAt DateTime @default(now())
+}
+
+model AdminUndo {
+  id         String    @id @default(cuid())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  snapshot   String
+  createdAt  DateTime  @default(now())
+  undoneAt   DateTime?
+}
+
+model InAppNotice {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model SafetyIncident {
+  id            String    @id @default(cuid())
+  reporterId    String    @default("")
+  subjectUserId String    @default("")
+  kind          String
+  severity      String    @default("high")
+  summary       String
+  status        String    @default("open")
+  slaDueAt      DateTime?
+  createdAt     DateTime  @default(now())
+  resolvedAt    DateTime?
+
+  @@index([status, createdAt])
+}
+
+model LegalRequest {
+  id          String    @id @default(cuid())
+  agency      String
+  requestType String
+  subject     String
+  details     String    @default("")
+  status      String    @default("open")
+  legalHold   Boolean   @default(true)
+  slaDueAt    DateTime?
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+}
+
+model MediaFlag {
+  id        String   @id @default(cuid())
+  mediaType String
+  mediaId   String
+  userId    String   @default("")
+  reason    String
+  status    String   @default("open")
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+}
+
+model WaitlistEntry {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  country   String   @default("")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model TranslationString {
+  id        String   @id @default(cuid())
+  locale    String
+  key       String
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@unique([locale, key])
+}
+
+model PushLog {
+  id        String   @id @default(cuid())
+  audience  String
+  title     String
+  body      String
+  sentCount Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model ScheduledAction {
+  id        String    @id @default(cuid())
+  kind      String
+  payload   String    @default("{}")
+  runAt     DateTime
+  status    String    @default("scheduled")
+  createdAt DateTime  @default(now())
+  ranAt     DateTime?
+
+  @@index([status, runAt])
+}
+
+model BackupRecord {
+  id        String   @id @default(cuid())
+  label     String
+  sizeBytes Int      @default(0)
+  snapshot  String
+  createdAt DateTime @default(now())
+}
+
+model FeedbackItem {
+  id        String   @id @default(cuid())
+  userId    String   @default("")
+  kind      String   @default("feedback")
+  body      String
+  status    String   @default("open")
+  createdAt DateTime @default(now())
+}
+
+model SurveyResponse {
+  id        String   @id @default(cuid())
+  userId    String   @default("")
+  score     Int
+  comment   String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model ChangelogEntry {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  published Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ChargebackCase {
+  id              String    @id @default(cuid())
+  paymentKind     String
+  paymentId       String
+  stripeDisputeId String    @default("")
+  status          String    @default("open")
+  deadlineAt      DateTime?
+  evidence        String    @default("")
+  outcome         String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model AttributionHit {
+  id        String   @id @default(cuid())
+  source    String   @default("")
+  medium    String   @default("")
+  campaign  String   @default("")
+  path      String   @default("")
+  createdAt DateTime @default(now())
 }
