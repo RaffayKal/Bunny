@@ -54,6 +54,7 @@ export function WalletPage() {
   const [receipts, setReceipts] = useState<JobPaymentDto[]>([]);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [stripeEnabled, setStripeEnabled] = useState(false);
+  const [paymentsReady, setPaymentsReady] = useState(false);
   const [cashtag, setCashtag] = useState(user?.payoutCashtag || "");
   const [bankCountry, setBankCountry] = useState(user?.country || "US");
   const [accountHolderName, setAccountHolderName] = useState(user?.name || "");
@@ -92,6 +93,7 @@ export function WalletPage() {
     setMethods(methodData.methods);
     setDemoEnabled(methodData.demoEnabled);
     setStripeEnabled(methodData.stripeEnabled);
+    setPaymentsReady(true);
     const earn = await api<{ earnings: EarningsSummary }>("/api/payments/earnings");
     setEarnings(earn.earnings);
     const rec = await api<{ receipts: JobPaymentDto[] }>("/api/payments/receipts");
@@ -175,6 +177,25 @@ export function WalletPage() {
     }
   }
 
+  async function startStripeCardSetup() {
+    setError("");
+    setNotice("");
+    setBannerTarget("payments");
+    setSavingSetup(true);
+    try {
+      const data = await api<{ url: string }>("/api/payments/methods/setup-session", {
+        method: "POST",
+        body: JSON.stringify({ methodType: "card" }),
+      });
+      if (!data.url) throw new Error("Stripe did not return a setup link");
+      window.location.href = data.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start Stripe card setup");
+    } finally {
+      setSavingSetup(false);
+    }
+  }
+
   async function linkHirerBank(e: FormEvent) {
     e.preventDefault();
     setError("");
@@ -208,26 +229,27 @@ export function WalletPage() {
     setBannerTarget("payouts");
     setSavingPayout(true);
     try {
+      const useCardPayout = !stripeEnabled && payoutMethodType === "card";
       const data = await api<{ user: SessionUser }>(
-        payoutMethodType === "bank" ? "/api/payments/payouts/bank" : "/api/payments/payouts/card",
+        useCardPayout ? "/api/payments/payouts/card" : "/api/payments/payouts/bank",
         {
           method: "POST",
           body: JSON.stringify(
-            payoutMethodType === "bank"
+            useCardPayout
               ? {
+                  cardholderName: payoutCardName,
+                  cardNumber: payoutCardNumber,
+                  expiry: payoutExpiry,
+                  cvc: payoutCvc,
+                  country: payoutCountry,
+                  cashtag,
+                }
+              : {
                   accountHolderName: payoutHolderName,
                   routingNumber: payoutRouting,
                   accountNumber: payoutAccount,
                   confirmAccountNumber: payoutConfirm,
                   accountType: payoutAccountType,
-                  country: payoutCountry,
-                  cashtag,
-                }
-              : {
-                  cardholderName: payoutCardName,
-                  cardNumber: payoutCardNumber,
-                  expiry: payoutExpiry,
-                  cvc: payoutCvc,
                   country: payoutCountry,
                   cashtag,
                 },
@@ -330,15 +352,30 @@ export function WalletPage() {
           </div>
         )}
         <div className="wallet-grid" style={{ marginTop: 16 }}>
-          <form onSubmit={(e) => void savePaymentCard(e)}>
-            <h3>Save debit card</h3>
-            <p className="muted">Bunny stores only the card brand and last 4 digits. Full card numbers and CVC are sent to Stripe and never saved.</p>
-            <label className="field">Cardholder name<input required value={cardholderName} onChange={(e) => setCardholderName(e.target.value)} autoComplete="cc-name" /></label>
-            <label className="field">Card number<input required inputMode="numeric" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} autoComplete="cc-number" placeholder="Card number" /></label>
-            <label className="field">Expiration (MM/YY)<input required value={expiry} onChange={(e) => setExpiry(e.target.value)} autoComplete="cc-exp" placeholder="MM/YY" /></label>
-            <label className="field">CVC<input required inputMode="numeric" value={cvc} onChange={(e) => setCvc(e.target.value)} autoComplete="cc-csc" maxLength={4} /></label>
-            <button className="btn" type="submit">Save debit card</button>
-          </form>
+          {!paymentsReady ? (
+            <div>
+              <h3>Save debit card</h3>
+              <p className="muted">Loading payment options…</p>
+            </div>
+          ) : stripeEnabled ? (
+            <div>
+              <h3>Save debit card</h3>
+              <p className="muted">Cards are saved securely through Stripe Checkout. Bunny stores only the card brand and last 4 digits.</p>
+              <button className="btn" type="button" disabled={savingSetup} onClick={() => void startStripeCardSetup()}>
+                {savingSetup ? "Opening Stripe…" : "Save debit card with Stripe"}
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={(e) => void savePaymentCard(e)}>
+              <h3>Save debit card</h3>
+              <p className="muted">Bunny stores only the card brand and last 4 digits. Full card numbers and CVC stay in this demo form and are never saved.</p>
+              <label className="field">Cardholder name<input required value={cardholderName} onChange={(e) => setCardholderName(e.target.value)} autoComplete="cc-name" /></label>
+              <label className="field">Card number<input required inputMode="numeric" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} autoComplete="cc-number" placeholder="Card number" /></label>
+              <label className="field">Expiration (MM/YY)<input required value={expiry} onChange={(e) => setExpiry(e.target.value)} autoComplete="cc-exp" placeholder="MM/YY" /></label>
+              <label className="field">CVC<input required inputMode="numeric" value={cvc} onChange={(e) => setCvc(e.target.value)} autoComplete="cc-csc" maxLength={4} /></label>
+              <button className="btn" type="submit">Save debit card</button>
+            </form>
+          )}
           <form onSubmit={linkHirerBank}>
             <h3>Link bank account</h3>
             <p className="muted">
@@ -441,9 +478,41 @@ export function WalletPage() {
           </button>
         )}
         <div style={{ height: 12 }} />
+        {!paymentsReady ? (
+          <p className="muted">Loading payout options…</p>
+        ) : stripeEnabled ? (
+          <>
+            <h3>Add a debit card for payouts</h3>
+            <p className="muted">Payout debit cards are added securely in Stripe Express onboarding. Bunny stores only the card brand and last 4 digits.</p>
+            <form onSubmit={savePayoutMethod}>
+              <h3>Add Bank Account for Payouts</h3>
+              <p className="muted">Enter full bank details. Bunny stores only the bank name and last 4 digits.</p>
+              <div className="field">
+                <span id="wallet-payout-country-label">Country</span>
+                <CountrySelect labelledBy="wallet-payout-country-label" value={payoutCountry} onChange={setPayoutCountry} />
+              </div>
+              <label className="field">Account holder name<input required value={payoutHolderName} onChange={(e) => setPayoutHolderName(e.target.value)} /></label>
+              <label className="field">Routing number<input required inputMode="numeric" maxLength={9} value={payoutRouting} onChange={(e) => setPayoutRouting(e.target.value)} /></label>
+              <label className="field">Account number<input required inputMode="numeric" value={payoutAccount} onChange={(e) => setPayoutAccount(e.target.value)} /></label>
+              <label className="field">Confirm account number<input required inputMode="numeric" value={payoutConfirm} onChange={(e) => setPayoutConfirm(e.target.value)} /></label>
+              <label className="field">Account type
+                <select value={payoutAccountType} onChange={(e) => setPayoutAccountType(e.target.value as "checking" | "savings")}>
+                  <option value="checking">Checking</option>
+                  <option value="savings">Savings</option>
+                </select>
+              </label>
+              {user.country === "US" && (
+                <label className="field">Optional $cashtag<input value={cashtag} onChange={(e) => setCashtag(e.target.value)} /></label>
+              )}
+              <button className="btn" type="submit" disabled={savingPayout}>
+                {savingPayout ? "Saving…" : "Save bank account for payouts"}
+              </button>
+            </form>
+          </>
+        ) : (
         <form onSubmit={savePayoutMethod}>
           <h3>Add Bank Account or Debit Card for Payouts</h3>
-          <p className="muted">Enter full bank or debit card details. Bunny stores only Stripe IDs, brand or bank name, and last 4 digits.</p>
+          <p className="muted">Enter full bank or debit card details. Bunny stores only brand or bank name and last 4 digits.</p>
           <div className="row" style={{ marginBottom: 12 }}>
             <button
               className={payoutMethodType === "bank" ? "btn" : "btn secondary"}
@@ -492,9 +561,10 @@ export function WalletPage() {
             {savingPayout ? "Saving…" : payoutMethodType === "card" ? "Save debit card for payouts" : "Save bank account for payouts"}
           </button>
         </form>
+        )}
         {stripeEnabled && (
           <button
-            className="btn secondary"
+            className="btn"
             style={{ marginTop: 10 }}
             disabled={connecting}
             onClick={async () => {
