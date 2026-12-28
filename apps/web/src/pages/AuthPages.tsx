@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { api } from "../lib/api";
 import { consumeReturnTo, readReturnTo } from "../lib/drafts";
 import { CountrySelect } from "../components/CountrySelect";
 import { OAuthButtons } from "../components/OAuthButtons";
@@ -13,6 +14,8 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [appealReason, setAppealReason] = useState("");
+  const [appealNotice, setAppealNotice] = useState("");
   const returnTo = params.get("returnTo") || readReturnTo();
   const showDemoAccounts = import.meta.env.DEV;
   const oauthError = params.get("oauthError") || params.get("error") || "";
@@ -41,6 +44,28 @@ export function LoginPage() {
       <label className="field">Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={showDemoAccounts ? "password123" : undefined} autoComplete="current-password" /></label>
       <button className="btn" type="submit">Sign in</button>
       <p className="muted"><Link to="/forgot-password">Forgot password?</Link></p>
+      {(error.toLowerCase().includes("suspended") || error.toLowerCase().includes("banned")) ? (
+        <div className="card">
+          <h2>Appeal this restriction</h2>
+          <p className="muted">You cannot sign in while the account is restricted. Submit an appeal and the owner will review it.</p>
+          <textarea value={appealReason} onChange={(e) => setAppealReason(e.target.value)} rows={3} placeholder="Explain why this restriction should be reviewed" />
+          {appealNotice ? <div className="notice">{appealNotice}</div> : null}
+          <button
+            className="btn secondary"
+            type="button"
+            onClick={async () => {
+              try {
+                await api("/api/appeals", { method: "POST", body: JSON.stringify({ email, password, reason: appealReason }) });
+                setAppealNotice("Appeal submitted. The owner will review it.");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not submit the appeal");
+              }
+            }}
+          >
+            Submit appeal
+          </button>
+        </div>
+      ) : null}
       <p className="muted">New here? <Link to={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"}>Create an account</Link></p>
     </form>
     </RoyalSanctuary>

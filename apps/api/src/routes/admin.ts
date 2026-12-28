@@ -53,6 +53,7 @@ import {
 } from "../lib/adminDeletion.js";
 import { registerAdminCommunityRoutes } from "./adminCommunity.js";
 import { registerAdminControlRoutes } from "./adminControl.js";
+import { registerAdminOperatorRoutes } from "./adminOperator.js";
 import { assertAccountCanBeDeleted } from "../lib/accountDeletion.js";
 import { listOpsEscalations, OPS_STATUSES, replyOpsEscalation, updateOpsEscalation } from "../lib/ops.js";
 import {
@@ -67,6 +68,7 @@ export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
 registerAdminCommunityRoutes(adminRouter);
 registerAdminControlRoutes(adminRouter);
+registerAdminOperatorRoutes(adminRouter);
 
 function pageParams(query: Record<string, unknown>) {
   const page = Math.max(1, Number(query.page) || 1);

@@ -115,6 +115,9 @@ authRouter.post(
         throw new HttpError(401, "Enter the 6-digit authenticator code", "TOTP_REQUIRED");
       }
     }
+    const { clientIp } = await import("../lib/risk.js");
+    const { recordAdminSession } = await import("../lib/operator.js");
+    await recordAdminSession(current, clientIp(req), String(req.headers["user-agent"] || ""));
     res.json({ token: signToken(current.id, current.tokenVersion), user: await toSessionUser(current) });
   }),
 );

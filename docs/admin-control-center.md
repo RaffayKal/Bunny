@@ -70,22 +70,22 @@ Items 1–30 are additions on top of the original brief. Nothing in either list 
 
 | # | Capability | PR | Status |
 | --- | --- | --- | --- |
-| 1 | Staff invitations, RBAC, admin TOTP 2FA, session tracking and revocation | PR 5 Operator platform | Scheduled |
-| 2 | Support inbox, replies, canned responses, status and assignment | PR 5 Operator platform | Scheduled |
-| 3 | Appeals queue for suspended or banned members | PR 5 Operator platform | Scheduled |
-| 4 | In-app and email notices to one user, a segment, or everyone | PR 5 Operator platform | Scheduled |
-| 5 | Verification and identity review queue | PR 5 Operator platform | Scheduled |
-| 6 | Fraud and risk: multi-account signals, blocklists, watchlist, tags | PR 5 Operator platform | Scheduled |
-| 7 | Auto-moderation rules for banned words, links, and phones | PR 5 Operator platform | Scheduled |
-| 8 | Reviews and ratings moderation | PR 5 Operator platform | Scheduled |
-| 9 | Catalog and taxonomy management | PR 5 Operator platform | Scheduled |
-| 10 | CMS for homepage, FAQ, legal pages, and email templates | PR 5 Operator platform | Scheduled |
-| 11 | Promotions and membership ops | PR 5 Operator platform | Scheduled |
-| 12 | Analytics and CSV export | PR 5 Operator platform | Scheduled |
-| 13 | System health, webhook replay, maintenance mode, min app version | PR 5 Operator platform | Scheduled |
-| 14 | Privacy export / deletion queue, user data export, legal hold | PR 5 Operator platform | Scheduled |
-| 15 | Owner alerts | PR 5 Operator platform | Scheduled |
-| 16 | Saved views, bulk actions, undo | PR 5 Operator platform | Scheduled |
+| 1 | Staff invitations, RBAC, admin TOTP 2FA, session tracking and revocation | PR 5 Operator platform | Implemented |
+| 2 | Support inbox, replies, canned responses, status and assignment | PR 5 Operator platform | Implemented |
+| 3 | Appeals queue for suspended or banned members | PR 5 Operator platform | Implemented |
+| 4 | In-app and email notices to one user, a segment, or everyone | PR 5 Operator platform | Implemented |
+| 5 | Verification and identity review queue | PR 5 Operator platform | Implemented |
+| 6 | Fraud and risk: multi-account signals, blocklists, watchlist, tags | PR 5 Operator platform | Implemented |
+| 7 | Auto-moderation rules for banned words, links, and phones | PR 5 Operator platform | Implemented |
+| 8 | Reviews and ratings moderation | PR 5 Operator platform | Implemented |
+| 9 | Catalog and taxonomy management | PR 5 Operator platform | Implemented |
+| 10 | CMS for homepage, FAQ, legal pages, and email templates | PR 5 Operator platform | Implemented |
+| 11 | Promotions and membership ops | PR 5 Operator platform | Implemented |
+| 12 | Analytics and CSV export | PR 5 Operator platform | Implemented |
+| 13 | System health, webhook replay, maintenance mode, min app version | PR 5 Operator platform | Implemented |
+| 14 | Privacy export / deletion queue, user data export, legal hold | PR 5 Operator platform | Implemented |
+| 15 | Owner alerts | PR 5 Operator platform | Implemented |
+| 16 | Saved views, bulk actions, undo | PR 5 Operator platform | Implemented |
 | 17 | Handoffs and escrow: PIN status, reset, confirm, void, hold, release | PR 6 Platform ops | Scheduled |
 | 18 | Payouts and Connect status, holds, failed payouts, ledger | PR 6 Platform ops | Scheduled |
 | 19 | Disputes and chargebacks, evidence, deadlines, outcomes | PR 6 Platform ops | Scheduled |

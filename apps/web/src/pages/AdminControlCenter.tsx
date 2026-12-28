@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { AdminPage } from "./AdminPage";
 import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
+import { AdminOperatorPanels } from "./AdminOperatorPanels";
 
 type Section =
   | "overview"
@@ -60,6 +61,21 @@ const NAV: Array<{ id: Section; label: string }> = [
   { id: "dating", label: "Dating" },
   { id: "settings", label: "Settings" },
   { id: "audit", label: "Audit log" },
+  { id: "staff", label: "Staff" },
+  { id: "support", label: "Support" },
+  { id: "appeals", label: "Appeals" },
+  { id: "broadcast", label: "Broadcast" },
+  { id: "verification", label: "Verification" },
+  { id: "fraud", label: "Fraud" },
+  { id: "automod", label: "Auto-mod" },
+  { id: "reviews", label: "Reviews" },
+  { id: "catalog", label: "Catalog" },
+  { id: "cms", label: "CMS" },
+  { id: "promos", label: "Promos" },
+  { id: "analytics", label: "Analytics" },
+  { id: "health", label: "Health" },
+  { id: "privacy", label: "Privacy" },
+  { id: "alerts", label: "Alerts" },
   { id: "tools", label: "More tools" },
 ];
 
@@ -692,6 +708,9 @@ export function AdminControlCenter() {
           </div>
         ) : null}
 
+        {["staff", "support", "appeals", "broadcast", "reviews", "fraud", "automod", "catalog", "cms", "promos", "analytics", "health", "privacy", "alerts", "verification"].includes(section) ? (
+          <AdminOperatorPanels section={section} onError={setError} onNotice={setNotice} />
+        ) : null}
         {paletteOpen ? (
           <div className="card">
             <h2>Command palette</h2>
