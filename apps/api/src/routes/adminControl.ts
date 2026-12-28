@@ -325,6 +325,7 @@ export function registerAdminControlRoutes(adminRouter: Router) {
           q: qstr(req.query.q),
           hidden: qstr(req.query.hidden),
           custom: qstr(req.query.custom),
+          offering: qstr(req.query.offering),
           page,
           pageSize,
         }),

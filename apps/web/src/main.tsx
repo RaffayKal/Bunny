@@ -6,7 +6,10 @@ import { LocationProvider } from "./lib/location";
 import { PlatformControlsProvider } from "./lib/platformControls";
 import { ToastProvider } from "./lib/toast";
 import App from "./App";
+import { applyTheme, readStoredTheme } from "./lib/theme";
 import "./styles.css";
+
+applyTheme(readStoredTheme());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

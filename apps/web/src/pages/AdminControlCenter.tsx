@@ -3,16 +3,21 @@ import { Link } from "react-router-dom";
 import { formatMoney } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { AdminPage } from "./AdminPage";
+import { applyTheme, readStoredTheme, type BunnyTheme } from "../lib/theme";
+import { AdminPage, type AdminCommandTab } from "./AdminPage";
 import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 import { AdminOperatorPanels } from "./AdminOperatorPanels";
 import { AdminPlatformPanels } from "./AdminPlatformPanels";
+import { AdminSectionNav, type AdminNavGroup } from "../components/AdminSectionNav";
+import { AdminVerificationQueue, type AdminVerificationQueueData } from "./AdminVerificationQueue";
 
 type Section =
   | "overview"
   | "reports"
   | "members"
+  | "users"
   | "bookings"
+  | "jobdesk"
   | "services"
   | "marketplace"
   | "payments"
@@ -48,50 +53,123 @@ type Section =
   | "dataops"
   | "sla"
   | "feedback"
-  | "integrations";
+  | "integrations"
+  | "photos"
+  | "disputes"
+  | "escalations"
+  | "moderation"
+  | "helpers";
 
-const NAV: Array<{ id: Section; label: string }> = [
-  { id: "overview", label: "Overview" },
-  { id: "reports", label: "Reports" },
-  { id: "members", label: "Members" },
-  { id: "bookings", label: "Bookings" },
-  { id: "services", label: "Services" },
-  { id: "marketplace", label: "Marketplace" },
-  { id: "payments", label: "Payments" },
-  { id: "messages", label: "Messages" },
-  { id: "dating", label: "Dating" },
-  { id: "settings", label: "Settings" },
-  { id: "audit", label: "Audit log" },
-  { id: "staff", label: "Staff" },
-  { id: "support", label: "Support" },
-  { id: "appeals", label: "Appeals" },
-  { id: "broadcast", label: "Broadcast" },
-  { id: "verification", label: "Verification" },
-  { id: "fraud", label: "Fraud" },
-  { id: "automod", label: "Auto-mod" },
-  { id: "reviews", label: "Reviews" },
-  { id: "catalog", label: "Catalog" },
-  { id: "cms", label: "CMS" },
-  { id: "promos", label: "Promos" },
-  { id: "analytics", label: "Analytics" },
-  { id: "health", label: "Health" },
-  { id: "privacy", label: "Privacy" },
-  { id: "alerts", label: "Alerts" },
-  { id: "handoffs", label: "Handoffs" },
-  { id: "payouts", label: "Payouts" },
-  { id: "chargebacks", label: "Chargebacks" },
-  { id: "finance", label: "Finance" },
-  { id: "safety", label: "Safety" },
-  { id: "media", label: "Media" },
-  { id: "growth", label: "Growth" },
-  { id: "geo", label: "Geo" },
-  { id: "mobile", label: "Mobile" },
-  { id: "dataops", label: "Data ops" },
-  { id: "sla", label: "SLAs" },
-  { id: "feedback", label: "Feedback" },
-  { id: "integrations", label: "Integrations" },
-  { id: "tools", label: "More tools" },
+const SECTION_KEY = "bunny_admin_section";
+
+const NAV_GROUPS: AdminNavGroup[] = [
+  {
+    id: "people",
+    label: "People",
+    items: [
+      { id: "members", label: "Members" },
+      { id: "users", label: "Users & Members" },
+      { id: "staff", label: "Staff" },
+      { id: "support", label: "Support" },
+      { id: "verification", label: "Verification" },
+      { id: "appeals", label: "Appeals" },
+      { id: "privacy", label: "Privacy" },
+    ],
+  },
+  {
+    id: "trust",
+    label: "Trust & Safety",
+    items: [
+      { id: "reports", label: "Reports" },
+      { id: "messages", label: "Messages" },
+      { id: "moderation", label: "Moderation" },
+      { id: "escalations", label: "Escalations" },
+      { id: "disputes", label: "Disputes" },
+      { id: "fraud", label: "Fraud" },
+      { id: "automod", label: "Auto-mod" },
+      { id: "reviews", label: "Reviews" },
+      { id: "safety", label: "Safety" },
+      { id: "dating", label: "Dating" },
+    ],
+  },
+  {
+    id: "commerce",
+    label: "Commerce",
+    items: [
+      { id: "bookings", label: "Bookings" },
+      { id: "jobdesk", label: "Bookings & Payments" },
+      { id: "services", label: "Services" },
+      { id: "marketplace", label: "Marketplace" },
+      { id: "photos", label: "Photos" },
+      { id: "handoffs", label: "Handoffs" },
+    ],
+  },
+  {
+    id: "money",
+    label: "Money",
+    items: [
+      { id: "payments", label: "Payments" },
+      { id: "payouts", label: "Payouts" },
+      { id: "chargebacks", label: "Chargebacks" },
+      { id: "finance", label: "Finance" },
+      { id: "promos", label: "Promos" },
+    ],
+  },
+  {
+    id: "content",
+    label: "Content",
+    items: [
+      { id: "catalog", label: "Catalog" },
+      { id: "cms", label: "CMS" },
+      { id: "media", label: "Media" },
+      { id: "feedback", label: "Feedback" },
+      { id: "helpers", label: "AI Helpers" },
+    ],
+  },
+  {
+    id: "growth",
+    label: "Growth",
+    items: [
+      { id: "broadcast", label: "Broadcast" },
+      { id: "growth", label: "Growth" },
+      { id: "analytics", label: "Analytics" },
+      { id: "geo", label: "Geo" },
+      { id: "mobile", label: "Mobile" },
+    ],
+  },
+  {
+    id: "system",
+    label: "System",
+    items: [
+      { id: "settings", label: "Settings" },
+      { id: "audit", label: "Audit log" },
+      { id: "health", label: "Health" },
+      { id: "alerts", label: "Alerts" },
+      { id: "dataops", label: "Data ops" },
+      { id: "sla", label: "SLAs" },
+      { id: "integrations", label: "Integrations" },
+      { id: "tools", label: "Command Center tools" },
+    ],
+  },
 ];
+
+const ALL_SECTIONS: Array<{ id: Section; label: string }> = [
+  { id: "overview", label: "Overview" },
+  ...NAV_GROUPS.flatMap((group) => group.items as Array<{ id: Section; label: string }>),
+];
+
+const LEGACY_TAB: Partial<Record<Section, AdminCommandTab>> = {
+  users: "users",
+  jobdesk: "bookings",
+  photos: "photos",
+  disputes: "disputes",
+  escalations: "escalations",
+  moderation: "moderation",
+  helpers: "helpers",
+  dating: "dating",
+  settings: "settings",
+  tools: "overview",
+};
 
 type Overview = {
   range: string;
@@ -148,9 +226,19 @@ type Member = {
   warningCount?: number;
 };
 
+function readStoredSection(): Section {
+  try {
+    const stored = localStorage.getItem(SECTION_KEY) as Section | null;
+    if (stored && ALL_SECTIONS.some((item) => item.id === stored)) return stored;
+  } catch {
+    /* ignore */
+  }
+  return "overview";
+}
+
 export function AdminControlCenter() {
   const { user, refresh } = useAuth();
-  const [section, setSection] = useState<Section>("overview");
+  const [section, setSectionState] = useState<Section>(() => readStoredSection());
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [range, setRange] = useState("30d");
@@ -181,7 +269,7 @@ export function AdminControlCenter() {
   const [booking, setBooking] = useState<any>(null);
   const [bookingQuery, setBookingQuery] = useState({ q: "", status: "" });
   const [services, setServices] = useState<any[]>([]);
-  const [serviceQuery, setServiceQuery] = useState({ q: "", hidden: "" });
+  const [serviceQuery, setServiceQuery] = useState({ q: "", hidden: "", offering: "" });
   const [orders, setOrders] = useState<any[]>([]);
   const [order, setOrder] = useState<any>(null);
   const [payments, setPayments] = useState<any[]>([]);
@@ -191,8 +279,21 @@ export function AdminControlCenter() {
   const [settings, setSettings] = useState<any>(null);
   const [pendingDelete, setPendingDelete] = useState<null | { title: string; warning: string; run: () => Promise<void> }>(null);
   const [busy, setBusy] = useState(false);
-  const [dark, setDark] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [theme, setTheme] = useState<BunnyTheme>(() => readStoredTheme());
+  const [navOpen, setNavOpen] = useState(false);
+  const [verifications, setVerifications] = useState<AdminVerificationQueueData | null>(null);
+  const dark = theme === "dark";
+
+  function setSection(next: Section) {
+    setSectionState(next);
+    try {
+      localStorage.setItem(SECTION_KEY, next);
+    } catch {
+      /* ignore */
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".admin-main")?.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   async function run(work: () => Promise<void>, fallback = "Could not complete that action") {
     setError("");
@@ -208,7 +309,18 @@ export function AdminControlCenter() {
 
   async function loadSection(next = section) {
     if (next === "overview") {
-      setOverview(await api<Overview>(`/api/admin/control/overview?range=${range}`));
+      const [overviewData, reportData, memberData, bookingData] = await Promise.all([
+        api<Overview>(`/api/admin/control/overview?range=${range}`),
+        api<{ reports: ReportRow[]; total: number }>("/api/admin/reports?page=1&pageSize=8&status=open"),
+        api<{ users: Member[]; total: number }>("/api/admin/users?page=1&pageSize=8"),
+        api<{ bookings: typeof bookings }>("/api/admin/bookings?page=1&pageSize=8"),
+      ]);
+      setOverview(overviewData);
+      setReports(reportData.reports);
+      setReportTotal(reportData.total);
+      setMembers(memberData.users);
+      setMemberTotal(memberData.total);
+      setBookings(bookingData.bookings);
     }
     if (next === "reports") {
       const params = new URLSearchParams({ page: "1", pageSize: "30", ...reportQuery });
@@ -249,11 +361,18 @@ export function AdminControlCenter() {
       const data = await api<{ logs: any[] }>(`/api/admin/audit-log?${params}`);
       setLogs(data.logs);
     }
-    if (next === "settings" || next === "dating") {
+    if (next === "verification") {
+      setVerifications(await api<AdminVerificationQueueData>("/api/admin/verifications"));
+    }
+    if (next === "dating") {
       const data = await api<{ settings: any }>("/api/admin/settings");
       setSettings(data.settings);
     }
   }
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   useEffect(() => {
     if (!user?.isAdmin) return;
@@ -270,7 +389,7 @@ export function AdminControlCenter() {
     function onPalette(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setPaletteOpen((open) => !open);
+        setNavOpen(true);
       }
     }
     window.addEventListener("keydown", onKey);
@@ -282,6 +401,8 @@ export function AdminControlCenter() {
   }, []);
 
   const openQueue = useMemo(() => overview?.totals.openReports ?? 0, [overview]);
+  const currentLabel = ALL_SECTIONS.find((item) => item.id === section)?.label || "Overview";
+  const legacyTab = LEGACY_TAB[section];
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get("invite");
@@ -306,43 +427,36 @@ export function AdminControlCenter() {
     );
   }
 
-  if (section === "tools" || section === "dating") {
-    return (
-      <div className="admin-shell">
-        <aside className="admin-nav">
-          <p className="royal-kicker">Owner Control Center</p>
-          {NAV.map((item) => (
-            <button key={item.id} className={section === item.id ? "active" : ""} onClick={() => setSection(item.id)}>
-              {item.label}
-            </button>
-          ))}
-        </aside>
-        <div className="admin-main">
-          {section === "dating" ? (
-            <div className="card">
-              <h2>Dating moderation</h2>
-              <p className="notice">Dating is paused for members. Profiles, photos, and reports stay available here for review. This switch stays off unless you confirm a change.</p>
-            </div>
-          ) : null}
-          <AdminPage />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={`admin-shell${dark ? " admin-dark" : ""}`}>
       <aside className="admin-nav">
         <p className="royal-kicker">Owner Control Center</p>
         <h1>Bunny operations</h1>
-        <button className="btn secondary" type="button" onClick={() => setDark(!dark)}>{dark ? "Light mode" : "Dark mode"}</button>
-        <button className="btn secondary" type="button" onClick={() => setPaletteOpen(true)}>Command palette</button>
-        {NAV.map((item) => (
-          <button key={item.id} className={section === item.id ? "active" : ""} onClick={() => setSection(item.id)}>
-            {item.label}
-            {item.id === "reports" && openQueue > 0 ? <span className="badge warn">{openQueue}</span> : null}
-          </button>
-        ))}
+        <button
+          className="btn secondary"
+          type="button"
+          onClick={() => setTheme(dark ? "light" : "dark")}
+        >
+          {dark ? "Light mode" : "Dark mode"}
+        </button>
+        <button className="btn secondary" type="button" onClick={() => setNavOpen(true)}>Command palette</button>
+        <button
+          type="button"
+          className={section === "overview" ? "active" : ""}
+          onClick={() => setSection("overview")}
+        >
+          Overview
+          {openQueue > 0 ? <span className="badge warn">{openQueue}</span> : null}
+        </button>
+        <AdminSectionNav
+          overview={{ id: "overview", label: "Overview" }}
+          groups={NAV_GROUPS}
+          currentId={section}
+          currentLabel={currentLabel}
+          open={navOpen}
+          onOpenChange={setNavOpen}
+          onSelect={(id) => setSection(id as Section)}
+        />
       </aside>
       <div className="admin-main stack">
         <form
@@ -369,10 +483,18 @@ export function AdminControlCenter() {
             {searchResults.users.map((item) => (
               <p key={item.id}><button className="linkish" onClick={() => { setSection("members"); void run(async () => setDossier(await api(`/api/admin/members/${item.id}`))); }}>{item.name}</button> · {item.email}</p>
             ))}
-            {searchResults.jobs.map((item) => <p key={item.id}>{item.title}</p>)}
-            {searchResults.services.map((item) => <p key={item.id}>{item.title}</p>)}
-            {searchResults.listings.map((item) => <p key={item.id}>{item.title}</p>)}
-            {searchResults.reports.map((item) => <p key={item.id}>{item.reason}</p>)}
+            {searchResults.jobs.map((item) => (
+              <p key={item.id}><button className="linkish" onClick={() => { setSection("bookings"); void run(async () => { const data = await api<{ booking: any }>(`/api/admin/bookings/${item.id}`); setBooking(data.booking); }); }}>{item.title}</button></p>
+            ))}
+            {searchResults.services.map((item) => (
+              <p key={item.id}><button className="linkish" onClick={() => setSection("services")}>{item.title}</button></p>
+            ))}
+            {searchResults.listings.map((item) => (
+              <p key={item.id}><button className="linkish" onClick={() => setSection("marketplace")}>{item.title}</button></p>
+            ))}
+            {searchResults.reports.map((item) => (
+              <p key={item.id}><button className="linkish" onClick={() => { setSection("reports"); void run(async () => { const data = await api<{ report: ReportDetail }>(`/api/admin/reports/${item.id}`); setSelectedReport(data.report); }); }}>{item.reason}</button></p>
+            ))}
           </div>
         ) : null}
         {error ? <div className="error">{error}</div> : null}
@@ -398,19 +520,106 @@ export function AdminControlCenter() {
               ))}
             </div>
             <div className="stat-grid">
-              <div className="stat-card"><span className="muted">Users</span><strong>{overview.totals.totalUsers}</strong></div>
-              <div className="stat-card"><span className="muted">New signups</span><strong>{overview.totals.newSignups}</strong></div>
-              <div className="stat-card"><span className="muted">Active members / MRR base</span><strong>{overview.totals.activeMembers}</strong></div>
-              <div className="stat-card"><span className="muted">Membership revenue</span><strong>{formatMoney(overview.totals.membershipRevenue, "USD", "en-US")}</strong></div>
-              <div className="stat-card"><span className="muted">Open reports</span><strong>{overview.totals.openReports}</strong></div>
-              <div className="stat-card"><span className="muted">Open disputes</span><strong>{overview.totals.openDisputes}</strong></div>
-              <div className="stat-card"><span className="muted">Pending payouts</span><strong>{overview.totals.pendingPayouts}</strong></div>
-              <div className="stat-card"><span className="muted">Jobs</span><strong>{overview.totals.jobs}</strong></div>
-              <div className="stat-card"><span className="muted">Bookings</span><strong>{overview.totals.bookings}</strong></div>
-              <div className="stat-card"><span className="muted">Listings</span><strong>{overview.totals.listings}</strong></div>
-              <div className="stat-card"><span className="muted">Services offered</span><strong>{overview.totals.services}</strong></div>
-              <div className="stat-card"><span className="muted">Protected Payment held</span><strong>{formatMoney(overview.totals.escrowHeld, "USD", "en-US")}</strong></div>
+              <button className="stat-card" type="button" onClick={() => setSection("members")}><span className="muted">Users</span><strong>{overview.totals.totalUsers}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("members")}><span className="muted">New signups</span><strong>{overview.totals.newSignups}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("members")}><span className="muted">Active members / MRR base</span><strong>{overview.totals.activeMembers}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("payments")}><span className="muted">Membership revenue</span><strong>{formatMoney(overview.totals.membershipRevenue, "USD", "en-US")}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("reports")}><span className="muted">Open reports</span><strong>{overview.totals.openReports}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("disputes")}><span className="muted">Open disputes</span><strong>{overview.totals.openDisputes}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("payouts")}><span className="muted">Pending payouts</span><strong>{overview.totals.pendingPayouts}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("bookings")}><span className="muted">Jobs</span><strong>{overview.totals.jobs}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("bookings")}><span className="muted">Bookings</span><strong>{overview.totals.bookings}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("marketplace")}><span className="muted">Listings</span><strong>{overview.totals.listings}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("services")}><span className="muted">Services offered</span><strong>{overview.totals.services}</strong></button>
+              <button className="stat-card" type="button" onClick={() => setSection("payments")}><span className="muted">Protected Payment held</span><strong>{formatMoney(overview.totals.escrowHeld, "USD", "en-US")}</strong></button>
             </div>
+            <div className="admin-split">
+              <div className="card">
+                <div className="spread">
+                  <h2>Open reports</h2>
+                  <button className="btn secondary" type="button" onClick={() => setSection("reports")}>Open queue</button>
+                </div>
+                {reports.length === 0 ? <p className="muted">No open reports.</p> : null}
+                {reports.map((report) => (
+                  <div key={report.id} className="card">
+                    <button className="linkish" onClick={() => { setSection("reports"); void run(async () => { const data = await api<{ report: ReportDetail }>(`/api/admin/reports/${report.id}`); setSelectedReport(data.report); }); }}>
+                      <strong>{report.reason}</strong>
+                    </button>
+                    <p className="muted">{report.targetType} · {report.severity} · {report.reportedUser?.name || "unknown"}</p>
+                    <div className="row">
+                      <button className="btn secondary" disabled={busy} onClick={() => void run(async () => {
+                        await api(`/api/admin/reports/${report.id}/act`, { method: "POST", body: JSON.stringify({ action: "resolve", reason: "Resolved from overview" }) });
+                        setNotice("Report resolved.");
+                        await loadSection("overview");
+                      })}>Resolve</button>
+                      <button className="btn secondary" disabled={busy} onClick={() => void run(async () => {
+                        await api(`/api/admin/reports/${report.id}/act`, { method: "POST", body: JSON.stringify({ action: "dismiss", reason: "Dismissed from overview" }) });
+                        setNotice("Report dismissed.");
+                        await loadSection("overview");
+                      })}>Dismiss</button>
+                      {report.reportedUser && !report.reportedUser.suspended ? (
+                        <button className="btn danger" disabled={busy} onClick={() => void run(async () => {
+                          if (!window.confirm(`Suspend ${report.reportedUser?.name}?`)) return;
+                          await api(`/api/admin/members/${report.reportedUser!.id}/suspend`, { method: "POST", body: JSON.stringify({ reason: "Suspended from overview report", durationHours: 24 }) });
+                          setNotice("Member suspended.");
+                          await loadSection("overview");
+                        })}>Suspend member</button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="card">
+                <div className="spread">
+                  <h2>Members</h2>
+                  <button className="btn secondary" type="button" onClick={() => setSection("members")}>Manage members</button>
+                </div>
+                {members.map((member) => (
+                  <div key={member.id} className="spread admin-row">
+                    <button className="linkish" onClick={() => { setSection("members"); void run(async () => { const data = await api<any>(`/api/admin/members/${member.id}`); setDossier(data); setEditProfile({ name: data.user.name, city: data.user.city, bio: data.user.bio || "" }); }); }}>{member.name}</button>
+                    <span className="muted">{member.suspended ? "Suspended" : member.banned ? "Banned" : member.membershipStatus}</span>
+                    {member.suspended ? (
+                      <button className="btn secondary" disabled={busy} onClick={() => void run(async () => {
+                        await api(`/api/admin/members/${member.id}/unsuspend`, { method: "POST", body: JSON.stringify({ reason: "Unsuspended from overview" }) });
+                        await loadSection("overview");
+                      })}>Unsuspend</button>
+                    ) : (
+                      <button className="btn danger" disabled={busy} onClick={() => void run(async () => {
+                        if (!window.confirm(`Suspend ${member.name}?`)) return;
+                        await api(`/api/admin/members/${member.id}/suspend`, { method: "POST", body: JSON.stringify({ reason: "Suspended from overview", durationHours: 24 }) });
+                        await loadSection("overview");
+                      })}>Suspend</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="card">
+              <div className="spread">
+                <h2>Recent bookings</h2>
+                <button className="btn secondary" type="button" onClick={() => setSection("bookings")}>Manage bookings</button>
+              </div>
+              {bookings.length === 0 ? <p className="muted">No bookings yet.</p> : null}
+              {bookings.map((item) => (
+                <div key={item.id} className="spread admin-row">
+                  <button className="linkish" onClick={() => { setSection("bookings"); void run(async () => { const data = await api<{ booking: any }>(`/api/admin/bookings/${item.id}`); setBooking(data.booking); }); }}>
+                    <strong>{item.title}</strong>
+                  </button>
+                  <span className="muted">{item.hirerName} → {item.helperName} · {item.status}</span>
+                  <button className="btn secondary" disabled={busy} onClick={() => void run(async () => {
+                    await api(`/api/admin/bookings/${item.id}`, { method: "PATCH", body: JSON.stringify({ hiddenFromPublic: true }) });
+                    setNotice("Job hidden from public boards.");
+                    await loadSection("overview");
+                  })}>Hide</button>
+                  <button className="btn danger" disabled={busy} onClick={() => void run(async () => {
+                    if (!window.confirm("Cancel this booking?")) return;
+                    await api(`/api/admin/bookings/${item.id}/cancel`, { method: "POST" });
+                    await loadSection("overview");
+                  })}>Cancel</button>
+                </div>
+              ))}
+            </div>
+            <AdminPage embedded initialTab="overview" />
           </>
         ) : null}
 
@@ -548,8 +757,10 @@ export function AdminControlCenter() {
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/verify-email`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Verify email</button>
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/reset-password`, { method: "POST" }); setNotice("Password reset email sent."); })}>Send password reset</button>
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/users/${dossier.user.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !dossier.user.verifiedBadge }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Toggle verified badge</button>
-                  <button className="btn" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/membership/grant`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Comp membership</button>
-                  <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/membership/cancel`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Cancel membership</button>
+                  <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/users/${dossier.user.id}/background-checked`, { method: "POST", body: JSON.stringify({ backgroundChecked: !dossier.user.backgroundCheckedBadge }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Toggle Background Checked Badge</button>
+                  <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/users/${dossier.user.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !dossier.user.isAdmin }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Toggle Admin Role</button>
+                  <button className="btn" onClick={() => void run(async () => { await api(`/api/admin/users/${dossier.user.id}/membership/grant`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Grant / Extend Membership (30d)</button>
+                  <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/users/${dossier.user.id}/membership/revoke`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Revoke Membership</button>
                   <button className="btn secondary" onClick={() => void run(async () => { const preview = await api<{ preview: { name: string; jobs: Array<{ title: string }>; services: Array<{ title: string }>; listings: Array<{ title: string }> } }>(`/api/admin/members/${dossier.user.id}/preview`); setNotice(`Preview as ${preview.preview.name}: ${preview.preview.jobs.length} jobs, ${preview.preview.services.length} services, ${preview.preview.listings.length} listings`); })}>Preview as user</button>
                   {!dossier.user.isAdmin ? (
                     <button className="btn danger" onClick={() => setPendingDelete({
@@ -622,18 +833,25 @@ export function AdminControlCenter() {
         {section === "services" ? (
           <div className="card">
             <h2>Services offered</h2>
+            <p className="muted">A service counts as offered only when the helper has Offer services turned on and the account is not suspended or banned.</p>
             <form className="filters" onSubmit={(event) => { event.preventDefault(); void run(() => loadSection("services")); }}>
               <input placeholder="Search services or helpers" value={serviceQuery.q} onChange={(event) => setServiceQuery({ ...serviceQuery, q: event.target.value })} />
               <select value={serviceQuery.hidden} onChange={(event) => setServiceQuery({ ...serviceQuery, hidden: event.target.value })}>
-                <option value="">All services</option>
+                <option value="">All visibility</option>
                 <option value="false">Visible</option>
                 <option value="true">Hidden</option>
               </select>
+              <select value={serviceQuery.offering} onChange={(event) => setServiceQuery({ ...serviceQuery, offering: event.target.value })}>
+                <option value="">Offered now</option>
+                <option value="all">All stored services</option>
+                <option value="false">Offering turned off</option>
+              </select>
             </form>
+            {services.length === 0 ? <p className="muted">No offered services match these filters.</p> : null}
             {services.map((service) => (
               <div key={service.id} className="card">
                 <strong>{service.title}</strong>
-                <p className="muted">{service.helper.name} · {service.category} · {service.hidden ? "Hidden" : "Visible"}</p>
+                <p className="muted">{service.helper.name} · {service.category} · {service.offered ? "Offered" : "Not offered"} · {service.hidden ? "Hidden" : "Visible"} · offering {service.helper.offerServices ? "on" : "off"}</p>
                 <p>{service.description}</p>
                 <div className="row">
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/services/${service.id}`, { method: "PATCH", body: JSON.stringify({ hidden: !service.hidden, hiddenReason: "Owner moderation" }) }); await loadSection("services"); })}>{service.hidden ? "Unhide" : "Hide / unpublish"}</button>
@@ -652,29 +870,32 @@ export function AdminControlCenter() {
         ) : null}
 
         {section === "marketplace" ? (
-          <div className="card">
-            <h2>Marketplace orders</h2>
-            <p className="muted">Listing moderation stays in More tools. Orders can be cancelled or refunded here.</p>
-            {orders.map((item) => (
-              <button key={item.id} className="card admin-row" onClick={() => void run(async () => {
-                const data = await api<{ order: any }>(`/api/admin/marketplace/orders/${item.id}`);
-                setOrder(data.order);
-              })}>
-                <strong>{item.listingTitle}</strong>
-                <div className="muted">{item.buyer.name} → {item.seller.name} · {item.status}</div>
-              </button>
-            ))}
-            {order ? (
-              <div className="card">
-                <h3>{order.listingTitle}</h3>
-                <p>{order.status} · {(order.amountCents / 100).toFixed(2)} {order.currency}</p>
-                {order.messages.map((message: any) => <p key={message.id}>{message.senderName}: {message.body}</p>)}
-                <div className="row">
-                  <button className="btn danger" onClick={() => void run(async () => { if (!window.confirm("Cancel this order?")) return; const data = await api<{ order: any }>(`/api/admin/marketplace/orders/${order.id}/cancel`, { method: "POST", body: JSON.stringify({ reason: "Cancelled by owner" }) }); setOrder(data.order); await loadSection("marketplace"); })}>Cancel order</button>
-                  <button className="btn danger" onClick={() => void run(async () => { if (!window.confirm("Refund this order?")) return; const data = await api<{ order: any }>(`/api/admin/marketplace/orders/${order.id}/refund`, { method: "POST", body: JSON.stringify({ reason: "Refunded by owner" }) }); setOrder(data.order); })}>Refund</button>
+          <div className="stack">
+            <AdminPage embedded initialTab="marketplace" />
+            <div className="card">
+              <h2>Marketplace orders</h2>
+              {orders.length === 0 ? <p className="muted">No marketplace orders yet.</p> : null}
+              {orders.map((item) => (
+                <button key={item.id} className="card admin-row" onClick={() => void run(async () => {
+                  const data = await api<{ order: any }>(`/api/admin/marketplace/orders/${item.id}`);
+                  setOrder(data.order);
+                })}>
+                  <strong>{item.listingTitle}</strong>
+                  <div className="muted">{item.buyer.name} → {item.seller.name} · {item.status}</div>
+                </button>
+              ))}
+              {order ? (
+                <div className="card">
+                  <h3>{order.listingTitle}</h3>
+                  <p>{order.status} · {(order.amountCents / 100).toFixed(2)} {order.currency}</p>
+                  {order.messages.map((message: any) => <p key={message.id}>{message.senderName}: {message.body}</p>)}
+                  <div className="row">
+                    <button className="btn danger" onClick={() => void run(async () => { if (!window.confirm("Cancel this order?")) return; const data = await api<{ order: any }>(`/api/admin/marketplace/orders/${order.id}/cancel`, { method: "POST", body: JSON.stringify({ reason: "Cancelled by owner" }) }); setOrder(data.order); await loadSection("marketplace"); })}>Cancel order</button>
+                    <button className="btn danger" onClick={() => void run(async () => { if (!window.confirm("Refund this order?")) return; const data = await api<{ order: any }>(`/api/admin/marketplace/orders/${order.id}/refund`, { method: "POST", body: JSON.stringify({ reason: "Refunded by owner" }) }); setOrder(data.order); })}>Refund</button>
+                  </div>
                 </div>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
         ) : null}
 
@@ -711,43 +932,59 @@ export function AdminControlCenter() {
           </div>
         ) : null}
 
-        {section === "settings" && settings ? (
+        {section === "dating" ? (
           <div className="stack">
             <div className="card">
-              <h2>Feature flags and app settings</h2>
-              <p>Membership price is locked at $0.99/month. Job and marketplace fees stay $0.</p>
-              <p>Dating is currently {settings.datingEnabled ? "shown" : "paused / hidden"}.</p>
-              <button className="btn secondary" onClick={() => void run(async () => {
-                const next = !settings.datingEnabled;
-                if (!window.confirm(next ? "Show Dating to members?" : "Keep Dating hidden?")) return;
-                if (next && !window.confirm("Confirm again: turning Dating on is a live product change.")) return;
-                await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ datingEnabled: next, confirmDatingToggle: true }) });
-                await loadSection("settings");
-              })}>{settings.datingEnabled ? "Hide Dating" : "Show Dating"}</button>
-              <label className="field">Announcement banner
-                <textarea defaultValue={settings.announcementBanner} id="admin-announcement" />
-              </label>
-              <button className="btn" onClick={() => void run(async () => {
-                const announcementBanner = (document.getElementById("admin-announcement") as HTMLTextAreaElement | null)?.value || "";
-                await api("/api/admin/settings", { method: "PUT", body: JSON.stringify({ announcementBanner }) });
-                setNotice("Announcement saved.");
-              })}>Save announcement</button>
+              <h2>Dating moderation</h2>
+              <p className="notice">Dating is paused for members. Profiles, photos, and reports stay available here for review. This switch stays off unless you confirm a change.</p>
+              <p>Dating is currently {settings?.datingEnabled ? "shown" : "paused / hidden"}.</p>
             </div>
+            <AdminPage embedded initialTab="dating" />
           </div>
         ) : null}
 
-        {["staff", "support", "appeals", "broadcast", "reviews", "fraud", "automod", "catalog", "cms", "promos", "analytics", "health", "privacy", "alerts", "verification"].includes(section) ? (
+        {section === "verification" ? (
+          <AdminVerificationQueue
+            data={verifications}
+            onChanged={async () => {
+              setVerifications(await api<AdminVerificationQueueData>("/api/admin/verifications"));
+            }}
+          />
+        ) : null}
+
+        {legacyTab && section !== "dating" && section !== "settings" && section !== "overview" ? (
+          <AdminPage embedded initialTab={legacyTab} />
+        ) : null}
+
+        {section === "settings" ? <AdminPage embedded initialTab="settings" /> : null}
+
+        {section === "tools" ? <AdminPage /> : null}
+
+        {["staff", "support", "appeals", "broadcast", "reviews", "fraud", "automod", "catalog", "cms", "promos", "analytics", "health", "privacy", "alerts"].includes(section) ? (
           <AdminOperatorPanels section={section} onError={setError} onNotice={setNotice} />
         ) : null}
         {["handoffs", "payouts", "chargebacks", "finance", "safety", "media", "growth", "geo", "mobile", "dataops", "sla", "feedback", "integrations"].includes(section) ? (
           <AdminPlatformPanels section={section} onError={setError} onNotice={setNotice} />
         ) : null}
-        {paletteOpen ? (
-          <div className="card">
-            <h2>Command palette</h2>
-            <p className="muted">Search members, jobs, services, listings, and reports. Press Esc by closing this panel.</p>
-            <button className="btn secondary" onClick={() => setPaletteOpen(false)}>Close</button>
-          </div>
+        {section !== "tools" ? (
+        <nav className="owner-os-dock" aria-label="Owner shortcuts">
+          {[
+            { id: "overview" as const, label: "Home" },
+            { id: "helpers" as const, label: "Helpers" },
+            { id: "escalations" as const, label: "Tickets" },
+            { id: "users" as const, label: "Members" },
+            { id: "settings" as const, label: "Controls" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={section === item.id || (item.id === "users" && section === "members") ? "active" : ""}
+              onClick={() => setSection(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
         ) : null}
         {section === "audit" ? (
           <div className="card">

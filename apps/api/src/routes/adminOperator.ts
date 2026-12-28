@@ -254,6 +254,8 @@ export function registerAdminOperatorRoutes(adminRouter: Router) {
     assertPermission(admin, "catalog");
     const body = z.object({ kind: z.string(), name: z.string().min(2), groupName: z.string().optional() }).parse(req.body ?? {});
     const slug = body.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const existing = await prisma.catalogItem.findUnique({ where: { kind_slug: { kind: body.kind, slug } } });
+    if (existing) throw new HttpError(409, "That catalog item already exists");
     const item = await prisma.catalogItem.create({ data: { kind: body.kind, slug, name: body.name, groupName: body.groupName || "", sortOrder: await prisma.catalogItem.count({ where: { kind: body.kind } }) } });
     if (body.kind === "job" || body.kind === "job_category" || body.kind === "category") {
       await prisma.platformCategory.upsert({
