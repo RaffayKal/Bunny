@@ -64,7 +64,7 @@ Items 1–30 are additions on top of the original brief. Nothing in either list 
 | Core | Bookings, jobs, and services list / hide / complete / cancel / remove | [#40](https://github.com/RaffayKal/Bunny/pull/40) Bookings and services | Implemented |
 | Core | Marketplace listings and orders, cancel and refund | [#40](https://github.com/RaffayKal/Bunny/pull/40) Bookings and services | Implemented |
 | Core | Payments list and refunds | [#41](https://github.com/RaffayKal/Bunny/pull/41) Payments | Implemented |
-| Core | Zero-refresh Control Center UI, mobile layout, dark mode | [#37](https://github.com/RaffayKal/Bunny/pull/37)–#43 | Implemented |
+| Core | Zero-refresh Control Center UI, mobile layout, dark mode | [#37](https://github.com/RaffayKal/Bunny/pull/37)–[#43](https://github.com/RaffayKal/Bunny/pull/43) | Implemented |
 
 ### Additions 1–30
 
@@ -86,20 +86,20 @@ Items 1–30 are additions on top of the original brief. Nothing in either list 
 | 14 | Privacy export / deletion queue, user data export, legal hold | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
 | 15 | Owner alerts | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
 | 16 | Saved views, bulk actions, undo | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
-| 17 | Handoffs and escrow: PIN status, reset, confirm, void, hold, release | PR 6 Platform ops | Implemented |
-| 18 | Payouts and Connect status, holds, failed payouts, ledger | PR 6 Platform ops | Implemented |
-| 19 | Disputes and chargebacks, evidence, deadlines, outcomes | PR 6 Platform ops | Implemented |
-| 20 | Taxes and finance reports by period | PR 6 Platform ops | Implemented |
-| 21 | Safety incidents, legal requests, evidence preservation, SLA timers | PR 6 Platform ops | Implemented |
-| 22 | Media library, flagged queue, bulk remove | PR 6 Platform ops | Implemented |
-| 23 | Growth: referrals, attribution, featuring, waitlist | PR 6 Platform ops | Implemented |
-| 24 | Geography, currency / locale, translation strings | PR 6 Platform ops | Implemented |
-| 25 | Mobile push history, version adoption, min version, banners | PR 6 Platform ops | Implemented |
-| 26 | D1 backup / restore points, scheduled actions, background jobs | PR 6 Platform ops | Implemented |
-| 27 | Response-time SLAs, moderator stats, escalation rules | PR 6 Platform ops | Implemented |
-| 28 | Feedback inbox, NPS / surveys, changelog publishing | PR 6 Platform ops | Implemented |
-| 29 | Integration health with status only, never secret values | PR 6 Platform ops | Implemented |
-| 30 | Preview as user, entity timelines, cross-links, dark mode, mobile console | PR 6 Platform ops | Implemented |
+| 17 | Handoffs and escrow: PIN status, reset, confirm, void, hold, release | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 18 | Payouts and Connect status, holds, failed payouts, ledger | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 19 | Disputes and chargebacks, evidence, deadlines, outcomes | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 20 | Taxes and finance reports by period | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 21 | Safety incidents, legal requests, evidence preservation, SLA timers | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 22 | Media library, flagged queue, bulk remove | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 23 | Growth: referrals, attribution, featuring, waitlist | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 24 | Geography, currency / locale, translation strings | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 25 | Mobile push history, version adoption, min version, banners | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 26 | D1 backup / restore points, scheduled actions, background jobs | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 27 | Response-time SLAs, moderator stats, escalation rules | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 28 | Feedback inbox, NPS / surveys, changelog publishing | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 29 | Integration health with status only, never secret values | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
+| 30 | Preview as user, entity timelines, cross-links, dark mode, mobile console | [#43](https://github.com/RaffayKal/Bunny/pull/43) Platform ops | Implemented |
 
 QA steps for every admin action live in `docs/qa-admin-control-center.md`.
 
