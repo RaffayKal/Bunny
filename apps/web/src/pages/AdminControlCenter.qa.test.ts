@@ -78,6 +78,10 @@ describe("Control Center QA polish", () => {
     expect(memberActions).toContain("Delete account");
     expect(memberActions).toContain("createPortal");
     expect(memberActions).toContain("menuRef.current?.contains(event.target as Node)");
+    expect(memberActions).toContain("preventScroll: true");
+    expect(memberActions).toContain("placeMenu()");
+    expect(center).toContain("banned={Boolean(selected.banned)}");
+    expect(center).toContain('action === "unban"');
     expect(css).toContain("#fecaca");
     expect(page).toContain("AdminMemberActions");
     expect(css).toContain("position: fixed");

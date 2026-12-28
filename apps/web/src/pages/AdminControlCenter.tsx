@@ -488,6 +488,7 @@ export function AdminControlCenter() {
       if (reason.length < 3) throw new Error("Enter a reason");
       await api(`/api/admin/members/${member.id}/warn`, { method: "POST", body: JSON.stringify({ reason }) });
       setNotice(`${member.name} warned.`);
+      await loadSection("members");
       await openMember(member.id);
       return;
     }
@@ -522,6 +523,7 @@ export function AdminControlCenter() {
     if (action === "reset-sessions") {
       await api(`/api/admin/members/${member.id}/force-logout`, { method: "POST", body: JSON.stringify({ reason: reason || "Sessions reset by owner" }) });
       setNotice(`${member.name} signed out of all sessions.`);
+      await loadSection("members");
       return;
     }
     if (action === "grant" || action === "extend") {
@@ -530,30 +532,35 @@ export function AdminControlCenter() {
       } else {
         await api(`/api/admin/members/${member.id}/membership/grant`, { method: "POST" });
       }
+      await loadSection("members");
       await openMember(member.id);
       setNotice(`Membership updated for ${member.name}.`);
       return;
     }
     if (action === "revoke") {
       await api(`/api/admin/members/${member.id}/membership/cancel`, { method: "POST" });
+      await loadSection("members");
       await openMember(member.id);
       return;
     }
     if (action === "verified") {
       const data = await openMember(member.id);
       await api(`/api/admin/users/${member.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !data.user.verifiedBadge }) });
+      await loadSection("members");
       await openMember(member.id);
       return;
     }
     if (action === "background") {
       const data = await openMember(member.id);
       await api(`/api/admin/users/${member.id}/background-checked`, { method: "POST", body: JSON.stringify({ backgroundChecked: !data.user.backgroundCheckedBadge }) });
+      await loadSection("members");
       await openMember(member.id);
       return;
     }
     if (action === "role") {
       const data = await openMember(member.id);
       await api(`/api/admin/users/${member.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !data.user.isAdmin }) });
+      await loadSection("members");
       await openMember(member.id);
       return;
     }
@@ -919,18 +926,19 @@ export function AdminControlCenter() {
                   setNotice(`Bulk ${bulkAction.replace("_", " ")} completed.`);
                   await loadSection("members");
                 })}>Apply bulk action</button>
-                {selectedIds.length === 1 ? (
-                  <AdminMemberActions
-                    memberName={members.find((member) => member.id === selectedIds[0])?.name || "member"}
-                    memberEmail={members.find((member) => member.id === selectedIds[0])?.email || ""}
-                    suspended={members.find((member) => member.id === selectedIds[0])?.suspended}
-                    banned={members.find((member) => member.id === selectedIds[0])?.banned}
-                    onAction={(action) => {
-                      const member = members.find((item) => item.id === selectedIds[0]);
-                      if (member) void run(() => runMemberAction(member, action));
-                    }}
-                  />
-                ) : null}
+                {selectedIds.length === 1 ? (() => {
+                  const selected = members.find((member) => member.id === selectedIds[0]);
+                  if (!selected) return null;
+                  return (
+                    <AdminMemberActions
+                      memberName={selected.name}
+                      memberEmail={selected.email}
+                      suspended={selected.suspended}
+                      banned={Boolean(selected.banned)}
+                      onAction={(action) => void run(() => runMemberAction(selected, action))}
+                    />
+                  );
+                })() : null}
               </div>
               {members.map((member) => (
                 <div key={member.id} className="spread admin-row admin-member-row">
@@ -947,7 +955,7 @@ export function AdminControlCenter() {
                     memberName={member.name}
                     memberEmail={member.email}
                     suspended={member.suspended}
-                    banned={member.banned}
+                    banned={Boolean(member.banned)}
                     onAction={(action) => void run(() => runMemberAction(member, action))}
                   />
                 </div>
@@ -974,7 +982,7 @@ export function AdminControlCenter() {
                   <button className="btn danger" onClick={() => void run(async () => { if (!window.confirm("Suspend this member?")) return; await api(`/api/admin/members/${dossier.user.id}/suspend`, { method: "POST", body: JSON.stringify({ reason: memberReason, durationHours: Number(durationHours) }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); await loadSection("members"); })}>Suspend</button>
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/unsuspend`, { method: "POST", body: JSON.stringify({ reason: memberReason || "Unsuspended by owner" }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); await loadSection("members"); })}>Unsuspend</button>
                   <button className="btn danger" onClick={() => void run(async () => { if (!window.confirm("Permanently ban this member?")) return; await api(`/api/admin/members/${dossier.user.id}/ban`, { method: "POST", body: JSON.stringify({ reason: memberReason }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); await loadSection("members"); })}>Ban / block</button>
-                  <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/unban`, { method: "POST", body: JSON.stringify({ reason: memberReason || "Unbanned by owner" }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Unban</button>
+                  <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/unban`, { method: "POST", body: JSON.stringify({ reason: memberReason || "Unbanned by owner" }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); await loadSection("members"); })}>Unban</button>
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/force-logout`, { method: "POST", body: JSON.stringify({ reason: memberReason || "Force logout by owner" }) }); setNotice("Member signed out of all sessions."); })}>Force logout</button>
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/verify-email`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Verify email</button>
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/reset-password`, { method: "POST" }); setNotice("Password reset email sent."); })}>Send password reset</button>

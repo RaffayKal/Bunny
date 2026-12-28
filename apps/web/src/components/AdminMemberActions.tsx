@@ -84,6 +84,22 @@ export function AdminMemberActions({
   const menuRef = useRef<HTMLDivElement>(null);
   const protectedTester = isProtectedTesterEmail(memberEmail);
 
+  function placeMenu() {
+    if (!buttonRef.current) return;
+    const rect = buttonRef.current.getBoundingClientRect();
+    const width = Math.min(260, window.innerWidth - 16);
+    const dock = document.querySelector(".owner-os-dock")?.getBoundingClientRect();
+    const floor = Math.min(window.innerHeight - 8, (dock?.top ?? window.innerHeight) - 8);
+    const spaceBelow = floor - rect.bottom - 4;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < 240 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(160, Math.min(420, openUp ? spaceAbove : Math.max(spaceBelow, 160)));
+    const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
+    let top = openUp ? Math.max(8, rect.top - maxHeight - 4) : rect.bottom + 4;
+    if (top + maxHeight > floor) top = Math.max(8, floor - maxHeight);
+    setCoords({ top, left, maxHeight });
+  }
+
   useEffect(() => {
     if (!open) return;
     function onPointer(event: MouseEvent) {
@@ -106,31 +122,31 @@ export function AdminMemberActions({
         const next = event.key === "ArrowDown"
           ? items[(index + 1 + items.length) % items.length]
           : items[(index - 1 + items.length) % items.length];
-        next?.focus();
+        next?.focus({ preventScroll: true });
         next?.scrollIntoView({ block: "nearest" });
       }
       if (event.key === "Home") {
         event.preventDefault();
-        items[0]?.focus();
+        items[0]?.focus({ preventScroll: true });
       }
       if (event.key === "End") {
         event.preventDefault();
-        items[items.length - 1]?.focus();
+        items[items.length - 1]?.focus({ preventScroll: true });
       }
     }
     function onPageScroll(event: Event) {
       if (menuRef.current?.contains(event.target as Node)) return;
-      setOpen(false);
+      placeMenu();
     }
     function onResize() {
-      setOpen(false);
+      placeMenu();
     }
     document.addEventListener("mousedown", onPointer);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onPageScroll, true);
     const first = menuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']");
-    first?.focus();
+    first?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
@@ -140,19 +156,8 @@ export function AdminMemberActions({
   }, [open]);
 
   useLayoutEffect(() => {
-    if (!open || !buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
-    const width = Math.min(260, window.innerWidth - 16);
-    const dock = document.querySelector(".owner-os-dock")?.getBoundingClientRect();
-    const floor = Math.min(window.innerHeight - 8, (dock?.top ?? window.innerHeight) - 8);
-    const spaceBelow = floor - rect.bottom - 4;
-    const spaceAbove = rect.top - 12;
-    const openUp = spaceBelow < 240 && spaceAbove > spaceBelow;
-    const maxHeight = Math.max(160, Math.min(420, openUp ? spaceAbove : Math.max(spaceBelow, 160)));
-    const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
-    let top = openUp ? Math.max(8, rect.top - maxHeight - 4) : rect.bottom + 4;
-    if (top + maxHeight > floor) top = Math.max(8, floor - maxHeight);
-    setCoords({ top, left, maxHeight });
+    if (!open) return;
+    placeMenu();
   }, [open]);
 
   const menu = open
