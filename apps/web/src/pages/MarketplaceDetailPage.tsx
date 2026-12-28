@@ -269,7 +269,7 @@ export function MarketplaceDetailPage() {
                     return load();
                   })
                   .catch((err) => {
-                    if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigate("/wallet");
+                    if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigate(withReturnTo("/wallet", `/marketplace/${currentListing.id}`));
                     else if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") navigate("/membership");
                     else setError(err instanceof Error ? err.message : "Could not start Bunny Protection");
                   });

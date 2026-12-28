@@ -16,6 +16,7 @@ process.env.RATE_LIMIT_DISABLED = "true";
 const { createApp } = await import("../src/app.ts");
 const { prisma } = await import("../src/db.ts");
 const { setStripeForTests } = await import("../src/lib/stripe.ts");
+const { stripeMethodFields } = await import("../src/lib/methods.ts");
 
 const app = createApp();
 
@@ -213,8 +214,182 @@ describe("Bunny wallet payment and payout methods", () => {
     expect(setup.status).toBe(200);
     expect(setup.body.url).toBe("https://checkout.stripe.test/card-setup");
     expect(created[0]?.mode).toBe("setup");
-    expect(created[0]?.payment_method_types).toEqual(["card"]);
+    expect(created[0]?.payment_method_types).toEqual(["card", "link"]);
     expect(created[0]?.success_url).toMatch(/\/wallet\?setup=success/);
+    expect(created[0]?.success_url).toMatch(/session_id=\{CHECKOUT_SESSION_ID\}/);
+  });
+
+  it("falls back to card-only Checkout when Stripe rejects Link in setup mode", async () => {
+    const created: Array<Record<string, unknown>> = [];
+    setStripeForTests({
+      customers: {
+        create: async () => ({ id: "cus_wallet_link_fallback" }),
+      },
+      checkout: {
+        sessions: {
+          create: async (params: Record<string, unknown>) => {
+            created.push(params);
+            const types = params.payment_method_types as string[];
+            if (types.includes("link")) {
+              throw Object.assign(new Error("The payment method type link is invalid in setup mode"), {
+                type: "StripeInvalidRequestError",
+              });
+            }
+            return { url: "https://checkout.stripe.test/card-setup-fallback" };
+          },
+        },
+      },
+    } as never);
+
+    const helper = await signup("wallet-link-fallback@example.com", "Wallet Link Fallback");
+    const setup = await request(app)
+      .post("/api/payments/methods/setup-session")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ methodType: "card" });
+    expect(setup.status).toBe(200);
+    expect(setup.body.url).toBe("https://checkout.stripe.test/card-setup-fallback");
+    expect(created.at(-1)?.payment_method_types).toEqual(["card"]);
+  });
+
+  it("preserves a safe returnTo on Checkout success and cancel URLs and ignores external URLs", async () => {
+    const created: Array<Record<string, unknown>> = [];
+    setStripeForTests({
+      customers: {
+        create: async () => ({ id: "cus_wallet_return" }),
+      },
+      checkout: {
+        sessions: {
+          create: async (params: Record<string, unknown>) => {
+            created.push(params);
+            return { url: "https://checkout.stripe.test/return-setup" };
+          },
+        },
+      },
+    } as never);
+
+    const helper = await signup("wallet-return-to@example.com", "Wallet Return To");
+    const safe = await request(app)
+      .post("/api/payments/methods/setup-session")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ methodType: "card", returnTo: "/jobs/job_123" });
+    expect(safe.status).toBe(200);
+    expect(String(created[0]?.success_url)).toContain("returnTo=%2Fjobs%2Fjob_123");
+    expect(String(created[0]?.cancel_url)).toContain("returnTo=%2Fjobs%2Fjob_123");
+
+    const unsafe = await request(app)
+      .post("/api/payments/methods/setup")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ returnTo: "https://evil.example/phish" });
+    expect(unsafe.status).toBe(200);
+    expect(String(created[1]?.success_url)).not.toContain("evil.example");
+    expect(String(created[1]?.cancel_url)).not.toContain("returnTo=");
+
+    const protocolRelative = await request(app)
+      .post("/api/payments/methods/bank/setup")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ returnTo: "//evil.example" });
+    expect(protocolRelative.status).toBe(200);
+    expect(String(created[2]?.success_url)).not.toContain("evil.example");
+    expect(String(created[2]?.cancel_url)).not.toContain("returnTo=");
+  });
+
+  it("formats Link, Apple Pay, and Google Pay payment methods for Wallet", () => {
+    expect(
+      stripeMethodFields({
+        id: "pm_link",
+        type: "link",
+        link: { email: "wallet@example.com" },
+        card: { last4: "4242" },
+      }),
+    ).toEqual(expect.objectContaining({ type: "link", brand: "Stripe Link", last4: "4242" }));
+
+    expect(
+      stripeMethodFields({
+        id: "pm_apple",
+        type: "card",
+        card: { brand: "visa", last4: "1111", wallet: { type: "apple_pay" } },
+      }),
+    ).toEqual(expect.objectContaining({ type: "card", brand: "Apple Pay · Visa", last4: "1111" }));
+
+    expect(
+      stripeMethodFields({
+        id: "pm_google",
+        type: "card",
+        card: { brand: "mastercard", last4: "4444", wallet: { type: "google_pay" } },
+      }),
+    ).toEqual(expect.objectContaining({ type: "card", brand: "Google Pay · Mastercard", last4: "4444" }));
+  });
+
+  it("syncs a Checkout setup session payment method and saved Link methods", async () => {
+    const helper = await signup("wallet-session-sync@example.com", "Wallet Session Sync");
+    await prisma.user.update({
+      where: { id: helper.user.id },
+      data: { stripeCustomerId: "cus_wallet_session" },
+    });
+    const attached: string[] = [];
+    setStripeForTests({
+      checkout: {
+        sessions: {
+          retrieve: async (sessionId: string) => {
+            expect(sessionId).toBe("cs_setup_link");
+            return {
+              id: sessionId,
+              customer: "cus_wallet_session",
+              metadata: { userId: helper.user.id },
+              setup_intent: {
+                id: "seti_link",
+                payment_method: "pm_link_session",
+              },
+            };
+          },
+        },
+      },
+      paymentMethods: {
+        retrieve: async (id: string) => ({
+          id,
+          type: "link",
+          customer: null,
+          link: { email: "wallet-session-sync@example.com" },
+          card: { last4: "4242" },
+        }),
+        attach: async (id: string) => {
+          attached.push(id);
+          return {
+            id,
+            type: "link",
+            customer: "cus_wallet_session",
+            link: { email: "wallet-session-sync@example.com" },
+            card: { last4: "4242" },
+          };
+        },
+        list: async (params: { type?: string }) => ({
+          data:
+            params.type === "link"
+              ? [
+                  {
+                    id: "pm_link_listed",
+                    type: "link",
+                    link: { email: "wallet-session-sync@example.com" },
+                    card: { last4: "9999" },
+                  },
+                ]
+              : [],
+        }),
+      },
+    } as never);
+
+    const synced = await request(app)
+      .post("/api/payments/methods/sync")
+      .set("Authorization", `Bearer ${helper.token}`)
+      .send({ sessionId: "cs_setup_link" });
+    expect(synced.status).toBe(200);
+    expect(attached).toContain("pm_link_session");
+    expect(synced.body.methods).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "link", brand: "Stripe Link", last4: "4242", isDemo: false, isDefault: true }),
+        expect.objectContaining({ type: "link", brand: "Stripe Link", last4: "9999", isDemo: false }),
+      ]),
+    );
   });
 
   it("rejects raw card numbers when Stripe is enabled", async () => {

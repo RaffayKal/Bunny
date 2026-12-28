@@ -232,7 +232,7 @@ export const DISPUTE_REASONS = [
 export type DisputeReason = (typeof DISPUTE_REASONS)[number];
 export type JobPaymentStatus = (typeof JOB_PAYMENT_STATUSES)[number];
 
-export const PAYMENT_METHOD_TYPES = ["card", "cashapp", "bank_account", "us_bank_account"] as const;
+export const PAYMENT_METHOD_TYPES = ["card", "cashapp", "bank_account", "us_bank_account", "link"] as const;
 export type PaymentMethodType = (typeof PAYMENT_METHOD_TYPES)[number];
 
 export const BANK_ACCOUNT_TYPES = ["checking", "savings"] as const;

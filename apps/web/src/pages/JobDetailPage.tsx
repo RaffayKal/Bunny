@@ -15,6 +15,7 @@ import {
 } from "@bunny/shared";
 import { api, ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { withReturnTo } from "../lib/drafts";
 import { useMembershipPrice } from "../lib/membershipPrice";
 import { AuthImage, filesToDataUrls } from "../components/AuthImage";
 import { ContactInfoWarning } from "../components/ContactInfoWarning";
@@ -150,7 +151,7 @@ export function JobDetailPage() {
       await load();
     } catch (err) {
       if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") navigate("/membership");
-      else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigate("/wallet");
+      else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigate(withReturnTo("/wallet", `/jobs/${id}`));
       else setError(err instanceof Error ? err.message : "Something went wrong");
     }
   }

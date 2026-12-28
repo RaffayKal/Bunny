@@ -973,13 +973,19 @@ input[type="file"] {
 .marketplace-thumbs button.active { border-color: var(--gold); }
 .marketplace-thumbs img { width: 84px; height: 84px; border-radius: 10px; }
 
-.wallet-hero {
+.wallet-hero,
+.shell.royal-route .card.wallet-hero,
+html.dark .shell.royal-route .card.wallet-hero,
+html.admin-dark .shell.royal-route .card.wallet-hero {
   background:
     linear-gradient(145deg, #3a2a18 0%, #6a4e24 42%, #2a2118 100%) padding-box,
     var(--gold-metal) border-box;
   color: #f8efd2;
 }
-.wallet-hero h1, .wallet-hero p, .wallet-hero a { color: #f8efd2; }
+.wallet-hero h1, .wallet-hero p, .wallet-hero a,
+.shell.royal-route .wallet-hero h1,
+.shell.royal-route .wallet-hero p,
+.shell.royal-route .wallet-hero a { color: #f8efd2; }
 .wallet-page .card { box-shadow: var(--shadow-lg); }
 
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
