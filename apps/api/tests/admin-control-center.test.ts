@@ -250,4 +250,50 @@ describe("Owner Control Center", () => {
     expect(audit.status).toBe(200);
     expect(Array.isArray(audit.body.logs)).toBe(true);
   });
+
+  it("runs bulk member actions and refuses play tester accounts", async () => {
+    const admin = await signup("cc-bulk-admin@example.com", "Bulk Admin");
+    await makeAdmin(admin.user.id);
+    const member = await signup("cc-bulk-member@example.com", "Bulk Member");
+    const tester = await prisma.user.upsert({
+      where: { email: "tester01@playbunny.app" },
+      update: { banned: false, suspended: false },
+      create: {
+        email: "tester01@playbunny.app",
+        passwordHash: "x",
+        name: "Tester 01",
+        city: "Austin",
+        country: "US",
+        postalCode: "78704",
+      },
+    });
+
+    const suspended = await request(app)
+      .post("/api/admin/members/bulk")
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ userIds: [member.user.id], action: "suspend", reason: "Bulk suspend test", durationHours: 24 });
+    expect(suspended.status).toBe(200);
+    expect(suspended.body.updated).toBe(1);
+
+    const unsuspended = await request(app)
+      .post("/api/admin/members/bulk")
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ userIds: [member.user.id], action: "unsuspend", reason: "Bulk unsuspend test" });
+    expect(unsuspended.status).toBe(200);
+
+    const blocked = await request(app)
+      .post(`/api/admin/members/${tester.id}/suspend`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ reason: "Should not suspend tester", durationHours: 24 });
+    expect(blocked.status).toBe(403);
+
+    const skipped = await request(app)
+      .post("/api/admin/members/bulk")
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ userIds: [tester.id], action: "ban", reason: "Should skip tester" });
+    expect(skipped.status).toBe(200);
+    expect(skipped.body.updated).toBe(0);
+    const still = await prisma.user.findUnique({ where: { id: tester.id } });
+    expect(still?.banned).toBe(false);
+  });
 });

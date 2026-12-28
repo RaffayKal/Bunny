@@ -9,6 +9,7 @@ import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 import { AdminOperatorPanels } from "./AdminOperatorPanels";
 import { AdminPlatformPanels } from "./AdminPlatformPanels";
 import { AdminSectionNav, type AdminNavGroup } from "../components/AdminSectionNav";
+import { AdminMemberActions, isProtectedTesterEmail, type MemberActionId } from "../components/AdminMemberActions";
 import { AdminVerificationQueue, type AdminVerificationQueueData } from "./AdminVerificationQueue";
 
 type Section =
@@ -264,6 +265,12 @@ export function AdminControlCenter() {
   const [dossier, setDossier] = useState<any>(null);
   const [memberReason, setMemberReason] = useState("");
   const [durationHours, setDurationHours] = useState("24");
+  const [memberNote, setMemberNote] = useState("");
+  const [memberTag, setMemberTag] = useState("");
+  const [notifySubject, setNotifySubject] = useState("");
+  const [notifyMessage, setNotifyMessage] = useState("");
+  const [memberPanel, setMemberPanel] = useState<null | { title: string; lines: string[] }>(null);
+  const [bulkAction, setBulkAction] = useState("suspend");
   const [editProfile, setEditProfile] = useState({ name: "", city: "", bio: "" });
   const [bookings, setBookings] = useState<Array<{ id: string; title: string; status: string; hirerName: string; helperName: string; amount: number; currency: string }>>([]);
   const [booking, setBooking] = useState<any>(null);
@@ -416,6 +423,179 @@ export function AdminControlCenter() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not accept the staff invite"));
   }, [user?.id, refresh]);
+
+  async function openMember(memberId: string) {
+    const data = await api<any>(`/api/admin/members/${memberId}`);
+    setDossier(data);
+    setEditProfile({ name: data.user.name, city: data.user.city, bio: data.user.bio || "" });
+    return data;
+  }
+
+  async function runMemberAction(member: Member, action: MemberActionId) {
+    if (isProtectedTesterEmail(member.email) && ["suspend", "ban", "delete", "reset-sessions"].includes(action)) {
+      throw new Error("Play tester accounts cannot be changed");
+    }
+    const reason = memberReason.trim().length >= 3 ? memberReason.trim() : "";
+    if (action === "profile" || action === "reports" || action === "bookings" || action === "listings" || action === "payments" || action === "payouts") {
+      const data = await openMember(member.id);
+      if (action === "profile") {
+        setMemberPanel(null);
+        return;
+      }
+      const lines =
+        action === "reports"
+          ? [...(data.reportsAgainst || []), ...(data.reportsFiled || [])].map((item: any) => `${item.reason || item.id} · ${item.status}`)
+          : action === "bookings"
+            ? (data.bookings || []).map((item: any) => `${item.title} · ${item.status}`)
+            : action === "listings"
+              ? (data.listings || []).map((item: any) => `${item.title} · ${item.status}`)
+              : action === "payments"
+                ? [...(data.payments || []), ...(data.membershipPayments || [])].map((item: any) => `${item.jobTitle || "Membership"} · ${item.status}`)
+                : (data.payments || []).filter((item: any) => /payout|released|held/i.test(item.status)).map((item: any) => `${item.jobTitle} · ${item.status}`);
+      setMemberPanel({ title: `${member.name} · ${action}`, lines: lines.length ? lines : ["No records yet."] });
+      return;
+    }
+    if (action === "timeline") {
+      const data = await api<{ events: Array<{ action: string; details: string; actor: string; createdAt: string }> }>(`/api/admin/timeline/user/${member.id}`);
+      setMemberPanel({
+        title: `${member.name} timeline`,
+        lines: data.events.length ? data.events.map((event) => `${event.action} · ${event.actor} · ${event.details}`) : ["No timeline events yet."],
+      });
+      return;
+    }
+    if (action === "preview") {
+      const preview = await api<{ preview: { name: string; jobs: Array<{ title: string }>; services: Array<{ title: string }>; listings: Array<{ title: string }> } }>(`/api/admin/members/${member.id}/preview`);
+      setMemberPanel({
+        title: `Preview as ${preview.preview.name}`,
+        lines: [
+          `${preview.preview.jobs.length} jobs`,
+          `${preview.preview.services.length} services`,
+          `${preview.preview.listings.length} listings`,
+          ...preview.preview.jobs.map((item) => `Job: ${item.title}`),
+          ...preview.preview.services.map((item) => `Service: ${item.title}`),
+          ...preview.preview.listings.map((item) => `Listing: ${item.title}`),
+        ],
+      });
+      return;
+    }
+    if (action === "notify") {
+      if (!notifySubject.trim() || !notifyMessage.trim()) throw new Error("Enter a subject and message in the member panel first");
+      await api("/api/admin/notify", { method: "POST", body: JSON.stringify({ audience: "one", userId: member.id, subject: notifySubject, message: notifyMessage, dryRun: false }) });
+      setNotice(`Message sent to ${member.name}.`);
+      return;
+    }
+    if (action === "warn") {
+      if (reason.length < 3) throw new Error("Enter a reason");
+      await api(`/api/admin/members/${member.id}/warn`, { method: "POST", body: JSON.stringify({ reason }) });
+      setNotice(`${member.name} warned.`);
+      await openMember(member.id);
+      return;
+    }
+    if (action === "suspend") {
+      if (reason.length < 3) throw new Error("Enter a reason");
+      if (!window.confirm(`Suspend ${member.name}?`)) return;
+      await api(`/api/admin/members/${member.id}/suspend`, { method: "POST", body: JSON.stringify({ reason, durationHours: Number(durationHours) || undefined }) });
+      await loadSection("members");
+      await openMember(member.id);
+      return;
+    }
+    if (action === "unsuspend") {
+      await api(`/api/admin/members/${member.id}/unsuspend`, { method: "POST", body: JSON.stringify({ reason: reason || "Unsuspended by owner" }) });
+      await loadSection("members");
+      await openMember(member.id);
+      return;
+    }
+    if (action === "ban") {
+      if (reason.length < 3) throw new Error("Enter a reason");
+      if (!window.confirm(`Ban ${member.name}?`)) return;
+      await api(`/api/admin/members/${member.id}/ban`, { method: "POST", body: JSON.stringify({ reason }) });
+      await loadSection("members");
+      await openMember(member.id);
+      return;
+    }
+    if (action === "unban") {
+      await api(`/api/admin/members/${member.id}/unban`, { method: "POST", body: JSON.stringify({ reason: reason || "Unbanned by owner" }) });
+      await loadSection("members");
+      await openMember(member.id);
+      return;
+    }
+    if (action === "reset-sessions") {
+      await api(`/api/admin/members/${member.id}/force-logout`, { method: "POST", body: JSON.stringify({ reason: reason || "Sessions reset by owner" }) });
+      setNotice(`${member.name} signed out of all sessions.`);
+      return;
+    }
+    if (action === "grant" || action === "extend") {
+      if (action === "extend") {
+        await api(`/api/admin/members/${member.id}/membership/extend`, { method: "POST", body: JSON.stringify({ days: 30 }) });
+      } else {
+        await api(`/api/admin/members/${member.id}/membership/grant`, { method: "POST" });
+      }
+      await openMember(member.id);
+      setNotice(`Membership updated for ${member.name}.`);
+      return;
+    }
+    if (action === "revoke") {
+      await api(`/api/admin/members/${member.id}/membership/cancel`, { method: "POST" });
+      await openMember(member.id);
+      return;
+    }
+    if (action === "verified") {
+      const data = await openMember(member.id);
+      await api(`/api/admin/users/${member.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !data.user.verifiedBadge }) });
+      await openMember(member.id);
+      return;
+    }
+    if (action === "background") {
+      const data = await openMember(member.id);
+      await api(`/api/admin/users/${member.id}/background-checked`, { method: "POST", body: JSON.stringify({ backgroundChecked: !data.user.backgroundCheckedBadge }) });
+      await openMember(member.id);
+      return;
+    }
+    if (action === "role") {
+      const data = await openMember(member.id);
+      await api(`/api/admin/users/${member.id}/admin-role`, { method: "POST", body: JSON.stringify({ isAdmin: !data.user.isAdmin }) });
+      await openMember(member.id);
+      return;
+    }
+    if (action === "tag") {
+      if (!memberTag.trim()) throw new Error("Enter a tag in the member panel first");
+      await api(`/api/admin/members/${member.id}/tags`, { method: "POST", body: JSON.stringify({ tag: memberTag.trim() }) });
+      setNotice(`Tagged ${member.name}.`);
+      return;
+    }
+    if (action === "note") {
+      if (memberNote.trim().length < 3) throw new Error("Enter a note in the member panel first");
+      await api(`/api/admin/members/${member.id}/notes`, { method: "POST", body: JSON.stringify({ body: memberNote.trim() }) });
+      setMemberNote("");
+      await openMember(member.id);
+      return;
+    }
+    if (action === "verify-approve" || action === "verify-reject") {
+      const queue = await api<AdminVerificationQueueData>("/api/admin/verifications");
+      const pending = queue.submissions.find((item) => item.userId === member.id && item.status === "pending");
+      if (!pending) throw new Error("No pending verification for this member");
+      if (action === "verify-approve") {
+        await api(`/api/admin/verifications/${pending.id}/approve`, { method: "POST" });
+      } else {
+        const rejection = reason.length >= 3 ? reason : "Rejected by owner";
+        await api(`/api/admin/verifications/${pending.id}/reject`, { method: "POST", body: JSON.stringify({ reason: rejection }) });
+      }
+      setNotice(`Verification ${action === "verify-approve" ? "approved" : "rejected"} for ${member.name}.`);
+      return;
+    }
+    if (action === "delete") {
+      if (reason.length < 3) throw new Error("Enter a deletion reason");
+      setPendingDelete({
+        title: "Permanently delete this account?",
+        warning: `This deletes ${member.name}. Type DELETE and keep a reason on file.`,
+        run: async () => {
+          await api(`/api/admin/members/${member.id}`, { method: "DELETE", body: JSON.stringify({ reason, confirm: "DELETE" }) });
+          setDossier(null);
+          await loadSection("members");
+        },
+      });
+    }
+  }
 
   if (!user?.isAdmin) {
     return (
@@ -715,16 +895,45 @@ export function AdminControlCenter() {
                   <option value="true">Suspended</option>
                 </select>
               </form>
-              <div className="row">
+              <div className="admin-bulk-bar">
+                <label className="field">Reason<input value={memberReason} onChange={(event) => setMemberReason(event.target.value)} /></label>
+                <label className="field">Suspend hours<input value={durationHours} onChange={(event) => setDurationHours(event.target.value)} /></label>
+                <label className="field">Bulk action
+                  <select value={bulkAction} onChange={(event) => setBulkAction(event.target.value)}>
+                    <option value="warn">Warn</option>
+                    <option value="suspend">Suspend</option>
+                    <option value="unsuspend">Unsuspend</option>
+                    <option value="ban">Ban / block</option>
+                    <option value="force_logout">Reset sessions</option>
+                    <option value="grant_membership">Grant / extend membership</option>
+                    <option value="revoke_membership">Revoke membership</option>
+                  </select>
+                </label>
                 <button className="btn secondary" disabled={!selectedIds.length} onClick={() => void run(async () => {
                   if (memberReason.trim().length < 3) throw new Error("Enter a reason");
-                  await api("/api/admin/members/bulk", { method: "POST", body: JSON.stringify({ userIds: selectedIds, action: "suspend", reason: memberReason, durationHours: Number(durationHours) }) });
+                  const selected = members.filter((member) => selectedIds.includes(member.id));
+                  if (selected.some((member) => isProtectedTesterEmail(member.email))) throw new Error("Play tester accounts cannot be changed");
+                  if ((bulkAction === "ban" || bulkAction === "suspend") && !window.confirm(`Apply ${bulkAction.replace("_", " ")} to ${selectedIds.length} members?`)) return;
+                  await api("/api/admin/members/bulk", { method: "POST", body: JSON.stringify({ userIds: selectedIds, action: bulkAction, reason: memberReason, durationHours: Number(durationHours) }) });
                   setSelectedIds([]);
+                  setNotice(`Bulk ${bulkAction.replace("_", " ")} completed.`);
                   await loadSection("members");
-                })}>Bulk suspend</button>
+                })}>Apply bulk action</button>
+                {selectedIds.length === 1 ? (
+                  <AdminMemberActions
+                    memberName={members.find((member) => member.id === selectedIds[0])?.name || "member"}
+                    memberEmail={members.find((member) => member.id === selectedIds[0])?.email || ""}
+                    suspended={members.find((member) => member.id === selectedIds[0])?.suspended}
+                    banned={members.find((member) => member.id === selectedIds[0])?.banned}
+                    onAction={(action) => {
+                      const member = members.find((item) => item.id === selectedIds[0]);
+                      if (member) void run(() => runMemberAction(member, action));
+                    }}
+                  />
+                ) : null}
               </div>
               {members.map((member) => (
-                <div key={member.id} className="spread admin-row">
+                <div key={member.id} className="spread admin-row admin-member-row">
                   <label className="row">
                     <input type="checkbox" checked={selectedIds.includes(member.id)} onChange={(event) => setSelectedIds(event.target.checked ? [...selectedIds, member.id] : selectedIds.filter((id) => id !== member.id))} />
                     <button className="linkish" onClick={() => void run(async () => {
@@ -734,6 +943,13 @@ export function AdminControlCenter() {
                     })}>{member.name}</button>
                   </label>
                   <span className="muted">{member.email} · {member.suspended ? "Suspended" : member.banned ? "Banned" : member.membershipStatus}</span>
+                  <AdminMemberActions
+                    memberName={member.name}
+                    memberEmail={member.email}
+                    suspended={member.suspended}
+                    banned={member.banned}
+                    onAction={(action) => void run(() => runMemberAction(member, action))}
+                  />
                 </div>
               ))}
             </div>
@@ -786,6 +1002,16 @@ export function AdminControlCenter() {
                 {dossier.payments.map((payment: any) => <p key={payment.id}>{payment.jobTitle} · {payment.status}</p>)}
                 {dossier.warnings.map((warning: any) => <p key={warning.id}>Warning: {warning.reason}</p>)}
                 {dossier.notes.map((note: any) => <p key={note.id}>{note.authorName}: {note.body}</p>)}
+                <label className="field">Note<input value={memberNote} onChange={(event) => setMemberNote(event.target.value)} /></label>
+                <label className="field">Tag<input value={memberTag} onChange={(event) => setMemberTag(event.target.value)} /></label>
+                <label className="field">Notify subject<input value={notifySubject} onChange={(event) => setNotifySubject(event.target.value)} /></label>
+                <label className="field">Notify message<textarea value={notifyMessage} onChange={(event) => setNotifyMessage(event.target.value)} /></label>
+              </div>
+            ) : null}
+            {memberPanel ? (
+              <div className="card">
+                <h3>{memberPanel.title}</h3>
+                {memberPanel.lines.map((line) => <p key={line}>{line}</p>)}
               </div>
             ) : null}
           </div>

@@ -31,6 +31,9 @@ async function loadTargetUser(userId: string) {
 function assertMutableMember(admin: User, user: User) {
   if (user.id === admin.id) throw new HttpError(400, PROTECTED_SELF_ACTIONS);
   if (user.isAdmin) throw new HttpError(403, "Owner and admin accounts cannot be restricted from the Control Center");
+  if (/^tester(0[1-9]|1[0-5])@playbunny\.app$/i.test(user.email)) {
+    throw new HttpError(403, "Play tester accounts cannot be changed from the Control Center");
+  }
 }
 
 export async function serializeControlUser(userId: string) {
@@ -320,6 +323,7 @@ export async function unbanUser(opts: { admin: User; userId: string; reason?: st
 
 export async function forceLogoutUser(opts: { admin: User; userId: string; reason: string }) {
   const user = await loadTargetUser(opts.userId);
+  assertMutableMember(opts.admin, user);
   const reason = requireReason(opts.reason, "Enter a reason for signing this member out");
   await prisma.user.update({ where: { id: user.id }, data: { tokenVersion: { increment: 1 } } });
   await prisma.authToken.updateMany({
@@ -1325,17 +1329,35 @@ export async function listAuditLogs(query: { q?: string; action?: string; target
 export async function bulkMemberAction(opts: {
   admin: User;
   userIds: string[];
-  action: "suspend" | "unsuspend" | "ban" | "warn";
+  action: "suspend" | "unsuspend" | "ban" | "warn" | "force_logout" | "grant_membership" | "revoke_membership";
   reason: string;
   durationHours?: number | null;
 }) {
   const reason = requireReason(opts.reason);
   const results = [];
   for (const userId of opts.userIds.slice(0, 50)) {
+    const target = await prisma.user.findUnique({ where: { id: userId } });
+    if (target && /^tester(0[1-9]|1[0-5])@playbunny\.app$/i.test(target.email)) continue;
     if (opts.action === "suspend") results.push(await suspendUser({ admin: opts.admin, userId, reason, durationHours: opts.durationHours }));
     if (opts.action === "unsuspend") results.push(await unsuspendUser({ admin: opts.admin, userId, reason }));
     if (opts.action === "ban") results.push(await banUser({ admin: opts.admin, userId, reason }));
     if (opts.action === "warn") results.push(await warnUser({ admin: opts.admin, userId, reason }));
+    if (opts.action === "force_logout") results.push(await forceLogoutUser({ admin: opts.admin, userId, reason }));
+    if (opts.action === "grant_membership") results.push(await grantMembership(opts.admin, userId));
+    if (opts.action === "revoke_membership") {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { membershipStatus: "canceled", membershipExpiresAt: new Date() },
+      });
+      await writeAuditLog({
+        actorId: opts.admin.id,
+        action: "revoke_membership",
+        targetType: "user",
+        targetId: userId,
+        details: reason,
+      });
+      results.push(await serializeControlUser(userId));
+    }
   }
   return { updated: results.length };
 }

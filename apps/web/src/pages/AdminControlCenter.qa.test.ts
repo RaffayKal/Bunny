@@ -9,6 +9,7 @@ const nav = readFileSync(path.join(dir, "../components/AdminSectionNav.tsx"), "u
 const html = readFileSync(path.join(dir, "../../index.html"), "utf8");
 const css = readFileSync(path.join(dir, "../styles.css"), "utf8");
 const page = readFileSync(path.join(dir, "AdminPage.tsx"), "utf8");
+const memberActions = readFileSync(path.join(dir, "../components/AdminMemberActions.tsx"), "utf8");
 
 describe("Control Center QA polish", () => {
   it("keeps the desktop sidebar independently scrollable", () => {
@@ -67,5 +68,17 @@ describe("Control Center QA polish", () => {
     expect(center).toContain('{ id: "settings" as const, label: "Controls" }');
     expect(css).toContain(".admin-shell .owner-os-dock");
     expect(page).toContain('aria-label="Owner shortcuts"');
+  });
+
+  it("adds per-member and bulk member actions", () => {
+    expect(center).toContain("AdminMemberActions");
+    expect(center).toContain("Apply bulk action");
+    expect(memberActions).toContain("View profile");
+    expect(memberActions).toContain("Preview as user");
+    expect(memberActions).toContain("Delete account");
+    expect(memberActions).toContain("createPortal");
+    expect(page).toContain("AdminMemberActions");
+    expect(css).toContain("position: fixed");
+    expect(css).toContain("z-index: 120");
   });
 });
