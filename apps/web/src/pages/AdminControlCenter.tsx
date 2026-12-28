@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth";
 import { AdminPage } from "./AdminPage";
 import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 import { AdminOperatorPanels } from "./AdminOperatorPanels";
+import { AdminPlatformPanels } from "./AdminPlatformPanels";
 
 type Section =
   | "overview"
@@ -76,6 +77,19 @@ const NAV: Array<{ id: Section; label: string }> = [
   { id: "health", label: "Health" },
   { id: "privacy", label: "Privacy" },
   { id: "alerts", label: "Alerts" },
+  { id: "handoffs", label: "Handoffs" },
+  { id: "payouts", label: "Payouts" },
+  { id: "chargebacks", label: "Chargebacks" },
+  { id: "finance", label: "Finance" },
+  { id: "safety", label: "Safety" },
+  { id: "media", label: "Media" },
+  { id: "growth", label: "Growth" },
+  { id: "geo", label: "Geo" },
+  { id: "mobile", label: "Mobile" },
+  { id: "dataops", label: "Data ops" },
+  { id: "sla", label: "SLAs" },
+  { id: "feedback", label: "Feedback" },
+  { id: "integrations", label: "Integrations" },
   { id: "tools", label: "More tools" },
 ];
 
@@ -523,6 +537,7 @@ export function AdminControlCenter() {
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/users/${dossier.user.id}/verified`, { method: "POST", body: JSON.stringify({ verified: !dossier.user.verifiedBadge }) }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Toggle verified badge</button>
                   <button className="btn" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/membership/grant`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Comp membership</button>
                   <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/members/${dossier.user.id}/membership/cancel`, { method: "POST" }); setDossier(await api(`/api/admin/members/${dossier.user.id}`)); })}>Cancel membership</button>
+                  <button className="btn secondary" onClick={() => void run(async () => { const preview = await api<{ preview: { name: string; jobs: Array<{ title: string }>; services: Array<{ title: string }>; listings: Array<{ title: string }> } }>(`/api/admin/members/${dossier.user.id}/preview`); setNotice(`Preview as ${preview.preview.name}: ${preview.preview.jobs.length} jobs, ${preview.preview.services.length} services, ${preview.preview.listings.length} listings`); })}>Preview as user</button>
                   {!dossier.user.isAdmin ? (
                     <button className="btn danger" onClick={() => setPendingDelete({
                       title: "Permanently delete this account?",
@@ -710,6 +725,9 @@ export function AdminControlCenter() {
 
         {["staff", "support", "appeals", "broadcast", "reviews", "fraud", "automod", "catalog", "cms", "promos", "analytics", "health", "privacy", "alerts", "verification"].includes(section) ? (
           <AdminOperatorPanels section={section} onError={setError} onNotice={setNotice} />
+        ) : null}
+        {["handoffs", "payouts", "chargebacks", "finance", "safety", "media", "growth", "geo", "mobile", "dataops", "sla", "feedback", "integrations"].includes(section) ? (
+          <AdminPlatformPanels section={section} onError={setError} onNotice={setNotice} />
         ) : null}
         {paletteOpen ? (
           <div className="card">

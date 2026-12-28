@@ -52,54 +52,54 @@ Items 1–30 are additions on top of the original brief. Nothing in either list 
 
 | Item | Capability | PR | Status |
 | --- | --- | --- | --- |
-| Core | Overview dashboard with 7d / 30d / 90d / all | PR 1 Core moderation | Implemented |
-| Core | Unified reports / moderation queue with filters, assignment, notes, and actions | PR 1 Core moderation | Implemented |
-| Core | Message moderation for reported threads, with audit on open | PR 1 Core moderation | Implemented |
-| Core | Dating moderation while Dating stays paused | PR 1 Core moderation | Implemented |
-| Core | Feature flags and settings, locked $0.99 membership, Dating confirm | PR 1 Core moderation | Implemented |
-| Core | Full audit log | PR 1 Core moderation | Implemented |
-| Core | Global search and command palette | PR 1 Core moderation | Implemented |
-| Core | Members dossier plus server-side suspend / ban / delete enforcement | PR 2 Members | Implemented |
-| Core | Bulk member actions | PR 2 Members | Implemented |
-| Core | Bookings, jobs, and services list / hide / complete / cancel / remove | PR 3 Bookings and services | Implemented |
-| Core | Marketplace listings and orders, cancel and refund | PR 3 Bookings and services | Implemented |
-| Core | Payments list and refunds | PR 4 Payments | Implemented |
-| Core | Zero-refresh Control Center UI, mobile layout, dark mode | PR 1 Core moderation | Implemented |
+| Core | Overview dashboard with 7d / 30d / 90d / all | [#37](https://github.com/RaffayKal/Bunny/pull/37) Core moderation | Implemented |
+| Core | Unified reports / moderation queue with filters, assignment, notes, and actions | [#37](https://github.com/RaffayKal/Bunny/pull/37) Core moderation | Implemented |
+| Core | Message moderation for reported threads, with audit on open | [#37](https://github.com/RaffayKal/Bunny/pull/37) Core moderation | Implemented |
+| Core | Dating moderation while Dating stays paused | [#37](https://github.com/RaffayKal/Bunny/pull/37) Core moderation | Implemented |
+| Core | Feature flags and settings, locked $0.99 membership, Dating confirm | [#37](https://github.com/RaffayKal/Bunny/pull/37) Core moderation | Implemented |
+| Core | Full audit log | [#37](https://github.com/RaffayKal/Bunny/pull/37) Core moderation | Implemented |
+| Core | Global search and command palette | [#37](https://github.com/RaffayKal/Bunny/pull/37) Core moderation | Implemented |
+| Core | Members dossier plus server-side suspend / ban / delete enforcement | [#38](https://github.com/RaffayKal/Bunny/pull/38) Members | Implemented |
+| Core | Bulk member actions | [#38](https://github.com/RaffayKal/Bunny/pull/38) Members | Implemented |
+| Core | Bookings, jobs, and services list / hide / complete / cancel / remove | [#40](https://github.com/RaffayKal/Bunny/pull/40) Bookings and services | Implemented |
+| Core | Marketplace listings and orders, cancel and refund | [#40](https://github.com/RaffayKal/Bunny/pull/40) Bookings and services | Implemented |
+| Core | Payments list and refunds | [#41](https://github.com/RaffayKal/Bunny/pull/41) Payments | Implemented |
+| Core | Zero-refresh Control Center UI, mobile layout, dark mode | [#37](https://github.com/RaffayKal/Bunny/pull/37)–#43 | Implemented |
 
 ### Additions 1–30
 
 | # | Capability | PR | Status |
 | --- | --- | --- | --- |
-| 1 | Staff invitations, RBAC, admin TOTP 2FA, session tracking and revocation | PR 5 Operator platform | Implemented |
-| 2 | Support inbox, replies, canned responses, status and assignment | PR 5 Operator platform | Implemented |
-| 3 | Appeals queue for suspended or banned members | PR 5 Operator platform | Implemented |
-| 4 | In-app and email notices to one user, a segment, or everyone | PR 5 Operator platform | Implemented |
-| 5 | Verification and identity review queue | PR 5 Operator platform | Implemented |
-| 6 | Fraud and risk: multi-account signals, blocklists, watchlist, tags | PR 5 Operator platform | Implemented |
-| 7 | Auto-moderation rules for banned words, links, and phones | PR 5 Operator platform | Implemented |
-| 8 | Reviews and ratings moderation | PR 5 Operator platform | Implemented |
-| 9 | Catalog and taxonomy management | PR 5 Operator platform | Implemented |
-| 10 | CMS for homepage, FAQ, legal pages, and email templates | PR 5 Operator platform | Implemented |
-| 11 | Promotions and membership ops | PR 5 Operator platform | Implemented |
-| 12 | Analytics and CSV export | PR 5 Operator platform | Implemented |
-| 13 | System health, webhook replay, maintenance mode, min app version | PR 5 Operator platform | Implemented |
-| 14 | Privacy export / deletion queue, user data export, legal hold | PR 5 Operator platform | Implemented |
-| 15 | Owner alerts | PR 5 Operator platform | Implemented |
-| 16 | Saved views, bulk actions, undo | PR 5 Operator platform | Implemented |
-| 17 | Handoffs and escrow: PIN status, reset, confirm, void, hold, release | PR 6 Platform ops | Scheduled |
-| 18 | Payouts and Connect status, holds, failed payouts, ledger | PR 6 Platform ops | Scheduled |
-| 19 | Disputes and chargebacks, evidence, deadlines, outcomes | PR 6 Platform ops | Scheduled |
-| 20 | Taxes and finance reports by period | PR 6 Platform ops | Scheduled |
-| 21 | Safety incidents, legal requests, evidence preservation, SLA timers | PR 6 Platform ops | Scheduled |
-| 22 | Media library, flagged queue, bulk remove | PR 6 Platform ops | Scheduled |
-| 23 | Growth: referrals, attribution, featuring, waitlist | PR 6 Platform ops | Scheduled |
-| 24 | Geography, currency / locale, translation strings | PR 6 Platform ops | Scheduled |
-| 25 | Mobile push history, version adoption, min version, banners | PR 6 Platform ops | Scheduled |
-| 26 | D1 backup / restore points, scheduled actions, background jobs | PR 6 Platform ops | Scheduled |
-| 27 | Response-time SLAs, moderator stats, escalation rules | PR 6 Platform ops | Scheduled |
-| 28 | Feedback inbox, NPS / surveys, changelog publishing | PR 6 Platform ops | Scheduled |
-| 29 | Integration health with status only, never secret values | PR 6 Platform ops | Scheduled |
-| 30 | Preview as user, entity timelines, cross-links, dark mode, mobile console | PR 6 Platform ops | Scheduled |
+| 1 | Staff invitations, RBAC, admin TOTP 2FA, session tracking and revocation | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 2 | Support inbox, replies, canned responses, status and assignment | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 3 | Appeals queue for suspended or banned members | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 4 | In-app and email notices to one user, a segment, or everyone | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 5 | Verification and identity review queue | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 6 | Fraud and risk: multi-account signals, blocklists, watchlist, tags | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 7 | Auto-moderation rules for banned words, links, and phones | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 8 | Reviews and ratings moderation | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 9 | Catalog and taxonomy management | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 10 | CMS for homepage, FAQ, legal pages, and email templates | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 11 | Promotions and membership ops | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 12 | Analytics and CSV export | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 13 | System health, webhook replay, maintenance mode, min app version | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 14 | Privacy export / deletion queue, user data export, legal hold | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 15 | Owner alerts | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 16 | Saved views, bulk actions, undo | [#42](https://github.com/RaffayKal/Bunny/pull/42) Operator platform | Implemented |
+| 17 | Handoffs and escrow: PIN status, reset, confirm, void, hold, release | PR 6 Platform ops | Implemented |
+| 18 | Payouts and Connect status, holds, failed payouts, ledger | PR 6 Platform ops | Implemented |
+| 19 | Disputes and chargebacks, evidence, deadlines, outcomes | PR 6 Platform ops | Implemented |
+| 20 | Taxes and finance reports by period | PR 6 Platform ops | Implemented |
+| 21 | Safety incidents, legal requests, evidence preservation, SLA timers | PR 6 Platform ops | Implemented |
+| 22 | Media library, flagged queue, bulk remove | PR 6 Platform ops | Implemented |
+| 23 | Growth: referrals, attribution, featuring, waitlist | PR 6 Platform ops | Implemented |
+| 24 | Geography, currency / locale, translation strings | PR 6 Platform ops | Implemented |
+| 25 | Mobile push history, version adoption, min version, banners | PR 6 Platform ops | Implemented |
+| 26 | D1 backup / restore points, scheduled actions, background jobs | PR 6 Platform ops | Implemented |
+| 27 | Response-time SLAs, moderator stats, escalation rules | PR 6 Platform ops | Implemented |
+| 28 | Feedback inbox, NPS / surveys, changelog publishing | PR 6 Platform ops | Implemented |
+| 29 | Integration health with status only, never secret values | PR 6 Platform ops | Implemented |
+| 30 | Preview as user, entity timelines, cross-links, dark mode, mobile console | PR 6 Platform ops | Implemented |
 
 QA steps for every admin action live in `docs/qa-admin-control-center.md`.
 

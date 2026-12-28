@@ -69,6 +69,17 @@ describe("Platform operator tools", () => {
     });
     expect(appealLogin.status).toBe(403);
 
+    const finance = await request(app).get("/api/admin/finance?days=30").set("Authorization", `Bearer ${owner.token}`);
+    expect(finance.status).toBe(200);
+    expect(finance.body.fees).toBe(0);
+
+    const integrations = await request(app).get("/api/admin/integrations").set("Authorization", `Bearer ${owner.token}`);
+    expect(integrations.status).toBe(200);
+    expect(JSON.stringify(integrations.body)).not.toMatch(/sk_|whsec_|re_/);
+
+    const handoffs = await request(app).get("/api/admin/handoffs").set("Authorization", `Bearer ${owner.token}`);
+    expect(handoffs.status).toBe(200);
+
     const health = await request(app).get("/api/admin/health").set("Authorization", `Bearer ${owner.token}`);
     expect(health.status).toBe(200);
     expect(Array.isArray(health.body.d1)).toBe(true);
