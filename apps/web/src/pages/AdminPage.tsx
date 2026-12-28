@@ -109,6 +109,7 @@ type AdminUser = {
   backgroundCheckedBadge: boolean;
   topBunny: boolean;
   suspended: boolean;
+  banned?: boolean;
   payoutAccountStatus: string;
 };
 
@@ -826,6 +827,7 @@ export function AdminPage({
                       memberName={item.name}
                       memberEmail={item.email}
                       suspended={item.suspended}
+                      banned={Boolean(item.banned)}
                       onAction={(action) => void runAdminAction(() => runUserMenuAction(item, action))}
                     />
                   </td>
