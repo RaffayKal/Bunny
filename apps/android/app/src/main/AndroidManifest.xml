@@ -70,5 +70,15 @@
                 android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
                 android:value="https://playbunny.app/settings" />
         </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="www.playbunny.app.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bunny_twa_filepaths" />
+        </provider>
     </application>
 </manifest>
