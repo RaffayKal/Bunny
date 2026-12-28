@@ -90,6 +90,27 @@ async function startProvider(provider: string, query: Record<string, string> = {
   return res;
 }
 
+function oauthFrontendUrlFromHtml(html: string) {
+  const match = html.match(/window\.location\.replace\(("(?:\\.|[^"\\])*")\)/);
+  expect(match).toBeTruthy();
+  return new URL(JSON.parse(match![1]) as string);
+}
+
+function expectOAuthHtmlHandoff(res: { status: number; headers: Record<string, string>; text: string }) {
+  expect(res.status).toBe(200);
+  expect(res.headers["content-type"]).toMatch(/text\/html;\s*charset=utf-8/i);
+  expect(res.headers["cache-control"]).toBe("no-store");
+  expect(res.headers["referrer-policy"]).toBe("no-referrer");
+  expect(res.headers["content-security-policy"]).toBe(
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+  );
+  expect(res.text).toContain("Finishing sign-in…");
+  expect(res.text).toContain("Continue to Bunny");
+  expect(res.text).toContain("window.location.replace(");
+  expect(res.headers.location).toBeUndefined();
+  return oauthFrontendUrlFromHtml(res.text);
+}
+
 async function finishOAuth(provider: string, mock: MockProfile, query: Record<string, string> = {}) {
   installProviderMock(provider, mock);
   const started = await startProvider(provider, query);
@@ -97,8 +118,7 @@ async function finishOAuth(provider: string, mock: MockProfile, query: Record<st
   const callback = await request(app)
     .get(`/api/auth/oauth/${provider}/callback`)
     .query({ code: "auth-code", state: started.body.state });
-  expect(callback.status).toBe(302);
-  const location = new URL(callback.headers.location);
+  const location = expectOAuthHtmlHandoff(callback);
   expect(location.pathname).toBe("/oauth/callback");
   const code = location.searchParams.get("code");
   expect(code).toBeTruthy();
@@ -254,12 +274,12 @@ describe("Social OAuth sign-in", () => {
     const tampered = await request(app)
       .get("/api/auth/oauth/google/callback")
       .query({ code: "auth-code", state: `${started.body.state}ff` });
-    expect(tampered.status).toBe(302);
-    expect(tampered.headers.location).toContain("error=");
+    const tamperedLocation = expectOAuthHtmlHandoff(tampered);
+    expect(tamperedLocation.searchParams.get("error")).toBeTruthy();
 
     const missing = await request(app).get("/api/auth/oauth/google/callback").query({ code: "auth-code" });
-    expect(missing.status).toBe(302);
-    expect(missing.headers.location).toContain("error=");
+    const missingLocation = expectOAuthHtmlHandoff(missing);
+    expect(missingLocation.searchParams.get("error")).toBeTruthy();
   });
 
   it("returns a friendly error when a provider is not configured", async () => {
@@ -282,8 +302,8 @@ describe("Social OAuth sign-in", () => {
       const redirectStart = await request(app)
         .get("/api/auth/oauth/google/start")
         .query({ origin: "http://localhost:5173" });
-      expect(redirectStart.status).toBe(302);
-      expect(redirectStart.headers.location).toContain("error=");
+      const startErrorLocation = expectOAuthHtmlHandoff(redirectStart);
+      expect(startErrorLocation.searchParams.get("error")).toBeTruthy();
       expect(redirectStart.status).not.toBe(500);
     } finally {
       process.env.GOOGLE_CLIENT_ID = previousId;
@@ -305,9 +325,33 @@ describe("Social OAuth sign-in", () => {
     const callback = await request(app)
       .get("/api/auth/oauth/google/callback")
       .query({ code: "auth-code", state: started.body.state });
-    const location = new URL(callback.headers.location);
+    const location = expectOAuthHtmlHandoff(callback);
     expect(location.origin).toBe("http://localhost:5173");
     expect(location.searchParams.get("redirect")).toBe("/");
+  });
+
+  it("returns a 200 HTML handoff that keeps the OAuth callback inside the current tab", async () => {
+    installProviderMock("google", {
+      profile: {
+        sub: `google-handoff-${RUN}`,
+        email: `google-handoff-${RUN}@example.com`,
+        email_verified: true,
+        name: "Handoff User",
+      },
+    });
+    const started = await startProvider("google");
+    expect(started.status).toBe(200);
+    const callback = await request(app)
+      .get("/api/auth/oauth/google/callback")
+      .query({ code: "auth-code", state: started.body.state });
+    const location = expectOAuthHtmlHandoff(callback);
+    expect(location.pathname).toBe("/oauth/callback");
+    expect(location.searchParams.get("code")).toBeTruthy();
+    expect(callback.text).toContain(`href="${location.toString().replace(/&/g, "&amp;")}"`);
+    expect(callback.text).toContain(
+      `window.location.replace(${JSON.stringify(location.toString()).replace(/&/g, "\\u0026")})`,
+    );
+    expect(callback.text).toContain("setTimeout(function(){window.location.replace(");
   });
 
   it("cleans up linked social accounts when Command Center deletes a user", async () => {
