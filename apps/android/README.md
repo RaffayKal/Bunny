@@ -3,9 +3,10 @@
 This app opens the live Bunny site at `https://playbunny.app` in a Trusted Web Activity. The Android UI is the same web UI used on iPhone and desktop, so new web deploys show up without a separate native redesign.
 
 - Package: `www.playbunny.app`
-- versionCode: `3`
-- versionName: `1.0.2`
+- versionCode: `4`
+- versionName: `1.0.3`
 - minSdkVersion: `24`
+- compileSdk / targetSdk: `36`
 - Upload key alias: `bunny-upload`
 
 TWA is the right wrapper here. It uses Chrome, keeps cookies and Stripe Checkout returns on `playbunny.app`, handles the system back button, and verifies the site with Digital Asset Links. A Capacitor WebView would also show the site, but it would be a second browser engine with extra cookie, checkout-return, and back-stack work.
@@ -33,7 +34,7 @@ Do not commit the keystore, passwords, APK, or AAB. Do not upload from this repo
 
 ```bash
 cd apps/android
-# JDK 17+ and Android SDK 35 required. Create local.properties with sdk.dir=...
+# JDK 17+ and Android SDK 36 required. Create local.properties with sdk.dir=...
 export BUNNY_UPLOAD_STORE_FILE="/absolute/path/to/upload.keystore"
 export BUNNY_UPLOAD_STORE_PASSWORD="..."
 export BUNNY_UPLOAD_KEY_ALIAS="bunny-upload"
