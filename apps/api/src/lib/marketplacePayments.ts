@@ -4,6 +4,7 @@ import { prisma } from "../db.js";
 import { HttpError } from "./http.js";
 import { receiptNumber } from "./ids.js";
 import { getStripe } from "./stripe.js";
+import { stripeChargeMethodOptions } from "./methods.js";
 import { stripeEnabled } from "../env.js";
 
 const ESCROW_STATUSES = new Set(["held", "held_in_escrow", "authorized", "pending"]);
@@ -62,7 +63,7 @@ export async function authorizeMarketplacePayment(opts: {
         currency,
         customer: opts.buyer.stripeCustomerId,
         payment_method: method.stripePaymentMethodId,
-        automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+        ...stripeChargeMethodOptions(method.type),
         capture_method: bankLike ? "automatic" : "manual",
         confirm: true,
         off_session: true,

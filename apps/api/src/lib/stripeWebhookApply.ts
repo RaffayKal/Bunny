@@ -63,6 +63,14 @@ export async function applyStripeWebhookEvent(event: { type?: string; data?: { o
         typeof setupIntent.payment_method === "string" ? setupIntent.payment_method : setupIntent.payment_method?.id;
       if (paymentMethodId) {
         const pm = await stripe.paymentMethods.retrieve(paymentMethodId);
+        const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+        if (customerId && pm.customer !== customerId) {
+          try {
+            await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId });
+          } catch {
+            // Checkout setup usually attaches the method already; saving still proceeds.
+          }
+        }
         await saveStripePaymentMethod(userId, pm, { makeDefault: true });
       }
     }

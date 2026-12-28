@@ -29,24 +29,66 @@ export function serializePaymentMethod(method: {
 export type StripePaymentMethodLike = {
   id: string;
   type: string;
-  card?: { brand?: string | null; last4?: string | null } | null;
+  customer?: string | { id?: string } | null;
+  card?: {
+    brand?: string | null;
+    last4?: string | null;
+    wallet?: { type?: string | null } | null;
+  } | null;
+  link?: { email?: string | null } | null;
   us_bank_account?: { bank_name?: string | null; last4?: string | null; account_type?: string | null } | null;
   sepa_debit?: { last4?: string | null } | null;
   bacs_debit?: { last4?: string | null; sort_code?: string | null } | null;
   acss_debit?: { last4?: string | null } | null;
-  billing_details?: { address?: { country?: string | null } | null } | null;
+  billing_details?: { address?: { country?: string | null } | null; email?: string | null } | null;
 };
 
-function stripeMethodFields(pm: StripePaymentMethodLike) {
+function titleCaseBrand(brand?: string | null) {
+  const value = (brand || "").trim();
+  if (!value) return "";
+  const known: Record<string, string> = {
+    visa: "Visa",
+    mastercard: "Mastercard",
+    amex: "American Express",
+    american_express: "American Express",
+    discover: "Discover",
+    diners: "Diners Club",
+    jcb: "JCB",
+    unionpay: "UnionPay",
+  };
+  return known[value.toLowerCase()] || value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function walletBrand(walletType: string | null | undefined, cardBrand?: string | null) {
+  const label = walletType === "apple_pay" ? "Apple Pay" : walletType === "google_pay" ? "Google Pay" : "";
+  if (!label) return "";
+  const brand = titleCaseBrand(cardBrand);
+  return brand ? `${label} · ${brand}` : label;
+}
+
+export function stripeMethodFields(pm: StripePaymentMethodLike) {
   const bank = pm.us_bank_account;
+  const walletType = pm.card?.wallet?.type || "";
+  const walletLabel = walletBrand(walletType, pm.card?.brand);
+  const isLink = pm.type === "link";
+  const isCard = pm.type === "card";
   return {
-    type: pm.type === "cashapp" ? "cashapp" : pm.type === "card" ? "card" : "bank_account",
+    type: pm.type === "cashapp" ? "cashapp" : isLink ? "link" : isCard ? "card" : "bank_account",
     brand:
       bank?.bank_name ||
+      walletLabel ||
+      (isLink ? "Stripe Link" : "") ||
+      titleCaseBrand(pm.card?.brand) ||
       pm.card?.brand ||
       (pm.type === "cashapp" ? "Cash App Pay" : pm.type),
-    last4: bank?.last4 || pm.card?.last4 || pm.sepa_debit?.last4 || pm.bacs_debit?.last4 || pm.acss_debit?.last4 || "APP",
-    bankName: bank?.bank_name || pm.bacs_debit?.sort_code || "",
+    last4:
+      bank?.last4 ||
+      pm.card?.last4 ||
+      pm.sepa_debit?.last4 ||
+      pm.bacs_debit?.last4 ||
+      pm.acss_debit?.last4 ||
+      (isLink || pm.type === "cashapp" ? (pm.type === "cashapp" ? "APP" : "") : "APP"),
+    bankName: bank?.bank_name || pm.bacs_debit?.sort_code || (isLink ? pm.link?.email || pm.billing_details?.email || "" : ""),
     accountType: bank?.account_type || "",
     country: pm.billing_details?.address?.country || "",
     rail:
@@ -60,6 +102,13 @@ function stripeMethodFields(pm: StripePaymentMethodLike) {
               ? "eft"
               : "",
   };
+}
+
+export function stripeChargeMethodOptions(methodType: string) {
+  if (methodType === "link") {
+    return { payment_method_types: ["link"] as ["link"] };
+  }
+  return { automatic_payment_methods: { enabled: true as const, allow_redirects: "never" as const } };
 }
 
 export async function saveStripePaymentMethod(

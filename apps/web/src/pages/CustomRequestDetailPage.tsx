@@ -51,7 +51,7 @@ export function CustomRequestDetailPage() {
       if (err instanceof ApiError && err.code === "MEMBERSHIP_REQUIRED") {
         navigate(withReturnTo("/membership", `/custom-requests/${id}`));
       }
-      else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigate("/wallet");
+      else if (err instanceof ApiError && err.code === "PAYMENT_METHOD_REQUIRED") navigate(withReturnTo("/wallet", `/custom-requests/${id}`));
       else setError(err instanceof Error ? err.message : "Something went wrong");
     }
   }

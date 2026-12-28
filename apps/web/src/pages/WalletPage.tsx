@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   bankRailForCountry,
   bankRailLabel,
@@ -12,9 +12,15 @@ import {
 } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { readReturnTo } from "../lib/drafts";
+import { consumeReturnTo, readReturnTo, rememberReturnTo } from "../lib/drafts";
 import { CountrySelect } from "../components/CountrySelect";
 import { DividerGem } from "../components/Ornaments";
+
+function safeInternalPath(value: string) {
+  const path = value.trim();
+  if (!path.startsWith("/") || path.startsWith("//") || path.length > 300) return "";
+  return path;
+}
 
 function methodLabel(method: SavedPaymentMethod) {
   if (method.type === "bank_account" || method.type === "us_bank_account") {
@@ -24,6 +30,10 @@ function methodLabel(method: SavedPaymentMethod) {
     return `${method.bankName || method.brand} · ${kind}•••• ${method.last4}${rail}${country}`;
   }
   if (method.type === "cashapp") return `${method.brand} · Cash App Pay`;
+  if (method.type === "link") {
+    return method.last4 ? `${method.brand || "Stripe Link"} · •••• ${method.last4}` : method.brand || "Stripe Link";
+  }
+  if (!method.last4) return method.brand;
   return `${method.brand} · •••• ${method.last4}`;
 }
 
@@ -47,8 +57,9 @@ function payoutMethodLabel(user: SessionUser, earnings: EarningsSummary | null) 
 
 export function WalletPage() {
   const { user, loading: authLoading, setUser } = useAuth();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
-  const returnTo = params.get("returnTo") || readReturnTo();
+  const returnTo = safeInternalPath(params.get("returnTo") || readReturnTo());
   const [methods, setMethods] = useState<SavedPaymentMethod[]>([]);
   const [earnings, setEarnings] = useState<EarningsSummary | null>(null);
   const [receipts, setReceipts] = useState<JobPaymentDto[]>([]);
@@ -124,14 +135,22 @@ export function WalletPage() {
       setError("");
       setBannerTarget("payments");
       try {
-        await api("/api/payments/methods/sync", { method: "POST" });
+        await api("/api/payments/methods/sync", {
+          method: "POST",
+          body: JSON.stringify({ sessionId: params.get("session_id") || undefined }),
+        });
         setNotice("Payment method saved.");
         await load();
+        const next = safeInternalPath(params.get("returnTo") || readReturnTo());
+        if (next && next !== "/wallet") {
+          consumeReturnTo();
+          navigate(next, { replace: true });
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not sync the saved payment method");
       }
     })();
-  }, [user?.id, params]);
+  }, [user?.id, params, navigate]);
 
   useEffect(() => {
     if (!error && !notice) return;
@@ -177,6 +196,11 @@ export function WalletPage() {
     }
   }
 
+  function setupReturnBody() {
+    if (returnTo) rememberReturnTo(returnTo);
+    return returnTo ? { returnTo } : {};
+  }
+
   async function startStripeCardSetup() {
     setError("");
     setNotice("");
@@ -185,7 +209,7 @@ export function WalletPage() {
     try {
       const data = await api<{ url: string }>("/api/payments/methods/setup-session", {
         method: "POST",
-        body: JSON.stringify({ methodType: "card" }),
+        body: JSON.stringify({ methodType: "card", ...setupReturnBody() }),
       });
       if (!data.url) throw new Error("Stripe did not return a setup link");
       window.location.href = data.url;
@@ -281,7 +305,7 @@ export function WalletPage() {
       <div className="card wallet-hero">
         <h1>Wallet</h1>
         <div className="royal-divider" aria-hidden="true"><DividerGem /></div>
-        <p>Hirers can pay with a card or a linked local bank account. Helpers can receive payouts to a bank account or debit card. Job funds stay in Protected Payment, held until you approve after arrival PIN, completion proof, and hirer sign-off.</p>
+        <p>Hirers can pay with a card, Apple Pay, Google Pay, Stripe Link, or a linked local bank account. Helpers can receive payouts to a bank account or debit card. Job funds stay in Protected Payment, held until you approve after arrival PIN, completion proof, and hirer sign-off.</p>
         {returnTo ? <p><Link className="btn secondary" to={returnTo}>Return to your booking</Link></p> : null}
       </div>
 
@@ -294,7 +318,7 @@ export function WalletPage() {
         {methods.length === 0 && (
           <div className="empty-state">
             <h3>No payment methods yet</h3>
-            <p className="muted">Add a debit card or bank account to hire helpers. Bunny stores only brand and last 4.</p>
+            <p className="muted">Add a card, Apple Pay, Google Pay, or bank account to hire helpers. Bunny stores only brand and last 4.</p>
           </div>
         )}
         {methods.map((method) => (
@@ -354,15 +378,15 @@ export function WalletPage() {
         <div className="wallet-grid" style={{ marginTop: 16 }}>
           {!paymentsReady ? (
             <div>
-              <h3>Save debit card</h3>
+              <h3>Save card, Apple Pay, or Google Pay</h3>
               <p className="muted">Loading payment options…</p>
             </div>
           ) : stripeEnabled ? (
             <div>
-              <h3>Save debit card</h3>
-              <p className="muted">Cards are saved securely through Stripe Checkout. Bunny stores only the card brand and last 4 digits.</p>
+              <h3>Save card, Apple Pay, or Google Pay</h3>
+              <p className="muted">Cards, Apple Pay, Google Pay, and Stripe Link are saved securely through Stripe Checkout. Bunny stores only the brand and last 4 digits.</p>
               <button className="btn" type="button" disabled={savingSetup} onClick={() => void startStripeCardSetup()}>
-                {savingSetup ? "Opening Stripe…" : "Save debit card with Stripe"}
+                {savingSetup ? "Opening Stripe…" : "Add card, Apple Pay, or Google Pay"}
               </button>
             </div>
           ) : (
@@ -410,7 +434,10 @@ export function WalletPage() {
                 setBannerTarget("payments");
                 setSavingSetup(true);
                 try {
-                  const data = await api<{ url: string }>("/api/payments/methods/setup", { method: "POST" });
+                  const data = await api<{ url: string }>("/api/payments/methods/setup", {
+                    method: "POST",
+                    body: JSON.stringify(setupReturnBody()),
+                  });
                   if (!data.url) throw new Error("Stripe did not return a setup link");
                   window.location.href = data.url;
                 } catch (err) {
@@ -431,7 +458,10 @@ export function WalletPage() {
                 setBannerTarget("payments");
                 setLinkingBank(true);
                 try {
-                  const data = await api<{ url: string }>("/api/payments/methods/bank/setup", { method: "POST" });
+                  const data = await api<{ url: string }>("/api/payments/methods/bank/setup", {
+                    method: "POST",
+                    body: JSON.stringify(setupReturnBody()),
+                  });
                   if (!data.url) throw new Error("Stripe did not return a bank setup link");
                   window.location.href = data.url;
                 } catch (err) {

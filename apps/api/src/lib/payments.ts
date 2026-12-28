@@ -4,6 +4,7 @@ import { prisma } from "../db.js";
 import { HttpError } from "./http.js";
 import { receiptNumber } from "./ids.js";
 import { getStripe } from "./stripe.js";
+import { stripeChargeMethodOptions } from "./methods.js";
 import { stripeEnabled } from "../env.js";
 
 function stripeAmount(amount: number, currency: string) {
@@ -41,7 +42,7 @@ export async function authorizeJobPayment(opts: {
       currency,
       customer: opts.hirer.stripeCustomerId,
       payment_method: method.stripePaymentMethodId,
-      automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+      ...stripeChargeMethodOptions(method.type),
       capture_method: bankLike ? "automatic" : "manual",
       confirm: true,
       off_session: true,

@@ -5,7 +5,7 @@ import { prisma } from "../db.js";
 import { env, stripeEnabled } from "../env.js";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { assertNoRawBankNumbers, assertNoRawCardNumbers, demoBankToken, normalizeCashtag } from "../lib/ids.js";
-import { ensureDefaultPaymentMethod, saveStripePaymentMethod, serializePaymentMethod } from "../lib/methods.js";
+import { ensureDefaultPaymentMethod, saveStripePaymentMethod, serializePaymentMethod, type StripePaymentMethodLike } from "../lib/methods.js";
 import { releaseHeldPaymentsForWorker, serializeJobPayment } from "../lib/payments.js";
 import { releaseHeldMarketplacePaymentsForSeller } from "../lib/marketplacePayments.js";
 
@@ -29,16 +29,38 @@ paymentsRouter.use((req, res, next) => {
   paymentRateLimit(req, res, next);
 });
 
-type SetupMethodType = "card" | "cashapp" | "us_bank_account" | "bacs_debit" | "sepa_debit" | "acss_debit";
+type SetupMethodType = "card" | "link" | "cashapp" | "us_bank_account" | "bacs_debit" | "sepa_debit" | "acss_debit";
 
 const SETUP_MODE_TYPES = new Set<SetupMethodType>([
   "card",
+  "link",
   "cashapp",
   "us_bank_account",
   "bacs_debit",
   "sepa_debit",
   "acss_debit",
 ]);
+
+function safeInternalPath(value: unknown) {
+  if (typeof value !== "string") return "";
+  const path = value.trim();
+  if (!path.startsWith("/") || path.startsWith("//") || path.length > 300) return "";
+  return path;
+}
+
+function walletSetupUrls(returnTo?: unknown) {
+  const safeReturnTo = safeInternalPath(returnTo);
+  const returnQuery = safeReturnTo ? `&returnTo=${encodeURIComponent(safeReturnTo)}` : "";
+  return {
+    success_url: `${env.appUrl}/wallet?setup=success&session_id={CHECKOUT_SESSION_ID}${returnQuery}`,
+    cancel_url: `${env.appUrl}/wallet?setup=cancel${returnQuery}`,
+  };
+}
+
+function readReturnTo(body: unknown) {
+  if (!body || typeof body !== "object") return "";
+  return safeInternalPath((body as { returnTo?: unknown }).returnTo);
+}
 
 function setupCurrency(user: { currency?: string | null }) {
   return (user.currency || "usd").toLowerCase();
@@ -67,10 +89,14 @@ async function createSetupCheckoutSession(opts: {
   methodTypes: string[];
   metadata?: Record<string, string>;
   bankMethod?: string;
+  returnTo?: string;
 }) {
   const { stripe, customerId } = await ensureStripeCustomer(opts.user);
-  const methodTypes = validSetupMethodTypes(opts.methodTypes);
+  const requestedTypes = validSetupMethodTypes(opts.methodTypes);
+  const cardWalletSetup = requestedTypes.includes("card") && requestedTypes.every((type) => type === "card" || type === "link");
+  const methodTypes = cardWalletSetup ? Array.from(new Set<SetupMethodType>([...requestedTypes, "link"])) : requestedTypes;
   const currency = setupCurrency(opts.user);
+  const urls = walletSetupUrls(opts.returnTo);
   const createSession = (types: SetupMethodType[]) =>
     stripe.checkout.sessions.create({
       mode: "setup",
@@ -81,17 +107,28 @@ async function createSetupCheckoutSession(opts: {
         opts.bankMethod === "us_bank_account" || types.includes("us_bank_account")
           ? { us_bank_account: { financial_connections: { permissions: ["payment_method"] } } }
           : undefined,
-      success_url: `${env.appUrl}/wallet?setup=success`,
-      cancel_url: `${env.appUrl}/wallet?setup=cancel`,
+      success_url: urls.success_url,
+      cancel_url: urls.cancel_url,
       metadata: { userId: opts.user.id, ...(opts.metadata || {}) },
     });
+
+  const withoutType = (types: SetupMethodType[], drop: SetupMethodType) => types.filter((type) => type !== drop);
 
   try {
     return await createSession(methodTypes);
   } catch (err) {
-    if (methodTypes.includes("cashapp")) {
+    let retryTypes = methodTypes;
+    if (retryTypes.includes("cashapp")) {
+      retryTypes = withoutType(retryTypes, "cashapp");
       try {
-        return await createSession(methodTypes.filter((type) => type !== "cashapp"));
+        return await createSession(retryTypes);
+      } catch (retryErr) {
+        err = retryErr;
+      }
+    }
+    if (retryTypes.includes("link")) {
+      try {
+        return await createSession(withoutType(retryTypes, "link"));
       } catch (retryErr) {
         throw stripeSetupError(retryErr);
       }
@@ -201,6 +238,7 @@ paymentsRouter.post(
         user,
         methodTypes,
         bankMethod: user.country === "US" ? "us_bank_account" : bankMethod,
+        returnTo: readReturnTo(req.body),
       });
       res.json({ url: session.url });
     } catch (err) {
@@ -222,6 +260,7 @@ paymentsRouter.post(
         methodTypes: [bankMethod === "card" ? "card" : bankMethod],
         metadata: { purpose: "bank_link" },
         bankMethod,
+        returnTo: readReturnTo(req.body),
       });
       res.json({ url: session.url });
     } catch (err) {
@@ -238,10 +277,11 @@ paymentsRouter.post(
     const user = (req as AuthedRequest).user;
     const body = z
       .object({
-        methodType: z.enum(["card", "cashapp", "us_bank_account", "bacs_debit", "sepa_debit", "acss_debit"]).optional(),
+        methodType: z.enum(["card", "link", "cashapp", "us_bank_account", "bacs_debit", "sepa_debit", "acss_debit"]).optional(),
         methodTypes: z
-          .array(z.enum(["card", "cashapp", "us_bank_account", "bacs_debit", "sepa_debit", "acss_debit"]))
+          .array(z.enum(["card", "link", "cashapp", "us_bank_account", "bacs_debit", "sepa_debit", "acss_debit"]))
           .optional(),
+        returnTo: z.string().max(300).optional(),
       })
       .parse(req.body ?? {});
     const methodTypes = body.methodTypes?.length ? body.methodTypes : [body.methodType || "card"];
@@ -249,8 +289,9 @@ paymentsRouter.post(
       const session = await createSetupCheckoutSession({
         user,
         methodTypes,
-        metadata: { purpose: methodTypes.length === 1 && methodTypes[0] === "card" ? "card_setup" : "payment_method_setup" },
-        bankMethod: methodTypes.find((type) => type !== "card" && type !== "cashapp"),
+        metadata: { purpose: methodTypes.every((type) => type === "card" || type === "link") ? "card_setup" : "payment_method_setup" },
+        bankMethod: methodTypes.find((type) => type !== "card" && type !== "link" && type !== "cashapp"),
+        returnTo: body.returnTo,
       });
       res.json({ url: session.url });
     } catch (err) {
@@ -418,24 +459,114 @@ paymentsRouter.post(
   }),
 );
 
-async function syncCustomerPaymentMethods(userId: string, customerId: string, country?: string | null) {
+function stripeCustomerId(value: unknown) {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "id" in value && typeof (value as { id?: unknown }).id === "string") {
+    return (value as { id: string }).id;
+  }
+  return "";
+}
+
+async function resolveStripePaymentMethod(paymentMethod: unknown) {
+  const stripe = getStripe();
+  if (!stripe || !paymentMethod) return null;
+  if (typeof paymentMethod === "string") {
+    return (await stripe.paymentMethods.retrieve(paymentMethod)) as StripePaymentMethodLike;
+  }
+  if (typeof paymentMethod === "object" && paymentMethod && "id" in paymentMethod) {
+    const pm = paymentMethod as StripePaymentMethodLike;
+    if (pm.type) return pm;
+    return (await stripe.paymentMethods.retrieve(pm.id)) as StripePaymentMethodLike;
+  }
+  return null;
+}
+
+async function attachPaymentMethodIfNeeded(customerId: string, pm: StripePaymentMethodLike) {
   const stripe = getStripe();
   if (!stripe) throw new HttpError(400, "Stripe is not configured");
+  const attachedTo = stripeCustomerId(pm.customer);
+  if (attachedTo === customerId) return pm;
+  try {
+    const attached = await stripe.paymentMethods.attach(pm.id, { customer: customerId });
+    return (attached || pm) as StripePaymentMethodLike;
+  } catch {
+    return ((await stripe.paymentMethods.retrieve(pm.id)) as StripePaymentMethodLike) || pm;
+  }
+}
+
+async function syncCheckoutSetupSession(user: AuthedRequest["user"], sessionId: string) {
+  const stripe = getStripe();
+  if (!stripe) throw new HttpError(400, "Stripe is not configured");
+  const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["setup_intent.payment_method"] });
+  const sessionCustomerId = stripeCustomerId(session.customer);
+  const ownsSession =
+    (user.stripeCustomerId && sessionCustomerId === user.stripeCustomerId) || session.metadata?.userId === user.id;
+  if (!ownsSession) throw new HttpError(403, "That Stripe setup session does not belong to this account");
+  let customerId = user.stripeCustomerId || sessionCustomerId;
+  if (!customerId) {
+    const ensured = await ensureStripeCustomer(user);
+    customerId = ensured.customerId;
+  } else if (!user.stripeCustomerId) {
+    await prisma.user.update({ where: { id: user.id }, data: { stripeCustomerId: customerId } });
+  }
+  const setupIntent = session.setup_intent;
+  const setupIntentId = typeof setupIntent === "string" ? setupIntent : setupIntent?.id;
+  let paymentMethod: unknown =
+    setupIntent && typeof setupIntent === "object" ? setupIntent.payment_method : undefined;
+  if (!paymentMethod && setupIntentId) {
+    const retrieved = await stripe.setupIntents.retrieve(setupIntentId, { expand: ["payment_method"] });
+    paymentMethod = retrieved.payment_method;
+  }
+  const pm = await resolveStripePaymentMethod(paymentMethod);
+  if (!pm) return customerId;
+  const attached = await attachPaymentMethodIfNeeded(customerId, pm);
+  await saveStripePaymentMethod(user.id, attached, { makeDefault: true });
+  return customerId;
+}
+
+async function listCustomerPaymentMethods(customerId: string, country?: string | null) {
+  const stripe = getStripe();
+  if (!stripe) throw new HttpError(400, "Stripe is not configured");
+  const customers = stripe.customers as
+    | (typeof stripe.customers & {
+        listPaymentMethods?: (id: string, params?: { limit?: number }) => Promise<{ data: StripePaymentMethodLike[] }>;
+      })
+    | undefined;
+  if (customers && typeof customers.listPaymentMethods === "function") {
+    try {
+      const listed = await customers.listPaymentMethods(customerId, { limit: 100 });
+      return listed.data;
+    } catch {
+      // Fall back to per-type listing when the all-methods endpoint is unavailable.
+    }
+  }
   const bankMethod = stripeBankMethodForCountry(country || "US");
-  const types = Array.from(new Set(["card", "us_bank_account", "cashapp", bankMethod]));
+  const types = Array.from(new Set(["card", "us_bank_account", "cashapp", "link", bankMethod]));
+  const methods: StripePaymentMethodLike[] = [];
+  const seen = new Set<string>();
   for (const type of types) {
     try {
       const listed = await stripe.paymentMethods.list({
         customer: customerId,
-        type: type as "card" | "us_bank_account" | "cashapp" | "bacs_debit" | "sepa_debit" | "acss_debit",
+        type: type as "card" | "link" | "us_bank_account" | "cashapp" | "bacs_debit" | "sepa_debit" | "acss_debit",
         limit: 100,
       });
       for (const pm of listed.data) {
-        await saveStripePaymentMethod(userId, pm, { makeDefault: false });
+        if (seen.has(pm.id)) continue;
+        seen.add(pm.id);
+        methods.push(pm);
       }
     } catch (err) {
       if (type === "card" || type === "us_bank_account") throw err;
     }
+  }
+  return methods;
+}
+
+async function syncCustomerPaymentMethods(userId: string, customerId: string, country?: string | null) {
+  const listed = await listCustomerPaymentMethods(customerId, country);
+  for (const pm of listed) {
+    await saveStripePaymentMethod(userId, pm, { makeDefault: false });
   }
   await ensureDefaultPaymentMethod(userId);
 }
@@ -447,14 +578,18 @@ paymentsRouter.post(
     const user = (req as AuthedRequest).user;
     const stripe = getStripe();
     if (!stripe) throw new HttpError(400, "Stripe is not configured");
-    const customerId = user.stripeCustomerId;
-    if (customerId) {
-      try {
-        await syncCustomerPaymentMethods(user.id, customerId, user.country);
-      } catch (err) {
-        if (err instanceof HttpError) throw err;
-        throw stripeSetupError(err);
+    const body = z.object({ sessionId: z.string().min(1).max(200).optional() }).parse(req.body ?? {});
+    try {
+      let customerId = user.stripeCustomerId;
+      if (body.sessionId) {
+        customerId = (await syncCheckoutSetupSession(user, body.sessionId)) || customerId;
       }
+      if (customerId) {
+        await syncCustomerPaymentMethods(user.id, customerId, user.country);
+      }
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw stripeSetupError(err);
     }
     const methods = await prisma.savedPaymentMethod.findMany({
       where: { userId: user.id },
