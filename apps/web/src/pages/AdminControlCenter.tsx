@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { formatMoney } from "@bunny/shared";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { applyTheme, readStoredTheme, type BunnyTheme } from "../lib/theme";
+import { applyTheme, readStoredTheme, subscribeTheme, type BunnyTheme } from "../lib/theme";
 import { AdminPage, type AdminCommandTab } from "./AdminPage";
 import { AdminConfirmDelete } from "../components/AdminConfirmDelete";
 import { AdminOperatorPanels } from "./AdminOperatorPanels";
@@ -374,6 +374,8 @@ export function AdminControlCenter() {
     applyTheme(theme);
   }, [theme]);
 
+  useEffect(() => subscribeTheme(setTheme), []);
+
   useEffect(() => {
     if (!user?.isAdmin) return;
     void run(() => loadSection(section));
@@ -605,17 +607,21 @@ export function AdminControlCenter() {
                   <button className="linkish" onClick={() => { setSection("bookings"); void run(async () => { const data = await api<{ booking: any }>(`/api/admin/bookings/${item.id}`); setBooking(data.booking); }); }}>
                     <strong>{item.title}</strong>
                   </button>
-                  <span className="muted">{item.hirerName} → {item.helperName} · {item.status}</span>
-                  <button className="btn secondary" disabled={busy} onClick={() => void run(async () => {
-                    await api(`/api/admin/bookings/${item.id}`, { method: "PATCH", body: JSON.stringify({ hiddenFromPublic: true }) });
-                    setNotice("Job hidden from public boards.");
-                    await loadSection("overview");
-                  })}>Hide</button>
-                  <button className="btn danger" disabled={busy} onClick={() => void run(async () => {
-                    if (!window.confirm("Cancel this booking?")) return;
-                    await api(`/api/admin/bookings/${item.id}/cancel`, { method: "POST" });
-                    await loadSection("overview");
-                  })}>Cancel</button>
+                  <span className="muted">{item.hirerName}{item.helperName ? ` → ${item.helperName}` : ""} · {item.status}</span>
+                  {item.status !== "cancelled" && item.status !== "completed" ? (
+                    <button className="btn secondary" disabled={busy} onClick={() => void run(async () => {
+                      await api(`/api/admin/bookings/${item.id}`, { method: "PATCH", body: JSON.stringify({ hiddenFromPublic: true }) });
+                      setNotice("Job hidden from public boards.");
+                      await loadSection("overview");
+                    })}>Hide</button>
+                  ) : null}
+                  {!["cancelled", "completed", "refunded"].includes(item.status) ? (
+                    <button className="btn danger" disabled={busy} onClick={() => void run(async () => {
+                      if (!window.confirm("Cancel this booking?")) return;
+                      await api(`/api/admin/bookings/${item.id}/cancel`, { method: "POST" });
+                      await loadSection("overview");
+                    })}>Cancel</button>
+                  ) : null}
                 </div>
               ))}
             </div>

@@ -35,12 +35,12 @@ describe("desktop navigation", () => {
     Object.defineProperty(globalThis, "sessionStorage", { value: memoryStorage(), configurable: true });
   });
 
-  it("shows the Dating link by default for Phase 3", () => {
+  it("hides the Dating link until platform controls load", () => {
     const html = renderTopbar();
     expect(html).toContain("Jobs");
     expect(html).toContain("Marketplace");
-    expect(html).toContain(">Dating<");
-    expect(html).toContain('href="/dating"');
+    expect(html).not.toContain(">Dating<");
+    expect(html).not.toContain('href="/dating"');
   });
 
   it("keeps the signed-out account pill labeled Sign in", () => {

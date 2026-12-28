@@ -12,8 +12,8 @@ export type PlatformControls = {
 };
 
 const DEFAULT_CONTROLS: PlatformControls = {
-  datingEnabled: true,
-  datingActive: true,
+  datingEnabled: false,
+  datingActive: false,
   jobsEnabled: true,
   marketplaceEnabled: true,
   maintenanceMode: false,
