@@ -238,6 +238,30 @@ describe("Cloudflare Worker isolate concurrency", () => {
     ]);
   });
 
+  it("preserves the OAuth HTML handoff CSP so the inline redirect script can run", async () => {
+    const handoffCsp =
+      "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+    const response = await handleWorkerFetch(
+      request("/api/auth/oauth/google/callback"),
+      workerEnv(),
+      async () =>
+        new Response("<html></html>", {
+          status: 200,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-store",
+            "referrer-policy": "no-referrer",
+            "content-security-policy": handoffCsp,
+          },
+        }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toBe(handoffCsp);
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("reads per-request runtime bindings from AsyncLocalStorage", async () => {
     const first = runWithCloudflareRuntime({ ai: aiBinding("alpha") }, async () => {
       await delay(20);

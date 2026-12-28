@@ -115,12 +115,16 @@ export function applyWorkerHeaders(request: Request, env: WorkerEnv, response: R
   headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (!headers.has("Referrer-Policy")) {
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  }
   headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(self)");
-  headers.set(
-    "Content-Security-Policy",
-    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.stripe.com https://checkout.stripe.com",
-  );
+  if (!headers.has("Content-Security-Policy")) {
+    headers.set(
+      "Content-Security-Policy",
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.stripe.com https://checkout.stripe.com",
+    );
+  }
   const origin = request.headers.get("Origin");
   if (origin && allowedOrigins(env).has(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);

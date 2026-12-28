@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { z } from "zod";
 import { asyncHandler, HttpError, routeParam } from "../lib/http.js";
 import { authRateLimit } from "../lib/rateLimit.js";
@@ -28,6 +28,52 @@ function parseProvider(raw: string): OAuthProvider {
     throw new HttpError(400, "Unknown sign-in provider", "OAUTH_PROVIDER_UNKNOWN");
   }
   return raw;
+}
+
+function escapeHtmlAttribute(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function safeJsonForScript(value: string) {
+  return JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+}
+
+function sendOAuthFrontendRedirect(res: Response, targetUrl: string) {
+  if (!/^https?:\/\//i.test(targetUrl)) {
+    res.redirect(targetUrl);
+    return;
+  }
+
+  const href = escapeHtmlAttribute(targetUrl);
+  const safeJsonUrl = safeJsonForScript(targetUrl);
+  res.status(200);
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+  );
+  res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finishing sign-in…</title>
+  <style>body{font-family:sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;background:#fff;color:#111}main{text-align:center;padding:1.5rem}a{display:inline-block;margin-top:1rem}</style>
+</head>
+<body>
+  <main>
+    <p>Finishing sign-in…</p>
+    <a href="${href}">Continue to Bunny</a>
+  </main>
+  <script>setTimeout(function(){window.location.replace(${safeJsonUrl});},0);</script>
+</body>
+</html>`);
 }
 
 oauthRouter.get(
@@ -71,7 +117,8 @@ oauthRouter.get(
         error instanceof HttpError
           ? error.message
           : `${oauthProviderLabel(provider)} sign-in is not available yet. Please use email and password.`;
-      res.redirect(
+      sendOAuthFrontendRedirect(
+        res,
         oauthFrontendRedirect({
           webOrigin: origin,
           redirectPath: redirect,
@@ -98,7 +145,8 @@ oauthRouter.get(
     const providerError = queryString(req.query.error);
     if (providerError) {
       const cancelled = providerError === "access_denied";
-      res.redirect(
+      sendOAuthFrontendRedirect(
+        res,
         oauthFrontendRedirect({
           webOrigin: origin,
           redirectPath: "/login",
@@ -113,13 +161,14 @@ oauthRouter.get(
     const code = queryString(req.query.code);
     const state = queryString(req.query.state);
     if (!code || !state) {
-      res.redirect(fallbackRedirect);
+      sendOAuthFrontendRedirect(res, fallbackRedirect);
       return;
     }
 
     try {
       const completed = await completeOAuthCallback({ provider, code, state });
-      res.redirect(
+      sendOAuthFrontendRedirect(
+        res,
         oauthFrontendRedirect({
           webOrigin: completed.stored.webOrigin || origin,
           redirectPath: completed.stored.redirectPath,
@@ -132,7 +181,8 @@ oauthRouter.get(
         error instanceof HttpError
           ? error.message
           : `${oauthProviderLabel(provider)} sign-in could not be completed. Please try again.`;
-      res.redirect(
+      sendOAuthFrontendRedirect(
+        res,
         oauthFrontendRedirect({
           webOrigin: origin,
           redirectPath: "/login",
