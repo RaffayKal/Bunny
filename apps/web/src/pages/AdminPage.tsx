@@ -16,6 +16,7 @@ import { AdminHelpersPanel } from "./AdminHelpersPanel";
 import type { AdminHomeMetricKey, AdminMetricDrilldown } from "../lib/adminMetrics";
 import { AdminVerificationQueue, type AdminVerificationQueueData } from "./AdminVerificationQueue";
 import { AdminMemberActions, isProtectedTesterEmail, type MemberActionId } from "../components/AdminMemberActions";
+import { AdminMemberStatus } from "../components/AdminMemberStatus";
 import { isCurrentLoad, notifyPlatformControls, useLiveReload } from "../lib/liveSync";
 
 export type AdminCommandTab = "overview" | "verifications" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
@@ -830,7 +831,7 @@ export function AdminPage({
                   <td>{item.city}, {item.country}</td>
                   <td>{item.membershipStatus}{item.membershipExpiresAt ? ` · ${new Date(item.membershipExpiresAt).toLocaleDateString()}` : ""}</td>
                   <td className="admin-users-reliability">{item.reliabilityPercent}% · {item.completedJobsCount} jobs · {item.helperCancelCount} cancels · {item.noShowCount} no-shows</td>
-                  <td className="admin-users-status">{item.suspended ? "Suspended" : item.isAdmin ? "Admin" : item.offerServices ? "Helper" : "Hirer"}{item.verifiedBadge ? " · Verified" : ""}{item.backgroundCheckedBadge ? " · Background Checked" : ""}</td>
+                  <td className="admin-users-status"><AdminMemberStatus banned={item.banned} suspended={item.suspended} fallback={item.isAdmin ? "Admin" : item.offerServices ? "Helper" : "Hirer"} />{item.verifiedBadge ? " · Verified" : ""}{item.backgroundCheckedBadge ? " · Background Checked" : ""}</td>
                   <td>
                     <AdminMemberActions
                       memberName={item.name}

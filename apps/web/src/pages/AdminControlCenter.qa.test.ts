@@ -82,6 +82,12 @@ describe("Control Center QA polish", () => {
     expect(memberActions).toContain("placeMenu()");
     expect(center).toContain("banned={Boolean(selected.banned)}");
     expect(center).toContain('action === "unban"');
+    expect(center).toContain("AdminMemberStatus");
+    expect(center).toContain("banned={member.banned}");
+    expect(page).toContain("AdminMemberStatus");
+    expect(page).toContain("banned={item.banned}");
+    expect(css).toContain(".admin-member-status.banned");
+    expect(css).toContain("html.admin-dark .admin-member-status.banned");
     expect(css).toContain("#fecaca");
     expect(page).toContain("AdminMemberActions");
     expect(css).toContain("position: fixed");
