@@ -305,15 +305,16 @@ export function AdminOperatorPanels({
       <div className="card">
         <h2>System health</h2>
         <p>Maintenance {data.maintenanceMode ? "on" : "off"} · min app {data.minAppVersion} · force update {data.forceUpdate ? "on" : "off"}</p>
+        <p>D1 pages: {data.d1?.[0]?.page_count ?? "unknown"}</p>
         <button className="btn secondary" onClick={() => void run(async () => { await api("/api/admin/health/settings", { method: "POST", body: JSON.stringify({ maintenanceMode: !data.maintenanceMode }) }); })}>Toggle maintenance</button>
         <input placeholder="Minimum app version" value={form.minAppVersion || data.minAppVersion || ""} onChange={(e) => setForm({ ...form, minAppVersion: e.target.value })} />
         <button className="btn" onClick={() => void run(async () => { await api("/api/admin/health/settings", { method: "POST", body: JSON.stringify({ minAppVersion: form.minAppVersion, forceUpdate: true }) }); })}>Save force-update</button>
         <h3>Recent errors</h3>
-        {(data.errors || []).map((item: any) => <p key={item.id}>{item.path} · {item.message}</p>)}
+        {(data.errors || []).length ? (data.errors || []).map((item: any) => <p key={item.id}>{item.path} · {item.message}</p>) : <p className="muted">No recent errors.</p>}
         <h3>Email log</h3>
-        {(data.emails || []).map((item: any) => <p key={item.id}>{item.toEmail} · {item.subject} · {item.status}</p>)}
+        {(data.emails || []).length ? (data.emails || []).map((item: any) => <p key={item.id}>{item.toEmail} · {item.subject} · {item.status}</p>) : <p className="muted">No email deliveries logged yet.</p>}
         <h3>Stripe webhooks</h3>
-        {(data.webhooks || []).map((item: any) => <p key={item.id}>{item.type} · {item.id} <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/health/webhooks/${item.id}/replay`, { method: "POST" }); onNotice("Replay recorded."); })}>Replay</button></p>)}
+        {(data.webhooks || []).length ? (data.webhooks || []).map((item: any) => <p key={item.id}>{item.type} · {item.id} <button className="btn secondary" onClick={() => void run(async () => { await api(`/api/admin/health/webhooks/${item.id}/replay`, { method: "POST" }); onNotice("Replay recorded."); })}>Replay</button></p>) : <p className="muted">No stored Stripe webhooks yet.</p>}
       </div>
     );
   }

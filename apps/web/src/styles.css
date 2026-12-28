@@ -2669,10 +2669,30 @@ body:has(.royal-route) {
 .admin-row { width: 100%; text-align: left; margin-top: 8px; }
 .admin-pre { white-space: pre-wrap; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow: auto; }
 .admin-dark { background: #1a1220; color: #f7f1ea; }
-.admin-dark .card, .admin-dark .admin-nav, .admin-dark .stat-card { background: #24182c; color: #f7f1ea; border-color: rgba(212,175,55,0.28); }
-.admin-dark .muted { color: #d9c8d0; }
-.admin-dark .admin-row, .admin-dark button.admin-row { color: #f7f1ea; }
+.admin-dark .card,
+.admin-dark .admin-nav,
+.admin-dark .stat-card,
+.shell.royal-route .admin-dark .card,
+.shell.royal-route .admin-dark .admin-nav,
+.shell.royal-route .admin-dark .stat-card {
+  background: #24182c;
+  color: #f7f1ea;
+  border-color: rgba(212,175,55,0.28);
+}
+.admin-dark .muted,
+.shell.royal-route .admin-dark .muted { color: #d9c8d0; }
+.admin-dark .admin-row,
+.admin-dark button.admin-row,
+.admin-dark strong,
+.admin-dark h1,
+.admin-dark h2,
+.admin-dark h3,
+.shell.royal-route .admin-dark h1,
+.shell.royal-route .admin-dark h2,
+.shell.royal-route .admin-dark h3 { color: #f7f1ea; }
 .admin-dark input, .admin-dark textarea, .admin-dark select { background: #1a1220; color: #f7f1ea; }
+.admin-dark .royal-kicker,
+.shell.royal-route .admin-dark .royal-kicker { color: #f6e2a1; }
 @media (max-width: 900px) {
   .admin-shell, .admin-split { grid-template-columns: 1fr; }
   .admin-nav { position: static; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
