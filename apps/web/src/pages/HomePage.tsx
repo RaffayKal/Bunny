@@ -111,7 +111,7 @@ function ListingCorners() {
 
 export function HomePage() {
   const { user, logout } = useAuth();
-  const { datingEnabled } = usePlatformControls();
+  const { datingEnabled, loaded: controlsLoaded } = usePlatformControls();
   const [params] = useSearchParams();
   const { country, city, latitude, longitude, radiusMiles } = useRoyalLocation();
   const [q, setQ] = useState("");
@@ -199,7 +199,7 @@ export function HomePage() {
     const [board, market, dating] = await Promise.allSettled([
       api<{ jobs: JobSummary[] }>(`/api/jobs/board?${qs}`),
       api<{ listings: MarketplaceListingDto[] }>(`/api/marketplace/listings?${qs}`),
-      user && datingEnabled ? api<{ profiles: DatingProfileDto[] }>(`/api/dating?${qs}`) : Promise.resolve({ profiles: [] as DatingProfileDto[] }),
+      user && controlsLoaded && datingEnabled ? api<{ profiles: DatingProfileDto[] }>(`/api/dating?${qs}`) : Promise.resolve({ profiles: [] as DatingProfileDto[] }),
     ]);
     if (!isCurrentLoad(nearbySeqRef, seq)) return;
     setNearbyJobs(board.status === "fulfilled" && Array.isArray(board.value.jobs) ? board.value.jobs : []);
@@ -217,7 +217,7 @@ export function HomePage() {
 
   useEffect(() => {
     void loadNearby(country, city);
-  }, [country, city, latitude, longitude, radiusMiles, user?.id, datingEnabled]);
+  }, [country, city, latitude, longitude, radiusMiles, user?.id, datingEnabled, controlsLoaded]);
 
   useLiveReload(() => {
     clearHomeCategoryCache();

@@ -24,7 +24,8 @@ describe("Control Center QA polish", () => {
   it("applies dark mode on the unified Control Center shell", () => {
     expect(center).toContain('className={`admin-shell${dark ? " admin-dark" : ""}`}');
     expect(center).toContain("readStoredTheme");
-    expect(html).toContain('localStorage.getItem("bunny_theme")');
+    expect(html).toContain('src="/theme-init.js"');
+    expect(html).not.toContain("<script>\n      (function ()");
   });
 
   it("uses a grouped dropdown navigator with Overview pinned", () => {

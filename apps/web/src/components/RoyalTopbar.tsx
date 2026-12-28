@@ -8,7 +8,7 @@ import { IconBell } from "./RoyalIcons";
 import { BunnyOpsDrawer } from "./BunnyOpsDrawer";
 import { LocationDiscoverControls } from "./LocationDiscoverControls";
 import { usePlatformControls } from "../lib/platformControls";
-import { readStoredTheme, toggleTheme, type BunnyTheme } from "../lib/theme";
+import { readStoredTheme, subscribeTheme, toggleTheme, type BunnyTheme } from "../lib/theme";
 
 export function RoyalTopbar() {
   const { user } = useAuth();
@@ -19,6 +19,8 @@ export function RoyalTopbar() {
   const [locationOpen, setLocationOpen] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
   const [theme, setTheme] = useState<BunnyTheme>(() => readStoredTheme());
+
+  useEffect(() => subscribeTheme(setTheme), []);
   const firstName = user?.name.trim().split(/\s+/)[0] || "";
   const initials = user?.name
     .trim()

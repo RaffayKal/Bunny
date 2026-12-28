@@ -2693,6 +2693,19 @@ html.dark, html.admin-dark {
   --paper: #1a1220;
   --card: #24182c;
   --porcelain: #24182c;
+  --pink-soft: #3a2144;
+  --pink-dark: #f6e2a1;
+  --surface: #24182c;
+  --surface-2: #1a1220;
+  --btn-secondary-bg: #3a2144;
+  --footer-bg: #1a1220;
+  --royal-ivory: #1a1220;
+  --royal-card: #24182c;
+  --royal-blush: #3a2144;
+  --royal-ink: #f7f1ea;
+  --royal-muted: #d9c8d0;
+  --royal-pink-text: #f6e2a1;
+  --royal-gold-text: #f6e2a1;
   color: #f7f1ea;
   background: #1a1220;
 }
@@ -2722,21 +2735,28 @@ html.dark .bottom-tabs a, html.admin-dark .bottom-tabs a { color: #d9c8d0; }
 .admin-section-nav { position: relative; }
 .admin-section-trigger { width: 100%; }
 .admin-section-trigger strong { display: block; }
-.admin-section-menu { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px); display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow-lg); }
+.admin-section-menu { position: absolute; z-index: 90; left: 0; right: 0; top: calc(100% + 6px); display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow-lg); max-height: min(380px, calc(100vh - 320px)); overflow: hidden; }
 .admin-section-search { width: 100%; }
-.admin-section-scroll { max-height: min(60vh, 420px); overflow-y: auto; display: grid; gap: 8px; }
+.admin-section-scroll { max-height: min(280px, calc(100vh - 420px)); overflow-y: auto; display: grid; gap: 8px; }
 .admin-section-group { display: grid; gap: 6px; }
 .admin-section-group-toggle { width: 100%; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .admin-section-item.pinned { font-weight: 800; }
 .admin-section-item.focused { outline: 2px solid var(--gold); }
 .admin-dark .admin-section-menu, html.dark .admin-section-menu { background: #24182c; color: #f7f1ea; }
 .admin-nav h1 { font-size: 1.1rem; margin: 0 0 8px; }
-.admin-nav button { text-align: left; border: 1px solid var(--line); background: white; border-radius: 12px; padding: 10px 12px; cursor: pointer; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+.admin-nav button { text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 10px 12px; cursor: pointer; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
 .admin-nav button.active { background: var(--pink); color: white; border-color: var(--pink); }
 .admin-main { min-width: 0; }
 .admin-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .admin-row { width: 100%; text-align: left; margin-top: 8px; }
-.admin-pre { white-space: pre-wrap; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow: auto; }
+.admin-pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow: auto; }
+.admin-users-table-wrap { overflow-x: auto; max-width: 100%; }
+.admin-users-table { min-width: 860px; }
+.admin-users-status { min-width: 168px; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .admin-users-reliability { display: none; }
+  .admin-users-table { min-width: 680px; }
+}
 .admin-dark { background: #1a1220; color: #f7f1ea; }
 .admin-dark .card,
 .admin-dark .admin-nav,
@@ -2765,7 +2785,8 @@ html.dark .bottom-tabs a, html.admin-dark .bottom-tabs a { color: #d9c8d0; }
 @media (max-width: 900px) {
   .admin-shell, .admin-split { grid-template-columns: 1fr; }
   .admin-nav { position: static; max-height: none; overflow-y: visible; grid-template-columns: 1fr; }
-  .admin-section-menu { position: static; }
+  .admin-section-menu { position: static; max-height: min(280px, calc(100vh - 360px)); }
+  .admin-section-scroll { max-height: min(180px, calc(100vh - 460px)); }
   .admin-shell .owner-os-dock {
     left: 8px;
     right: 8px;
@@ -2776,3 +2797,151 @@ html.dark .bottom-tabs a, html.admin-dark .bottom-tabs a { color: #d9c8d0; }
 .ops-priority-urgent { background: #7f1d1d; color: #fff; }
 .ops-priority-high { background: #9a3412; color: #fff; }
 .ops-priority-normal { background: #1f2937; color: #fff; }
+
+html.dark .shell.royal-route .card,
+html.admin-dark .shell.royal-route .card,
+html.dark .shell.royal-route .legal,
+html.dark .shell.royal-route .empty-state,
+html.dark .shell.royal-route .marketplace-card,
+html.dark .owner-command-bar,
+html.admin-dark .owner-command-bar {
+  background: var(--card);
+  color: var(--ink);
+  border-color: rgba(212, 175, 55, 0.28);
+}
+html.dark .shell.royal-route .btn.secondary,
+html.admin-dark .shell.royal-route .btn.secondary,
+html.dark .btn.secondary,
+html.admin-dark .btn.secondary,
+html.dark .admin-nav .btn.secondary,
+html.admin-dark .admin-nav .btn.secondary {
+  background: var(--btn-secondary-bg);
+  color: #f7f1ea;
+  border-color: rgba(212, 175, 55, 0.4);
+}
+html.dark .admin-nav button,
+html.admin-dark .admin-nav button,
+html.dark .admin-section-item,
+html.admin-dark .admin-section-item,
+html.dark .admin-section-group-toggle,
+html.admin-dark .admin-section-group-toggle {
+  background: var(--surface);
+  color: #f7f1ea;
+}
+html.dark .admin-nav button.active,
+html.admin-dark .admin-nav button.active,
+html.dark .admin-section-item.active,
+html.admin-dark .admin-section-item.active {
+  background: var(--pink);
+  color: #fff;
+}
+html.dark .admin-nav h1,
+html.admin-dark .admin-nav h1,
+html.dark .royal-location-trigger,
+html.admin-dark .royal-location-trigger,
+html.dark .shell.royal-route .muted,
+html.admin-dark .shell.royal-route .muted,
+html.dark .badge,
+html.admin-dark .badge {
+  color: #f7f1ea;
+}
+html.dark .shell.royal-route .badge,
+html.admin-dark .shell.royal-route .badge {
+  background: #3a2144;
+  color: #f6e2a1;
+}
+html.dark .shell.royal-route .footer,
+html.admin-dark .shell.royal-route .footer,
+html.dark .footer,
+html.admin-dark .footer {
+  background: var(--footer-bg);
+  color: #d9c8d0;
+}
+html.dark .shell.royal-route .footer a,
+html.admin-dark .shell.royal-route .footer a,
+html.dark .footer a,
+html.admin-dark .footer a { color: #f6e2a1; }
+html.dark .shell.royal-route input,
+html.admin-dark .shell.royal-route input,
+html.dark .shell.royal-route select,
+html.admin-dark .shell.royal-route select,
+html.dark .shell.royal-route textarea,
+html.admin-dark .shell.royal-route textarea,
+html.dark .shell.royal-route .country-select-button,
+html.admin-dark .shell.royal-route .country-select-button {
+  background: var(--surface-2);
+  color: #f7f1ea;
+}
+html.dark .admin-shell .owner-os-dock,
+html.admin-dark .admin-shell .owner-os-dock {
+  background: rgba(36, 24, 44, 0.98);
+}
+html.dark .admin-shell .owner-os-dock button,
+html.admin-dark .admin-shell .owner-os-dock button { color: #f6e2a1; }
+html.dark .admin-shell .owner-os-dock button.active,
+html.admin-dark .admin-shell .owner-os-dock button.active {
+  background: #5a2a48;
+  color: #fff7fb;
+}
+html.dark .stat-card,
+html.admin-dark .stat-card {
+  background: #3a2144;
+  color: #f7f1ea;
+}
+html.dark .table th,
+html.admin-dark .table th,
+html.dark .table td,
+html.admin-dark .table td { color: #f7f1ea; }
+html.dark .linkish,
+html.admin-dark .linkish { color: #f6e2a1; }
+html.dark .notice,
+html.admin-dark .notice { color: #f7f1ea; }
+html.dark .location-toggle,
+html.admin-dark .location-toggle,
+html.dark .royal-search,
+html.admin-dark .royal-search,
+html.dark .royal-protect,
+html.admin-dark .royal-protect,
+html.dark .royal-location .country-select-button,
+html.admin-dark .royal-location .country-select-button,
+html.dark .royal-location input,
+html.admin-dark .royal-location input,
+html.dark .royal-home .btn.secondary,
+html.admin-dark .royal-home .btn.secondary {
+  background: var(--card);
+  color: #f7f1ea;
+  border-color: rgba(212, 175, 55, 0.4);
+}
+html.dark .royal-search input,
+html.admin-dark .royal-search input { color: #f7f1ea; }
+html.dark .royal-protect h2,
+html.admin-dark .royal-protect h2,
+html.dark .royal-protect-fees,
+html.admin-dark .royal-protect-fees,
+html.dark .royal-protect-flow,
+html.admin-dark .royal-protect-flow { color: #d9c8d0; }
+html.dark .location-toggle-status,
+html.admin-dark .location-toggle-status { color: #d9c8d0; }
+html.dark .royal-category-link,
+html.admin-dark .royal-category-link,
+html.dark .royal-listing-photo,
+html.admin-dark .royal-listing-photo,
+html.dark .royal-job-card,
+html.admin-dark .royal-job-card,
+html.dark .royal-listing,
+html.admin-dark .royal-listing,
+html.dark .royal-browse,
+html.admin-dark .royal-browse,
+html.dark .royal-empty,
+html.admin-dark .royal-empty,
+html.dark .ops-pill,
+html.admin-dark .ops-pill,
+html.dark .marketplace-card,
+html.admin-dark .marketplace-card {
+  background: var(--card);
+  color: #f7f1ea;
+}
+html.dark .royal-listing-body,
+html.admin-dark .royal-listing-body,
+html.dark .royal-listing h3,
+html.admin-dark .royal-listing h3 { color: #f7f1ea; }

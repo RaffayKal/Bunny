@@ -671,17 +671,17 @@ export function AdminPage({
             </select>
             <button className="btn" type="submit">Filter</button>
           </form>
-          <div className="table-wrap">
-          <table className="table">
-            <thead><tr><th>User</th><th>Location</th><th>Membership</th><th>Reliability</th><th>Status</th></tr></thead>
+          <div className="table-wrap admin-users-table-wrap">
+          <table className="table admin-users-table">
+            <thead><tr><th>User</th><th>Location</th><th>Membership</th><th className="admin-users-reliability">Reliability</th><th className="admin-users-status">Status</th></tr></thead>
             <tbody>
               {users.map((item) => (
                 <tr key={item.id}>
                   <td><button className="linkish" onClick={() => { setSelectedUser(item); setDeleteConfirmOpen(false); setDeleteConfirmation(""); setUserActionError(""); }}>{item.name}</button><div className="muted">{item.email}</div></td>
                   <td>{item.city}, {item.country}</td>
                   <td>{item.membershipStatus}{item.membershipExpiresAt ? ` · ${new Date(item.membershipExpiresAt).toLocaleDateString()}` : ""}</td>
-                  <td>{item.reliabilityPercent}% · {item.completedJobsCount} jobs · {item.helperCancelCount} cancels · {item.noShowCount} no-shows</td>
-                  <td>{item.suspended ? "Suspended" : item.isAdmin ? "Admin" : item.offerServices ? "Helper" : "Hirer"}{item.verifiedBadge ? " · Verified" : ""}{item.backgroundCheckedBadge ? " · Background Checked" : ""}</td>
+                  <td className="admin-users-reliability">{item.reliabilityPercent}% · {item.completedJobsCount} jobs · {item.helperCancelCount} cancels · {item.noShowCount} no-shows</td>
+                  <td className="admin-users-status">{item.suspended ? "Suspended" : item.isAdmin ? "Admin" : item.offerServices ? "Helper" : "Hirer"}{item.verifiedBadge ? " · Verified" : ""}{item.backgroundCheckedBadge ? " · Background Checked" : ""}</td>
                 </tr>
               ))}
             </tbody>
