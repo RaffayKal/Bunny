@@ -6,7 +6,7 @@ import { generateCheckInPin } from "./jobs.js";
 import { generateHandoffPin } from "./marketplaceSafety.js";
 import { freezeJobPayment, refundJobPayment, releaseJobPayment } from "./payments.js";
 import { freezeMarketplacePayment, refundMarketplacePayment, releaseMarketplacePayment } from "./marketplacePayments.js";
-import { getStripe } from "./stripe.js";
+import { getStripe, stripeErrorMessage } from "./stripe.js";
 import { checkrEnabled, env, stripeEnabled } from "../env.js";
 import { unsuspendUser } from "./adminControl.js";
 import { sendOwnerBroadcast } from "./broadcast.js";
@@ -234,7 +234,12 @@ export async function submitChargebackEvidence(admin: User, caseId: string, evid
   if (!row) throw new HttpError(404, "Chargeback case not found");
   const stripe = getStripe();
   if (stripe && row.stripeDisputeId) {
-    await stripe.disputes.update(row.stripeDisputeId, { evidence: { uncategorized_text: evidence } });
+    try {
+      await stripe.disputes.update(row.stripeDisputeId, { evidence: { uncategorized_text: evidence } });
+    } catch (error) {
+      const message = stripeErrorMessage(error) || "Stripe dispute update failed";
+      throw new HttpError(400, `Stripe rejected dispute evidence: ${message}`);
+    }
   }
   const updated = await prisma.chargebackCase.update({
     where: { id: caseId },

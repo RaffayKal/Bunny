@@ -17,7 +17,8 @@ import type { AdminHomeMetricKey, AdminMetricDrilldown } from "../lib/adminMetri
 import { AdminVerificationQueue, type AdminVerificationQueueData } from "./AdminVerificationQueue";
 import { isCurrentLoad, notifyPlatformControls, useLiveReload } from "../lib/liveSync";
 
-type Tab = "overview" | "verifications" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
+export type AdminCommandTab = "overview" | "verifications" | "helpers" | "users" | "bookings" | "photos" | "disputes" | "escalations" | "moderation" | "dating" | "marketplace" | "settings" | "audit";
+type Tab = AdminCommandTab;
 
 type OpsEscalationRow = {
   id: string;
@@ -151,9 +152,15 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "audit", label: "Audit Log" },
 ];
 
-export function AdminPage() {
+export function AdminPage({
+  initialTab,
+  embedded = false,
+}: {
+  initialTab?: AdminCommandTab;
+  embedded?: boolean;
+} = {}) {
   const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(initialTab || "overview");
   const [error, setError] = useState("");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -382,10 +389,15 @@ export function AdminPage() {
   }
 
   useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (embedded) return;
     if (window.location.hash === "#escalations") setTab("escalations");
     if (window.location.hash === "#helpers") setTab("helpers");
     if (window.location.hash === "#verifications") setTab("verifications");
-  }, []);
+  }, [embedded]);
 
   useEffect(() => {
     if (!user?.isAdmin) return;
@@ -470,6 +482,7 @@ export function AdminPage() {
 
   return (
     <div className="stack owner-os">
+      {(!embedded || tab === "overview") ? (
       <div className="card owner-os-hero">
         <p className="royal-kicker">Owner OS</p>
         <h1>Owner Command Center</h1>
@@ -478,9 +491,9 @@ export function AdminPage() {
           className="owner-command-bar"
           onSubmit={(e) => {
             e.preventDefault();
-            setTab("helpers");
+            if (!embedded) setTab("helpers");
             setHelpersOpen(true);
-            window.history.replaceState(null, "", "#helpers");
+            if (!embedded) window.history.replaceState(null, "", "#helpers");
           }}
         >
           <input
@@ -498,7 +511,7 @@ export function AdminPage() {
               type="button"
               onClick={() => {
                 setQuickCommand(chip);
-                setTab("helpers");
+                if (!embedded) setTab("helpers");
                 setHelpersOpen(true);
               }}
             >
@@ -506,6 +519,7 @@ export function AdminPage() {
             </button>
           ))}
         </div>
+        {!embedded ? (
         <div className="admin-tabs owner-os-tabs">
           {TABS.map((item) => (
             <button
@@ -523,6 +537,7 @@ export function AdminPage() {
             </button>
           ))}
         </div>
+        ) : null}
         {error && <div className="error">{error}</div>}
         {actionNotice && <div className="notice">{actionNotice}</div>}
         {pendingDatingToggle !== null && (
@@ -557,6 +572,12 @@ export function AdminPage() {
           />
         )}
       </div>
+      ) : embedded && (error || actionNotice) ? (
+        <>
+          {error && <div className="error">{error}</div>}
+          {actionNotice && <div className="notice">{actionNotice}</div>}
+        </>
+      ) : null}
 
       {tab === "overview" && overview && (
         <>
@@ -592,7 +613,7 @@ export function AdminPage() {
             />
             <AdminMetricCard metricKey="marketplace-offers" label="Marketplace offers" value={overview.totals.marketplace?.totalOffers || 0} onInspect={inspectMetric} />
             <AdminMetricCard metricKey="open-marketplace-reports" label="Open Marketplace reports" value={overview.totals.marketplace?.openReports || 0} onInspect={inspectMetric} />
-            <button className="stat-card verification-stat" type="button" onClick={() => setTab("verifications")}>
+            <button className="stat-card verification-stat" type="button" onClick={() => { if (!embedded) setTab("verifications"); }}>
               <span className="muted">Pending verifications</span>
               <strong>{overview.totals.pendingVerifications ?? pendingVerificationCount}</strong>
             </button>
@@ -1499,6 +1520,7 @@ export function AdminPage() {
           <AdminHelpersPanel compact initialMessage={quickCommand} onClose={() => setHelpersOpen(false)} />
         </div>
       ) : null}
+      {!embedded ? (
       <nav className="owner-os-dock" aria-label="Owner shortcuts">
         {[
           { id: "overview" as const, label: "Home" },
@@ -1521,6 +1543,7 @@ export function AdminPage() {
           </button>
         ))}
       </nav>
+      ) : null}
     </div>
   );
 }

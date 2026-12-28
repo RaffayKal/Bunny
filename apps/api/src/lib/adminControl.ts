@@ -824,10 +824,17 @@ export async function actOnReport(opts: {
   return loadReportContext(report.id);
 }
 
-export async function listAdminServices(query: { q?: string; hidden?: string; custom?: string; page: number; pageSize: number }) {
+export async function listAdminServices(query: { q?: string; hidden?: string; custom?: string; offering?: string; page: number; pageSize: number }) {
+  const offeringFilter =
+    query.offering === "all"
+      ? undefined
+      : query.offering === "false"
+        ? { offerServices: false }
+        : { offerServices: true, suspended: false, banned: false };
   const where = {
     hidden: query.hidden === "true" ? true : query.hidden === "false" ? false : undefined,
     isCustom: query.custom === "true" ? true : query.custom === "false" ? false : undefined,
+    user: offeringFilter,
     OR: query.q
       ? [
           { title: { contains: query.q } },
@@ -862,7 +869,15 @@ export async function listAdminServices(query: { q?: string; hidden?: string; cu
       rateType: service.rateType,
       rateAmount: service.rateAmount,
       currency: service.currency,
-      helper: { id: service.user.id, name: service.user.name, email: service.user.email, suspended: service.user.suspended },
+      helper: {
+        id: service.user.id,
+        name: service.user.name,
+        email: service.user.email,
+        suspended: service.user.suspended,
+        banned: service.user.banned,
+        offerServices: service.user.offerServices,
+      },
+      offered: Boolean(service.user.offerServices && !service.user.suspended && !service.user.banned && !service.hidden),
       updatedAt: service.updatedAt.toISOString(),
     })),
     total,
@@ -1244,7 +1259,9 @@ export async function controlOverview(range = "30d") {
     prisma.job.count({ where: created }),
     prisma.job.count({ where: { hiredHelperId: { not: null }, ...created } }),
     prisma.marketplaceListing.count({ where: created }),
-    prisma.helperService.count(),
+    prisma.helperService.count({
+      where: { hidden: false, user: { offerServices: true, suspended: false, banned: false } },
+    }),
     prisma.jobPayment.count({ where: { status: { in: ["held", "held_in_escrow", "authorized"] } } }),
     prisma.jobPayment.aggregate({
       where: { status: { in: ["held", "held_in_escrow", "authorized", "disputed"] } },

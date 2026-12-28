@@ -266,10 +266,10 @@ describe("Codex Control Center findings", () => {
     const created = await request(app)
       .post("/api/admin/catalog")
       .set("Authorization", `Bearer ${admin.token}`)
-      .send({ kind: "job", name: "Window Washing", groupName: "Home" });
+      .send({ kind: "job", name: `Window Washing ${RUN}`, groupName: "Home" });
     expect(created.status).toBe(201);
-    const category = await prisma.platformCategory.findUnique({ where: { slug: "window-washing" } });
-    expect(category?.name).toBe("Window Washing");
+    const category = await prisma.platformCategory.findUnique({ where: { slug: `window-washing-${RUN}` } });
+    expect(category?.name).toBe(`Window Washing ${RUN}`);
     expect(category?.active).toBe(true);
   });
 

@@ -99,6 +99,7 @@ export function AdminOperatorPanels({
           <button className="btn secondary" type="submit">Save canned response</button>
         </form>
         {(data.responses || []).map((item: any) => <p key={item.id}><strong>{item.title}:</strong> {item.body}</p>)}
+        {(data.tickets || []).length === 0 ? <p className="muted">No support tickets yet.</p> : null}
         {(data.tickets || []).map((ticket: any) => (
           <div key={ticket.id} className="card">
             <strong>{ticket.subject}</strong> · {ticket.status} · {ticket.email}

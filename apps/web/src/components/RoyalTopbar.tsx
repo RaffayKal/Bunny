@@ -8,6 +8,7 @@ import { IconBell } from "./RoyalIcons";
 import { BunnyOpsDrawer } from "./BunnyOpsDrawer";
 import { LocationDiscoverControls } from "./LocationDiscoverControls";
 import { usePlatformControls } from "../lib/platformControls";
+import { readStoredTheme, toggleTheme, type BunnyTheme } from "../lib/theme";
 
 export function RoyalTopbar() {
   const { user } = useAuth();
@@ -17,6 +18,7 @@ export function RoyalTopbar() {
   const locationRef = useRef<HTMLDivElement>(null);
   const [locationOpen, setLocationOpen] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
+  const [theme, setTheme] = useState<BunnyTheme>(() => readStoredTheme());
   const firstName = user?.name.trim().split(/\s+/)[0] || "";
   const initials = user?.name
     .trim()
@@ -84,6 +86,14 @@ export function RoyalTopbar() {
           onClick={() => setOpsOpen(true)}
         >
           Desk
+        </button>
+        <button
+          className="royal-desk-btn"
+          type="button"
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          onClick={() => setTheme((current) => toggleTheme(current))}
+        >
+          {theme === "dark" ? "Light" : "Dark"}
         </button>
         {user ? (
           <NotificationCenter
