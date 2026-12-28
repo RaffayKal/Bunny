@@ -39,6 +39,61 @@
 }
 
 * { box-sizing: border-box; }
+html, body, #root,
+*,
+a, button, [role="button"], label, input, select, textarea, summary,
+.card, .stat-card, .stat-card-button, .showcase-card, .how-card, .photo-card {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus,
+:focus-visible,
+:focus:not(:focus-visible) {
+  outline: none;
+}
+::selection {
+  background: rgba(212, 20, 106, 0.22);
+  color: inherit;
+}
+html.dark ::selection,
+html.admin-dark ::selection {
+  background: rgba(246, 226, 161, 0.38);
+  color: #f7f1ea;
+}
+button, a, [role="button"] {
+  -webkit-touch-callout: none;
+}
+button, a, [role="button"], label, summary,
+.card, .stat-card, .stat-card-button, .showcase-card, .how-card, .photo-card,
+.nav a, .nav button, .admin-nav button, .admin-section-item, .admin-section-group-toggle,
+.owner-os-dock a, .owner-os-dock button, .bottom-tabs a, .bottom-tabs button,
+.admin-member-menu button, .country-select-button, .linkish, .royal-topbar a {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, select, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.btn:focus:not(:focus-visible) {
+  box-shadow: 0 10px 22px rgba(176, 18, 88, 0.22), inset 0 1px 0 rgba(255,255,255,0.48), 0 0 0 1px rgba(212, 175, 55, 0.28);
+}
+.btn.secondary:focus:not(:focus-visible) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.95); }
+.btn.gold:focus:not(:focus-visible), .btn.prestige:focus:not(:focus-visible) {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 18px rgba(200, 155, 60, 0.18);
+}
+.card:focus:not(:focus-visible) { box-shadow: var(--shadow); }
+.nav a.active:focus:not(:focus-visible),
+.bottom-tabs a.active:focus:not(:focus-visible) {
+  box-shadow: inset 0 -2px 0 var(--gold);
+}
+.field input:focus, .field select:focus, .field textarea:focus,
+.filters input:focus, .filters select:focus,
+.field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible,
+.filters input:focus-visible, .filters select:focus-visible {
+  outline: none;
+  border-color: var(--pink);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.9);
+}
 html, body, #root {
   margin: 0; min-height: 100%; max-width: 100%; overflow-x: clip; color: var(--ink);
   background:
@@ -272,7 +327,7 @@ p { margin: 0 0 0.75em; }
 .btn:hover { box-shadow: var(--glow); transform: translateY(-1px); }
 .btn:active { transform: scale(0.98); }
 .btn:focus-visible, .dating-dock-btn:focus-visible, .icon-btn:focus-visible, button:focus-visible, a.btn:focus-visible {
-  outline: 2px solid var(--gold); outline-offset: 2px;
+  outline: none;
 }
 .btn.secondary {
   background: #fffefb; color: var(--pink-dark);
@@ -342,7 +397,7 @@ p { margin: 0 0 0.75em; }
 .field textarea { min-height: 110px; }
 .field input:focus, .field select:focus, .field textarea:focus,
 .filters input:focus, .filters select:focus {
-  outline: none; border-color: #d4af37; box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.16);
+  outline: none; border-color: var(--pink); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9);
 }
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }
 .county-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
@@ -521,8 +576,7 @@ p { margin: 0 0 0.75em; }
 }
 .stat-card-button:active { transform: scale(0.985); }
 .stat-card-button:focus-visible {
-  outline: 2px solid var(--pink);
-  outline-offset: 2px;
+  outline: none;
 }
 .stat-card-cue {
   display: block;
@@ -2329,6 +2383,21 @@ body:has(.royal-route) {
   color: #2A1520;
   min-height: 48px;
 }
+.shell.royal-route .field input:focus,
+.shell.royal-route .field select:focus,
+.shell.royal-route .field textarea:focus,
+.shell.royal-route input:focus:not([type="checkbox"]):not([type="radio"]),
+.shell.royal-route select:focus,
+.shell.royal-route textarea:focus,
+.shell.royal-route .country-select-button:focus,
+.shell.royal-route .marketplace-pill-input:focus,
+.shell.royal-route .marketplace-search:focus {
+  outline: none;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(var(--pink), var(--pink)) border-box;
+  box-shadow: none;
+}
 .shell.royal-route .badge {
   background: #FBE8EF;
   color: #B8155C;
@@ -2741,7 +2810,7 @@ html.dark .bottom-tabs a, html.admin-dark .bottom-tabs a { color: #d9c8d0; }
 .admin-section-group { display: grid; gap: 6px; }
 .admin-section-group-toggle { width: 100%; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .admin-section-item.pinned { font-weight: 800; }
-.admin-section-item.focused { outline: 2px solid var(--gold); }
+.admin-section-item.focused { outline: none; }
 .admin-dark .admin-section-menu, html.dark .admin-section-menu { background: #24182c; color: #f7f1ea; }
 .admin-nav h1 { font-size: 1.1rem; margin: 0 0 8px; }
 .admin-nav button { text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px; padding: 10px 12px; cursor: pointer; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
@@ -2884,6 +2953,20 @@ html.dark .shell.royal-route .country-select-button,
 html.admin-dark .shell.royal-route .country-select-button {
   background: var(--surface-2);
   color: #f7f1ea;
+}
+html.dark .shell.royal-route input:focus:not([type="checkbox"]):not([type="radio"]),
+html.admin-dark .shell.royal-route input:focus:not([type="checkbox"]):not([type="radio"]),
+html.dark .shell.royal-route select:focus,
+html.admin-dark .shell.royal-route select:focus,
+html.dark .shell.royal-route textarea:focus,
+html.admin-dark .shell.royal-route textarea:focus,
+html.dark .shell.royal-route .country-select-button:focus,
+html.admin-dark .shell.royal-route .country-select-button:focus {
+  outline: none;
+  background:
+    linear-gradient(var(--surface-2), var(--surface-2)) padding-box,
+    linear-gradient(var(--pink), var(--pink)) border-box;
+  box-shadow: none;
 }
 html.dark .admin-shell .owner-os-dock,
 html.admin-dark .admin-shell .owner-os-dock {
